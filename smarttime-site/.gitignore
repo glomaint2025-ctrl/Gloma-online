@@ -1,0 +1,13 @@
+node_modules
+.next
+out
+next-env.d.ts
+*.tsbuildinfo
+.env*.local
+scripts/frames
+
+.vercel
+
+# Private one-off secrets written by scripts (see scripts/create-admin.ts)
+.admin-password.local
+.demo-passwords.local
