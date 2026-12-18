@@ -24,7 +24,7 @@ const NAV = (alerts: number, toApprove: number, orderStaff: boolean) => [
   ...(orderStaff ? [{ href: "/admin/warehouse", label: "Warehouse", icon: "home" }] : []),
   { href: "/admin/shipments", label: "Shipments", icon: "plane" },
   { href: "/admin/couriers", label: "Couriers", icon: "phone" },
-  { href: "/admin/payouts", label: "Payouts", icon: "wallet", soon: true },
+  { href: "/admin/payouts", label: "Payouts", icon: "wallet" },
 ];
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {

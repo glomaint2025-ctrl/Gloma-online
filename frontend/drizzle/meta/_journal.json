@@ -92,6 +92,13 @@
       "when": 1796380879583,
       "tag": "0012_orders_approval",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797583000000,
+      "tag": "0013_finance",
+      "breakpoints": true
     }
   ]
 }

@@ -12,7 +12,7 @@ const NAV = [
   { href: "/supplier/products", label: "Products", icon: "box" },
   { href: "/supplier/inventory", label: "Inventory", icon: "grid" },
   { href: "/supplier/orders", label: "Orders to pack", icon: "truck" },
-  { href: "/supplier/payments", label: "Payments", icon: "wallet", soon: true },
+  { href: "/supplier/payments", label: "Payments", icon: "wallet" },
 ];
 
 export default async function SupplierLayout({ children }: { children: React.ReactNode }) {
