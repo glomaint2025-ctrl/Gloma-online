@@ -29,7 +29,14 @@ export async function openDatabase(url: string, opts: { migrate?: boolean } = {}
     return { db: db as unknown as Db, close: () => client.close() };
   }
   if (url.startsWith("postgres://") || url.startsWith("postgresql://")) {
-    const pool = new Pool({ connectionString: url, max: Number(process.env.DATABASE_POOL_MAX ?? 10) });
+    const defaultMax = process.env.VERCEL ? 3 : 10;
+    const pool = new Pool({
+      connectionString: url,
+      max: Number(process.env.DATABASE_POOL_MAX ?? defaultMax),
+      idleTimeoutMillis: 10_000,
+      connectionTimeoutMillis: 10_000,
+      allowExitOnIdle: true,
+    });
     const db = drizzlePg(pool, { schema });
     if (opts.migrate) await migratePg(db, { migrationsFolder: MIGRATIONS });
     return { db, close: () => pool.end() };

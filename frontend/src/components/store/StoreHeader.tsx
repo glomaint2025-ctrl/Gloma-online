@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Logo from "@/components/ui/Logo";
 import { Icon } from "@/components/ui/Icons";
 import { useStore } from "@/store/state";
@@ -18,6 +18,14 @@ export default function StoreHeader() {
   const router = useRouter();
   const path = usePathname();
   const [q, setQ] = useState("");
+  const [session, setSession] = useState<{ signedIn: boolean; home?: string; label?: string } | null>(null);
+
+  useEffect(() => {
+    fetch("/api/auth/session", { credentials: "same-origin" })
+      .then((r) => r.json())
+      .then((d) => setSession(d))
+      .catch(() => {});
+  }, []);
 
   return (
     <header className="s-head">
@@ -43,7 +51,11 @@ export default function StoreHeader() {
             <button type="button" aria-pressed={seller} onClick={() => setSeller(true)}>Reseller</button>
           </div>
         )}
-        <Link className="s-head__signin" href="/signin">Sign in</Link>
+        {session?.signedIn ? (
+          <Link className="s-head__signin" href={session.home ?? "/admin"}>{session.label ?? "Dashboard"}</Link>
+        ) : (
+          <Link className="s-head__signin" href="/signin">Sign in</Link>
+        )}
         <button className="s-iconbtn" type="button" onClick={() => setDrawer(true)} aria-label={`Open cart, ${count} item${count === 1 ? "" : "s"}`}>
           <Icon id="bag" size={20} />
           {ready && count > 0 && <span className="s-badge" aria-hidden="true">{count}</span>}

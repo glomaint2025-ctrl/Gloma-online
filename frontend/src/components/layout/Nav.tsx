@@ -9,8 +9,16 @@ export default function Nav() {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState("");
+  const [session, setSession] = useState<{ signedIn: boolean; name?: string; home?: string; label?: string } | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    fetch("/api/auth/session", { credentials: "same-origin" })
+      .then((r) => r.json())
+      .then((d) => setSession(d))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -56,8 +64,16 @@ export default function Nav() {
           ))}
         </nav>
         <div className="nav__actions">
-          <a className="btn btn--ghost-dark btn--sm" href={site.links.signIn}>Sign in</a>
-          <a className="btn btn--primary btn--sm" href={site.links.createShop}>Create your own shop</a>
+          {session?.signedIn ? (
+            <a className="btn btn--primary btn--sm" href={session.home ?? "/admin"}>
+              {session.label ?? "Dashboard"}
+            </a>
+          ) : (
+            <>
+              <a className="btn btn--ghost-dark btn--sm" href={site.links.signIn}>Sign in</a>
+              <a className="btn btn--primary btn--sm" href={site.links.createShop}>Create your own shop</a>
+            </>
+          )}
         </div>
         <button ref={toggleRef} className="nav__toggle" aria-expanded={open} aria-controls="mobile-menu" onClick={() => setOpen((o) => !o)}>
           {open ? <Close size={22} /> : <Menu size={22} />}
@@ -72,8 +88,14 @@ export default function Nav() {
           ))}
         </nav>
         <div className="nav__panel-ctas">
-          <a className="btn btn--primary" href={site.links.createShop}>Create your own shop</a>
-          <a className="btn btn--outline" href={site.links.signIn}>Sign in</a>
+          {session?.signedIn ? (
+            <a className="btn btn--primary" href={session.home ?? "/admin"}>{session.label ?? "Dashboard"}</a>
+          ) : (
+            <>
+              <a className="btn btn--primary" href={site.links.createShop}>Create your own shop</a>
+              <a className="btn btn--outline" href={site.links.signIn}>Sign in</a>
+            </>
+          )}
         </div>
       </div>
     </header>

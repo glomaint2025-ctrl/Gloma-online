@@ -5,6 +5,7 @@ import { getAuth } from "@/server/auth/session";
 import { homeFor } from "@/server/auth/rbac";
 
 export const metadata: Metadata = { title: "Sign in", robots: { index: false } };
+export const dynamic = "force-dynamic";
 
 const NOTICES: Record<string, string> = {
   verified: "Your email is confirmed. Sign in to open your shop.",
@@ -15,7 +16,10 @@ const NOTICES: Record<string, string> = {
 export default async function SignInPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const auth = await getAuth();
-  if (auth && !auth.mfaPending) redirect(homeFor(auth.grants));
+  if (auth) {
+    if (auth.mfaPending) redirect("/signin/mfa");
+    redirect(homeFor(auth.grants));
+  }
   const notice = Object.keys(NOTICES).find((k) => sp[k]);
   const next = sp.next?.startsWith("/") && !sp.next.startsWith("//") ? sp.next : undefined;
   return (
