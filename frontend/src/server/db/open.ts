@@ -29,11 +29,16 @@ export async function openDatabase(url: string, opts: { migrate?: boolean } = {}
     return { db: db as unknown as Db, close: () => client.close() };
   }
   if (url.startsWith("postgres://") || url.startsWith("postgresql://")) {
-    const defaultMax = process.env.VERCEL ? 3 : 10;
+    // Supabase Session Pooler (:5432) caps at 15 clients on Free Tier, which Vercel serverless can exhaust.
+    // For runtime queries (non-migration), automatically use Supabase Transaction Pooler (:6543, 200+ clients).
+    const runtimeUrl = !opts.migrate && url.includes("pooler.supabase.com:5432/")
+      ? url.replace("pooler.supabase.com:5432/", "pooler.supabase.com:6543/")
+      : url;
+    const defaultMax = process.env.VERCEL ? 2 : 5;
     const pool = new Pool({
-      connectionString: url,
+      connectionString: runtimeUrl,
       max: Number(process.env.DATABASE_POOL_MAX ?? defaultMax),
-      idleTimeoutMillis: 10_000,
+      idleTimeoutMillis: 5_000,
       connectionTimeoutMillis: 10_000,
       allowExitOnIdle: true,
     });
