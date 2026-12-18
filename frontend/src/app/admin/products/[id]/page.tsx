@@ -49,13 +49,13 @@ export default async function ReviewProduct({ params }: { params: Promise<{ id: 
   const { product: p, variants, images, org, history } = data;
   const [cat] = p.categoryId ? await db.select({ name: categories.name }).from(categories).where(eq(categories.id, p.categoryId)) : [];
   const active = variants.filter((v) => v.active);
-  const priceHelp = <p className="lp-foot" style={{ marginTop: ".4rem" }}><b>Company price</b>: what resellers pay Gloma Online; at least the supplier price. The difference is Gloma Online&apos;s margin. <b>Retail price</b>: what shoppers pay on smarttime.lk; the supplier&apos;s suggestion is filled in. <b>Original price</b> (optional): an earlier, higher price shown struck through next to the retail price; leave it empty if there is none.</p>;
+  const priceHelp = <p className="lp-foot" style={{ marginTop: ".4rem" }}><b>Company price</b>: what resellers pay Gloma Online; at least the supplier price. The difference is Gloma Online&apos;s margin. <b>Retail price</b>: what shoppers pay on Gloma Online; the supplier&apos;s suggestion is filled in. <b>Original price</b> (optional): an earlier, higher price shown struck through next to the retail price; leave it empty if there is none.</p>;
   return (
     <>
       <PageHead kicker="Product review" title={p.name} lead={<><Status value={p.status} /> · {org.name} <Status value={org.status} /></>}
         actions={<Link className="p-btn p-btn--line" href="/admin/products">Queue</Link>} />
       <section className="p-card" aria-labelledby="pv-h" style={{ marginBottom: "1.2rem" }}>
-        <h2 id="pv-h">Preview on smarttime.lk</h2>
+        <h2 id="pv-h">Preview on Gloma Online</h2>
         <ProductPreview p={p} category={cat?.name ?? null} images={images} variants={variants} />
       </section>
       <div className="p-grid">

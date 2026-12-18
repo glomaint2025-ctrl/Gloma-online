@@ -97,7 +97,7 @@ export default async function EditProduct({ params, searchParams }: { params: Pr
                 </ul>
                 <button className="p-btn" type="submit" disabled={missing.length > 0}>Submit for review</button>
               </ActionForm>
-            ) : <p style={{ fontSize: ".9rem" }}>{p.status === "pending_review" ? "Waiting for Gloma Online's review." : p.status === "approved" ? "Approved: listed on smarttime.lk and available to resellers." : "Archived."}</p>}
+            ) : <p style={{ fontSize: ".9rem" }}>{p.status === "pending_review" ? "Waiting for Gloma Online's review." : p.status === "approved" ? "Approved: listed on Gloma Online and available to resellers." : "Archived."}</p>}
           </section>
           <section className="p-card" aria-labelledby="hist-h">
             <h2 id="hist-h">Price history</h2>

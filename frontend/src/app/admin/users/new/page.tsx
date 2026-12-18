@@ -4,6 +4,7 @@ import { createAccountAction } from "@/server/admin/actions";
 import { DISTRICTS } from "@/server/auth/validation";
 import { ActionForm, FieldError } from "@/components/admin/ActionForm";
 import SecretResult from "@/components/admin/SecretResult";
+import ShopNameAndHandleFields from "@/components/admin/ShopNameAndHandleFields";
 import { PageHead } from "@/components/admin/ui";
 
 export const metadata = { title: "New account" };
@@ -35,10 +36,7 @@ export default async function NewAccount({ searchParams }: { searchParams: Promi
           <Field id="na-email" label="Email (they sign in with it)" name="email" type="email" autoComplete="off" maxLength={254} />
           <Field id="na-phone" label="Mobile" name="phone" inputMode="tel" placeholder="07X XXX XXXX" autoComplete="off" />
           {kind === "reseller" ? (
-            <>
-              <Field id="na-shop" label="Shop name" name="shopName" maxLength={60} />
-              <Field id="na-handle" label="Shop link" name="handle" maxLength={40} placeholder="e.g. nimal-gadgets" hint="smarttime.lk/s/… : letters, numbers and hyphens." />
-            </>
+            <ShopNameAndHandleFields />
           ) : (
             <>
               <Field id="na-biz" label="Business name" name="businessName" maxLength={120} />

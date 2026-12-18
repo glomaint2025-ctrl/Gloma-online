@@ -171,7 +171,7 @@ export function CreateShop() {
           <Field id="cs-handle" label="Shop link" error={errs.handle} hint={avail ? <span style={{ color: avail.ok ? "var(--good)" : "var(--bad)" }}>{avail.message}</span> : "Letters, numbers and hyphens."}>
             <input id="cs-handle" name="handle" value={v.handle} onChange={(e) => { setHandleEdited(true); set("handle")(e); }} aria-invalid={!!errs.handle} autoCapitalize="none" spellCheck={false} />
           </Field>
-          <div className="s-linkprev"><Icon id="link" size={16} /> smarttime.lk/s/{v.handle || "your-shop"}</div>
+          <div className="s-linkprev"><Icon id="link" size={16} /> glomaonline.lk/s/{v.handle || "your-shop"}</div>
           <div className="s-field">
             <label htmlFor="cs-district">District</label>
             <select id="cs-district" name="district" value={v.district} onChange={set("district")} aria-invalid={!!errs.district}>
