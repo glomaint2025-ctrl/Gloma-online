@@ -30,10 +30,9 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   const notice = Object.keys(NOTICES).find((k) => sp[k]);
   const errorMsg = sp.error ? ERRORS[sp.error] : undefined;
   const next = sp.next?.startsWith("/") && !sp.next.startsWith("//") ? sp.next : undefined;
-  const googleEnabled = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
   return (
     <AuthShell title="Your shop, your customers, zero stock." points={["Profit shown on every product", "Orders tracked to the doorstep", "Profits paid out to you"]}>
-      <SignIn next={next} notice={notice ? NOTICES[notice] : undefined} initialError={errorMsg} googleEnabled={googleEnabled} />
+      <SignIn next={next} notice={notice ? NOTICES[notice] : undefined} initialError={errorMsg} googleEnabled />
     </AuthShell>
   );
 }
