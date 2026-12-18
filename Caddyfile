@@ -1,0 +1,13 @@
+{$DOMAIN} {
+	encode zstd gzip
+
+	# Route Spring Boot REST API requests to backend container
+	handle /api/* {
+		reverse_proxy backend:8080
+	}
+
+	# Route everything else to Next.js frontend container
+	handle {
+		reverse_proxy frontend:3100
+	}
+}
