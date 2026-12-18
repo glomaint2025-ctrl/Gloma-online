@@ -24,6 +24,7 @@ const NAV = (alerts: number, toApprove: number, orderStaff: boolean) => [
   ...(orderStaff ? [{ href: "/admin/warehouse", label: "Warehouse", icon: "home" }] : []),
   { href: "/admin/shipments", label: "Shipments", icon: "plane" },
   { href: "/admin/couriers", label: "Couriers", icon: "phone" },
+  { href: "/admin/returns", label: "Returns", icon: "box" },
   { href: "/admin/payouts", label: "Payouts", icon: "wallet" },
 ];
 
