@@ -14,6 +14,7 @@ const nav = (toConfirm: number) => [
   { href: "/seller/orders", label: "Orders", icon: "truck", count: toConfirm },
   { href: "/seller/products", label: "Products", icon: "box" },
   { href: "/seller/payouts", label: "Payouts", icon: "wallet" },
+  { href: "/seller/ai", label: "AI Studio", icon: "sparkle" },
   { href: "/seller/shop", label: "My shop", icon: "store" },
 ];
 
