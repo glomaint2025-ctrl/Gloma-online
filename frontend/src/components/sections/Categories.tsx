@@ -22,7 +22,6 @@ export default function Categories() {
                 <span className="cat__icon"><Icon id={c.icon} size={28} /></span>
                 <span className="cat__text">
                   <span className="cat__label">{c.label}</span>
-                  {"si" in c && c.si && <span className="cat__si" lang="si">{c.si}</span>}
                 </span>
                 <ArrowUpRight size={18} className="cat__arrow" />
               </a>

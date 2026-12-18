@@ -139,8 +139,8 @@ export const site = {
     kicker: "Shop by category",
     title: "101+ categories. One marketplace.",
     items: [
-      { label: "Imported items", si: "ආනයනය කළ භාණ්ඩ", href: cat("origin=imported"), icon: "plane" },
-      { label: "Locally made", si: "දේශීය නිෂ්පාදිත භාණ්ඩ", href: cat("origin=local"), icon: "leaf" },
+      { label: "Imported items", href: cat("origin=imported"), icon: "plane" },
+      { label: "Locally made", href: cat("origin=local"), icon: "leaf" },
       { label: "Branded items", href: cat("origin=branded"), icon: "badge" },
       { label: "Home appliances", href: cat("cat=home"), icon: "home" },
       { label: "Kitchen appliances", href: cat("cat=kitchen"), icon: "kettle" },

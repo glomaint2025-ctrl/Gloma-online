@@ -59,7 +59,7 @@ export default function Catalogue({ query, items: PRODUCTS, categories: CATEGORI
       <section className="s-mast">
         <div className="s-wrap s-mast__row">
           <div>
-            <p className="s-label">Gloma Online catalogue · ලංකාවේ සැමට</p>
+            <p className="s-label">Gloma Online catalogue · Island-wide</p>
             <h1>{title ? <>{title}</> : <>The <em>Cata</em>logue</>}</h1>
             <p>Imported, locally made and branded goods from verified Sri Lankan suppliers. Cash on delivery, island-wide.</p>
           </div>

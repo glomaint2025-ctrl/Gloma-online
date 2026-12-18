@@ -31,8 +31,8 @@ export type Product = {
 };
 
 export const ORIGINS: Record<Origin, { label: string; si?: string }> = {
-  imported: { label: "Imported", si: "ආනයනය කළ" },
-  local: { label: "Locally made", si: "දේශීය නිෂ්පාදිත" },
+  imported: { label: "Imported" },
+  local: { label: "Locally made" },
   branded: { label: "Branded" },
 };
 
@@ -90,7 +90,7 @@ export const PRODUCTS: Product[] = [
     blurb: "Water-resistant canvas pack with a padded 15-inch laptop sleeve.",
     details: ["Fits 15.6 inch laptops", "Water-resistant waxed canvas", "Leather-look front pocket", "Adjustable straps"] }),
   p({ slug: "clay-pot", name: "Handmade Clay Cooking Pot", category: "kitchen", origin: "local", price: 1950, smart: 1400, stock: 35, tint: "#e5d2bf", ratio: 2 / 3,
-    blurb: "Traditional මැටි හට්ටිය for curries, hand-thrown by local potters.",
+    blurb: "Traditional clay pot for curries, hand-thrown by local potters.",
     details: ["Natural terracotta", "Seasoned before dispatch", "About 2 litres", "Gas and firewood safe"] }),
   p({ slug: "wooden-animals", name: "Wooden Animal Toy Set", category: "kids", origin: "local", price: 2650, smart: 1950, stock: 26, tint: "#efece6", ratio: 2 / 3,
     blurb: "Smooth hand-finished wooden animals for little hands.",

@@ -1,15 +1,15 @@
 /* ==========================================================================
-   Smarttime store + seller redesign ("Ledger" direction)
-   Paper background, ink type, hairline rules and mono figures: a catalogue
-   that reads like a well-kept ledger. Brand blue for action, orange for accents.
+   Gloma Online store + seller redesign ("Ledger" direction)
+   Paper background, Gloma navy ink, hairline rules and mono figures.
+   Gloma gold for actions & accents.
    All classes are prefixed s- (store) and d- (seller dashboard).
    ========================================================================== */
 :root {
-  --paper: #f6f4ef;
-  --paper-2: #ece9e2;
+  --paper: #f7f5f0;
+  --paper-2: #ede9df;
   --card: #fffdf9;
-  --rule: rgba(11, 22, 56, 0.12);
-  --rule-strong: rgba(11, 22, 56, 0.28);
+  --rule: rgba(8, 24, 48, 0.12);
+  --rule-strong: rgba(8, 24, 48, 0.28);
   --mono: var(--font-mono), ui-monospace, "SFMono-Regular", Consolas, monospace;
   --good: #13804a;
   --good-bg: #e3f3ea;
@@ -59,9 +59,9 @@
 .s-btn { display: inline-flex; align-items: center; justify-content: center; gap: .55rem; height: 50px; padding: 0 1.4rem; border-radius: 999px; font-weight: 600; font-size: .95rem; border: 1.5px solid transparent; transition: transform .3s var(--ease), background-color .2s, border-color .2s, color .2s; white-space: nowrap; }
 .s-btn:hover { transform: translateY(-2px); }
 .s-btn--ink { background: var(--ink); color: #fff; }
-.s-btn--ink:hover { background: #18265a; }
+.s-btn--ink:hover { background: #14325e; }
 .s-btn--blue { background: var(--blue-700); color: #fff; }
-.s-btn--blue:hover { background: #00668c; }
+.s-btn--blue:hover { background: #764f10; }
 .s-btn--line { border-color: var(--rule-strong); color: var(--ink); background: var(--card); }
 .s-btn--line:hover { border-color: var(--ink); }
 .s-btn--sm { height: 40px; padding: 0 1rem; font-size: .86rem; }
@@ -203,7 +203,7 @@
 
 /* margin studio: the seller's price calculator */
 .s-studio { margin-top: 2rem; border-radius: 24px; background: var(--ink); color: #fff; padding: clamp(1.2rem, 3vw, 1.8rem); position: relative; overflow: hidden; isolation: isolate; }
-.s-studio::before { content: ""; position: absolute; inset: auto -30% -60% auto; width: 70%; aspect-ratio: 1; background: radial-gradient(circle, rgba(0, 158, 213, .45), transparent 65%); z-index: -1; }
+.s-studio::before { content: ""; position: absolute; inset: auto -30% -60% auto; width: 70%; aspect-ratio: 1; background: radial-gradient(circle, rgba(198, 142, 46, .42), transparent 65%); z-index: -1; }
 .s-studio__head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
 .s-studio .s-label { color: rgba(255, 255, 255, .65); }
 .s-studio h2 { font-size: 1.3rem; font-weight: 600; margin-top: .2rem; }
