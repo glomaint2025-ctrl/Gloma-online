@@ -311,10 +311,11 @@
    Seller dashboard
    ========================================================================== */
 .d-shell { min-height: 100vh; display: grid; grid-template-columns: 260px minmax(0, 1fr); background: radial-gradient(70% 45% at 95% 0%, rgba(217, 162, 67, 0.09), transparent 60%), var(--paper); }
-.d-side { position: sticky; top: 0; height: 100vh; background: radial-gradient(120% 40% at 20% 0%, rgba(217, 162, 67, 0.14), transparent 55%), linear-gradient(180deg, #071428 0%, #0b2040 55%, #061224 100%); color: rgba(255, 255, 255, .76); display: flex; flex-direction: column; padding: 1.4rem 1rem; gap: 1.35rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; border-right: 1px solid rgba(217, 162, 67, .16); box-shadow: 8px 0 32px -18px rgba(4, 12, 26, .45); }
+.d-side { position: sticky; top: 0; height: 100vh; background: radial-gradient(120% 40% at 20% 0%, rgba(217, 162, 67, 0.14), transparent 55%), linear-gradient(180deg, #071428 0%, #0b2040 55%, #061224 100%); color: rgba(255, 255, 255, .76); display: flex; flex-direction: column; padding: 1.4rem 1rem; gap: 1.15rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; border-right: 1px solid rgba(217, 162, 67, .16); box-shadow: 8px 0 32px -18px rgba(4, 12, 26, .45); }
+.d-side > * { flex-shrink: 0; }
 .d-side .logo { padding: 0 .4rem; }
 .d-side .logo img { width: 34px; height: auto; filter: drop-shadow(0 4px 10px rgba(217, 162, 67, .28)); }
-.d-side__shop { padding: .95rem 1rem; border-radius: 16px; background: linear-gradient(135deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .03)); border: 1px solid rgba(217, 162, 67, .24); backdrop-filter: blur(10px); position: relative; overflow: hidden; }
+.d-side__shop { padding: .9rem 1rem .9rem 1.15rem; border-radius: 16px; background: linear-gradient(135deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .03)); border: 1px solid rgba(217, 162, 67, .24); backdrop-filter: blur(10px); position: relative; }
 .d-side__shop::before { content: ""; position: absolute; left: 0; top: 18%; bottom: 18%; width: 3px; border-radius: 99px; background: linear-gradient(180deg, #f0ca7d, #c68e2e); }
 .d-side__shop b { display: block; color: #fff; font-size: .95rem; letter-spacing: -.01em; }
 .d-side__shop span { font-family: var(--mono); font-size: .72rem; color: #e7b963; text-transform: uppercase; letter-spacing: .08em; }
@@ -1040,3 +1041,8 @@
 @media (prefers-reduced-motion: reduce) {
   .d-main > * { animation: none; }
 }
+
+/* Instant shimmer skeletons for fast perceived navigation */
+.sk-wrap { display: grid; gap: 1.2rem; }
+.sk-bar { border-radius: 12px; background: linear-gradient(90deg, var(--paper-2) 25%, #f6f1e4 50%, var(--paper-2) 75%); background-size: 200% 100%; animation: skShimmer 1.2s ease-in-out infinite; }
+@keyframes skShimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
