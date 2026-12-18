@@ -69,12 +69,6 @@ export default function SellerShell({ account, children }: { account: SellerAcco
               <span>Gloma Online is reviewing your shop. You can look around; customers can&apos;t see your shop yet.</span>
             </div>
           )}
-          {!/^\/seller\/(products|shop|orders)/.test(path) && (
-            <div className="d-banner" role="note">
-              <span className="s-demo">Sample data</span>
-              <span>You are signed in to your real account. The figures and payouts on this page are still examples until finance is connected. Orders, products and your shop are real.</span>
-            </div>
-          )}
           {children}
         </main>
       </div>
