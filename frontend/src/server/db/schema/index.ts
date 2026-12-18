@@ -6,3 +6,4 @@ export * from "./logistics";
 export * from "./files";
 export * from "./finance";
 export * from "./returns";
+export * from "./integrations";
