@@ -31,3 +31,18 @@ export const sellerAutoApprove = () => (process.env.SELLER_AUTO_APPROVE ?? (proc
 export const devToolsEnabled = () => process.env.NODE_ENV !== "production" || process.env.ENABLE_DEV_TOOLS === "true";
 /** The test courier (generated waybill numbers, simulated tracking) is never offered in production unless switched on for a test deployment. */
 export const sandboxCourierEnabled = () => process.env.NODE_ENV !== "production" || process.env.ENABLE_SANDBOX_COURIER === "true";
+
+export type EmailProvider = "resend" | "smtp";
+
+/** Configured outgoing email provider, or null when running in dev-outbox mode. */
+export function emailProvider(): EmailProvider | null {
+  if (process.env.RESEND_API_KEY || process.env.EMAIL_PROVIDER_API_KEY) return "resend";
+  if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) return "smtp";
+  return null;
+}
+
+export const emailProviderConfigured = () => emailProvider() !== null;
+
+export function emailFrom() {
+  return process.env.EMAIL_FROM || process.env.SMTP_USER || "Smarttime <onboarding@resend.dev>";
+}

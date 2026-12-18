@@ -5,7 +5,9 @@
 import { and, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { auditLogs, authTokens, emailOutbox, organizations, rateLimits, sellerProfiles, sessions, shops, userRoles, users } from "../db/schema";
+import { emailProvider } from "../env";
 import { decrypt, dummyHash, encrypt, hashPassword, needsRehash, randomToken, sha256, verifyPassword } from "../lib/crypto";
+import { sendEmail } from "../lib/email";
 import { isRole, requiresMfa, type Grant } from "./rbac";
 import { newTotpSecret, otpauthUrl, verifyTotp } from "./totp";
 
@@ -35,9 +37,21 @@ export async function audit(db: Db, ctx: Ctx, action: string, e: { actor?: strin
   });
 }
 
-/** No email provider is configured, so messages are stored in the development outbox and never sent. */
+/** Records every outgoing email in email_outbox and sends it when Resend or SMTP is configured. */
 export async function queueEmail(db: Db, m: { to: string; subject: string; body: string; template: string }) {
-  await db.insert(emailOutbox).values({ toAddress: m.to, subject: m.subject, bodyText: m.body, template: m.template });
+  const provider = emailProvider() ?? "dev-outbox";
+  const [row] = await db.insert(emailOutbox)
+    .values({ toAddress: m.to, subject: m.subject, bodyText: m.body, template: m.template, provider })
+    .returning({ id: emailOutbox.id });
+  if (provider === "dev-outbox") return;
+  try {
+    await sendEmail({ to: m.to, subject: m.subject, body: m.body });
+    await db.update(emailOutbox).set({ sentAt: new Date(), error: null }).where(eq(emailOutbox.id, row.id));
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error(`[email:${provider}] failed to send ${m.template} to ${m.to}:`, message);
+    await db.update(emailOutbox).set({ error: message.slice(0, 1000) }).where(eq(emailOutbox.id, row.id));
+  }
 }
 
 // ---------------------------------------------------------------- rate limiting
