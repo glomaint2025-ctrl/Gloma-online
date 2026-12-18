@@ -1,0 +1,42 @@
+server:
+  port: ${PORT:8080}
+
+spring:
+  application:
+    name: gloma-online-backend
+  config:
+    import: optional:file:.env[.properties]
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/smarttime}
+    username: ${DB_USER:postgres}
+    password: ${DB_PASS:postgres}
+    hikari:
+      maximum-pool-size: ${DATABASE_POOL_MAX:10}
+      connection-timeout: 15000
+  mail:
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:465}
+    username: ${SMTP_USER:}
+    password: ${SMTP_PASS:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          ssl:
+            enable: ${SMTP_SSL:true}
+          starttls:
+            enable: ${SMTP_STARTTLS:false}
+
+app:
+  frontend-url: ${FRONTEND_URL:http://localhost:3100}
+  cookie-secure: ${COOKIE_SECURE:false}
+  cookie-name: ${COOKIE_NAME:st_session}
+  seller-auto-approve: ${SELLER_AUTO_APPROVE:true}
+  email-from: ${EMAIL_FROM:Gloma Online <glomaint2025@gmail.com>}
+  terms-version: draft-2026-12
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
