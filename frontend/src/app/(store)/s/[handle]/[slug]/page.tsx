@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import ProductView from "@/components/store/ProductView";
 import { storefrontItem } from "@/server/marketplace/pages";
+import { resellerShare } from "@/server/marketplace/viewer";
 import { site } from "@/config/site";
 
 type P = { params: Promise<{ handle: string; slug: string }> };
@@ -22,5 +23,5 @@ export default async function ShopProductPage({ params }: P) {
   const { handle, slug } = await params;
   const data = await storefrontItem(handle, slug);
   if (!data) notFound();
-  return <ProductView p={data.item} related={data.related} back={{ href: `/s/${handle}`, label: data.shop.name }} />;
+  return <ProductView reseller={await resellerShare(data.item.slug)} p={data.item} related={data.related} back={{ href: `/s/${handle}`, label: data.shop.name }} />;
 }

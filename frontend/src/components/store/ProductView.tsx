@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import ProductCard, { ProductImg, lineFor } from "./ProductCard";
 import { Icon } from "@/components/ui/Icons";
+import ShareButton from "./ShareButton";
+import ShareTiles from "@/components/seller/ShareTiles";
+import type { ResellerShare } from "@/server/marketplace/viewer";
 import { ORIGINS } from "@/store/data";
 import { marginPct, rs, type StoreItem } from "@/store/item";
 import { useStore } from "@/store/state";
@@ -13,9 +16,12 @@ const days = (n: number | null) => (n === null ? null : n === 0 ? "Same day" : `
 
 /**
  * One product, in Gloma Online's catalogue (/shop/[slug]) or a seller's shop (/s/[handle]/[slug]).
- * `back` is where the breadcrumb starts (the catalogue or the shop).
+ * `back` is where the breadcrumb starts (the catalogue or the shop). Shoppers get one Share button; `reseller` (signed-in
+ * resellers only) adds the link to the product in their own shop, so sales from it are theirs.
  */
-export default function ProductView({ p, related, back }: { p: StoreItem; related: StoreItem[]; back: { href: string; label: string } }) {
+export default function ProductView({ p, related, back, reseller = null }: {
+  p: StoreItem; related: StoreItem[]; back: { href: string; label: string }; reseller?: ResellerShare | null;
+}) {
   const { add, setDrawer, seller, canSeeSmart } = useStore();
   const router = useRouter();
   const firstInStock = p.variants.find((v) => v.stock > 0) ?? p.variants[0];
@@ -25,10 +31,7 @@ export default function ProductView({ p, related, back }: { p: StoreItem; relate
   const [photo, setPhoto] = useState(0);
   const [added, setAdded] = useState(false);
   const [zoom, setZoom] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [url, setUrl] = useState("");
   const frame = useRef<HTMLDivElement>(null);
-  useEffect(() => setUrl(window.location.href), []);
   useEffect(() => setQty((n) => Math.max(1, Math.min(n, v.stock || 1))), [v]);
 
   // Seller calculator: from the Smart Price up to twice the suggested price.
@@ -37,14 +40,13 @@ export default function ProductView({ p, related, back }: { p: StoreItem; relate
   useEffect(() => setSell(v.price), [v]);
   const prof = smart !== undefined ? Math.round((sell - smart) * 100) / 100 : 0;
 
-  const stockPct = Math.min(100, Math.round((v.stock / 60) * 100));
+  const level = v.stock <= 0 ? "out" : v.stock <= 5 ? "low" : "ok";
   const img = p.images[photo];
   const onMove = (e: React.MouseEvent) => {
     const r = frame.current!.getBoundingClientRect();
     const el = frame.current!.querySelector("img");
     if (el) el.style.transformOrigin = `${((e.clientX - r.left) / r.width) * 100}% ${((e.clientY - r.top) / r.height) * 100}%`;
   };
-  const share = `${p.name}: ${rs(v.price)}`;
   const buy = (go: boolean) => {
     add(lineFor(p, v), qty);
     if (go) return router.push("/checkout");
@@ -89,7 +91,11 @@ export default function ProductView({ p, related, back }: { p: StoreItem; relate
           <h1 style={{ marginTop: ".5rem" }}>{p.name}</h1>
           <p className="s-pd__blurb">{p.blurb}</p>
 
-          <div className="s-price"><b>{rs(v.price)}</b></div>
+          <div className="s-price">
+            <b>{rs(v.price)}</b>
+            <span className="s-stock" data-level={level}>{level === "out" ? "Sold out" : level === "low" ? `Only ${v.stock} left` : `In stock · ${v.stock}`}</span>
+            <ShareButton title={p.name} text={`${p.name}: ${rs(v.price)}`} />
+          </div>
 
           {p.variants.length > 1 && (
             <fieldset className="s-opts">
@@ -103,19 +109,9 @@ export default function ProductView({ p, related, back }: { p: StoreItem; relate
             </fieldset>
           )}
 
-          <div className="s-facts">
-            <div>
-              <span className="s-label">Stock</span>
-              <b>{v.stock > 0 ? `${v.stock} available` : "Sold out"}</b>
-              <div className="s-meter" aria-hidden="true"><span style={{ width: `${stockPct}%` }} /></div>
-            </div>
-            <div><span className="s-label">Warranty</span><b>{p.warranty ?? "No warranty"}</b></div>
-            <div><span className="s-label">Dispatch</span><b>{days(p.dispatchDays) ?? "Cash on delivery"}</b></div>
-          </div>
-
           <div className="s-buy">
             <div className="s-qty">
-              <button type="button" onClick={() => setQty((n) => Math.max(1, n - 1))} aria-label="One less"><Icon id="minus" size={16} /></button>
+              <button type="button" onClick={() => setQty((n) => Math.max(1, n - 1))} aria-label="One less"><Icon id="minus" size={17} /></button>
               <output aria-live="polite" aria-label="Quantity">{qty}</output>
               <button type="button" onClick={() => setQty((n) => Math.min(Math.max(1, v.stock), 20, n + 1))} aria-label="One more"><Icon id="plus" size={16} /></button>
             </div>
@@ -124,15 +120,32 @@ export default function ProductView({ p, related, back }: { p: StoreItem; relate
             </button>
             <button className="s-btn s-btn--blue" type="button" disabled={v.stock <= 0} onClick={() => buy(true)}>Buy now</button>
           </div>
+          <p className="s-buy__note"><Icon id="check" size={15} /> No account needed. Pay cash when it arrives.</p>
 
-          <div className="s-share">
-            <span className="s-label" style={{ marginRight: ".3rem" }}>Share</span>
-            <a className="fb" href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`} target="_blank" rel="noopener noreferrer"><Icon id="facebook" size={14} /> Facebook</a>
-            <a className="s-wa" href={`https://wa.me/?text=${encodeURIComponent(`${share} ${url}`)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
-            <button type="button" onClick={() => { navigator.clipboard?.writeText(url).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1600); }); }}>
-              <Icon id={copied ? "check" : "link"} size={14} /> {copied ? "Link copied" : "Copy link"}
-            </button>
-          </div>
+          <ul className="s-facts">
+            <li><Icon id="truck" size={20} /><span>Dispatch<b>{days(p.dispatchDays) ?? "Ask us"}</b></span></li>
+            <li><Icon id="shield" size={20} /><span>Warranty<b>{p.warranty ?? "No warranty"}</b></span></li>
+            <li><Icon id="wallet" size={20} /><span>Payment<b>Cash on delivery</b></span></li>
+          </ul>
+
+          {reseller && (
+            <section className="s-resell" aria-labelledby="resell-title">
+              <p className="s-label">Only you see this · Reseller</p>
+              {reseller.link ? (
+                <>
+                  <h2 id="resell-title">Share from {reseller.shopName}</h2>
+                  <p>Orders from this link are yours. Your price: {rs(reseller.link.priceCents / 100)}.</p>
+                  <ShareTiles url={reseller.link.url} text={`${p.name}: ${rs(reseller.link.priceCents / 100)}`} label="Product link in your shop" />
+                </>
+              ) : (
+                <>
+                  <h2 id="resell-title">Sell this in {reseller.shopName}</h2>
+                  <p>Add it to your shop to get your own link and earn from each order.</p>
+                  <Link className="s-btn s-btn--ink s-btn--sm" href={`/seller/products?tab=discover&q=${encodeURIComponent(p.name)}`}><Icon id="store" size={16} /> Add to my shop</Link>
+                </>
+              )}
+            </section>
+          )}
 
           {canSeeSmart && seller && smart !== undefined && (
             <section className="s-studio" aria-labelledby="studio-title">

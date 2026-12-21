@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import ProductView from "@/components/store/ProductView";
 import { catalogueItem } from "@/server/marketplace/pages";
+import { resellerShare } from "@/server/marketplace/viewer";
 import { site } from "@/config/site";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -19,5 +20,5 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
   const data = await catalogueItem((await params).slug);
   if (!data) notFound();
-  return <ProductView p={data.item} related={data.related} back={{ href: "/shop", label: "Catalogue" }} />;
+  return <ProductView reseller={await resellerShare(data.item.slug)} p={data.item} related={data.related} back={{ href: "/shop", label: "Catalogue" }} />;
 }
