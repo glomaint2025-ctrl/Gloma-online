@@ -22,7 +22,30 @@ export function encryptionKey(): Buffer {
   return Buffer.alloc(32, 7); // development-only fixed key; never used in production
 }
 
-export const appUrl = () => (process.env.APP_URL ?? process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3100").replace(/\/$/, "");
+function origin(value: string) {
+  const url = new URL(/^https?:\/\//i.test(value) ? value : `https://${value}`);
+  if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("APP_URL must use HTTP or HTTPS");
+  if (isProduction() && url.protocol !== "https:") throw new Error("APP_URL must use HTTPS in production");
+  if (isProduction() && ["localhost", "127.0.0.1", "::1"].includes(url.hostname)) {
+    throw new Error("APP_URL must be a public website address in production, not localhost");
+  }
+  return url.origin;
+}
+
+export function appUrl() {
+  if (process.env.APP_URL) return origin(process.env.APP_URL);
+
+  if (process.env.VERCEL_ENV === "production") {
+    const host = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL;
+    if (host) return origin(host);
+  } else if (process.env.VERCEL_URL) {
+    return origin(process.env.VERCEL_URL);
+  }
+
+  if (process.env.NEXT_PUBLIC_SITE_URL) return origin(process.env.NEXT_PUBLIC_SITE_URL);
+  if (isProduction()) throw new Error("Set APP_URL or NEXT_PUBLIC_SITE_URL to the public website address");
+  return "http://localhost:3100";
+}
 
 /** Seller shops go live without manual review when true (platform policy; default off in production). */
 export const sellerAutoApprove = () => (process.env.SELLER_AUTO_APPROVE ?? (process.env.NODE_ENV === "production" ? "false" : "true")) === "true";
