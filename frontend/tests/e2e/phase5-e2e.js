@@ -207,7 +207,7 @@ async function signIn(page, email, password) {
       await t.fill("#tr-phone", "0770000099");
       await t.getByRole("button", { name: "Track order" }).click();
       await t.getByText(/couldn.t find an order with that number and phone/).waitFor({ timeout: 15000 });
-      expect(await t.inputValue("#tr-ref") === ref.toLowerCase(), "typed order number lost");
+      expect(await t.inputValue("#tr-ref") === ref, "typed order number lost");
       await t.fill("#tr-phone", "+94 77 000 0005");
       await t.getByRole("button", { name: "Track order" }).click();
       await t.waitForURL(/\/orders\/[A-Za-z0-9_-]{20,}$/, { timeout: 15000 });

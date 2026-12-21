@@ -14,12 +14,15 @@ const NAV = [
 ];
 
 export default function StoreHeader() {
-  const { count, setDrawer, seller, setSeller, ready, canSeeSmart, canBrowse, shop } = useStore();
+  const { count, setDrawer, seller, setSeller, ready, canSeeSmart, canBrowse, shop: lastShop } = useStore();
+  const path = usePathname();
+  // Tracking belongs to Gloma Online, not to whichever shop this browser opened last: the order may be from another one.
+  const tracking = path === "/track" || path.startsWith("/orders/");
+  const shop = tracking ? null : lastShop;
   // Resellers and staff search the catalogue; a customer searches the shop they came to.
   const home = canBrowse ? "/shop" : shop ? `/s/${shop.handle}` : null;
-  const nav = canBrowse ? NAV : [...(shop ? [{ href: `/s/${shop.handle}`, label: "All products" }] : [{ href: "/create-shop", label: "Sell with us" }]), { href: "/track", label: "Track order" }];
+  const nav = canBrowse ? NAV : [...(shop ? [{ href: `/s/${shop.handle}`, label: "All products" }] : [tracking ? { href: "/", label: "Home" } : { href: "/create-shop", label: "Sell with us" }]), { href: "/track", label: "Track order" }];
   const router = useRouter();
-  const path = usePathname();
   const [q, setQ] = useState("");
   const [session, setSession] = useState<{ signedIn: boolean; home?: string; label?: string } | null>(null);
 
@@ -41,7 +44,7 @@ export default function StoreHeader() {
             <Link key={n.href} href={n.href} aria-current={n.href === path ? "page" : undefined}>{n.label}</Link>
           ))}
         </nav>
-        {home && path !== "/shop" && <form
+        {home && path !== "/shop" && !tracking && <form
           className="s-search"
           role="search"
           onSubmit={(e) => { e.preventDefault(); router.push(q.trim() ? `${home}?q=${encodeURIComponent(q.trim())}` : home); }}
@@ -50,7 +53,7 @@ export default function StoreHeader() {
           <label className="sr-only" htmlFor="s-q">Search products</label>
           <input id="s-q" type="search" placeholder="Search products" value={q} onChange={(e) => setQ(e.target.value)} />
         </form>}
-        {canSeeSmart && !path.startsWith("/shop") && (
+        {canSeeSmart && !path.startsWith("/shop") && !tracking && (
           <div className="s-mode" role="group" aria-label="View prices as">
             <button type="button" aria-pressed={!seller} onClick={() => setSeller(false)}>Shopper</button>
             <button type="button" aria-pressed={seller} onClick={() => setSeller(true)}>Reseller</button>

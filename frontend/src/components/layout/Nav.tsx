@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { site } from "@/config/site";
 import Logo from "@/components/ui/Logo";
-import { Close, Menu } from "@/components/ui/Icons";
+import { ArrowRight, Close, Menu } from "@/components/ui/Icons";
 
 export default function Nav() {
   const [scrolled, setScrolled] = useState(false);
@@ -21,7 +21,10 @@ export default function Nav() {
   }, []);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
+    const onScroll = () => {
+      setScrolled(window.scrollY > 24);
+      if (window.scrollY <= 24) setActive(""); // back on the hero: no section is current
+    };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     const ids = site.nav.map((n) => n.href.slice(1));
@@ -49,11 +52,14 @@ export default function Nav() {
       }
     };
     document.addEventListener("keydown", onKey);
-    return () => { document.documentElement.style.overflow = ""; document.removeEventListener("keydown", onKey); };
+    const wide = window.matchMedia("(min-width: 1241px)"); // the links fit in the bar again
+    const onWide = () => setOpen(false);
+    wide.addEventListener("change", onWide);
+    return () => { document.documentElement.style.overflow = ""; wide.removeEventListener("change", onWide); document.removeEventListener("keydown", onKey); };
   }, [open]);
 
   return (
-    <header className={`nav ${scrolled ? "nav--scrolled" : ""}`}>
+    <header className={`nav${scrolled ? " nav--scrolled" : ""}${open ? " nav--open" : ""}`}>
       <div className="nav__bar">
         <a href="#top" className="nav__logo">
           <Logo />
@@ -65,14 +71,12 @@ export default function Nav() {
         </nav>
         <div className="nav__actions">
           {session?.signedIn ? (
-            <a className="btn btn--primary btn--sm" href={session.home ?? "/admin"}>
-              {session.label ?? "Dashboard"}
-            </a>
+            <a className="nav__cta" href={session.home ?? "/admin"}>{session.label ?? "Dashboard"} <ArrowRight size={17} /></a>
           ) : (
             <>
-              <a className="btn btn--ghost-dark btn--sm" href={site.links.signIn}>Sign in</a>
-              <a className="btn btn--outline btn--sm" href={site.links.supplierSignup}>Become a supplier</a>
-              <a className="btn btn--primary btn--sm" href={site.links.createShop}>Create your own shop</a>
+              <a className="nav__link" href={site.links.signIn}>Sign in</a>
+              <a className="nav__link" href={site.links.supplierSignup}>Become a supplier</a>
+              <a className="nav__cta" href={site.links.createShop}>Create your own shop <ArrowRight size={17} /></a>
             </>
           )}
         </div>
@@ -85,15 +89,15 @@ export default function Nav() {
       <div id="mobile-menu" ref={panelRef} className="nav__panel" data-open={open} hidden={!open}>
         <nav aria-label="Mobile">
           {site.nav.map((n) => (
-            <a key={n.href} href={n.href} onClick={() => setOpen(false)}>{n.label}</a>
+            <a key={n.href} href={n.href} aria-current={active === n.href.slice(1) ? "true" : undefined} onClick={() => setOpen(false)}>{n.label}<ArrowRight size={18} /></a>
           ))}
         </nav>
         <div className="nav__panel-ctas">
           {session?.signedIn ? (
-            <a className="btn btn--primary" href={session.home ?? "/admin"}>{session.label ?? "Dashboard"}</a>
+            <a className="nav__cta" href={session.home ?? "/admin"}>{session.label ?? "Dashboard"} <ArrowRight size={17} /></a>
           ) : (
             <>
-              <a className="btn btn--primary" href={site.links.createShop}>Create your own shop</a>
+              <a className="nav__cta" href={site.links.createShop}>Create your own shop <ArrowRight size={17} /></a>
               <a className="btn btn--outline" href={site.links.supplierSignup}>Become a supplier</a>
               <a className="btn btn--outline" href={site.links.signIn}>Sign in</a>
             </>

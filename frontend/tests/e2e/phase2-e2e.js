@@ -147,7 +147,7 @@ async function signIn(page, email, password) {
       await sup.getByText("Ready: press Submit for review").waitFor();
       await sup.getByRole("button", { name: /submit for review/i }).click();
       await sup.getByText("Waiting for Smarttime's review.").waitFor({ timeout: 15000 });
-      await adm.goto(`${BASE}/admin/products`);
+      await adm.goto(`${BASE}/admin/products?status=pending_review`);
       await adm.getByRole("link", { name: "E2E Steel Bottle" }).click();
       await adm.getByText("E2E-BOTTLE-1").first().waitFor();
       // The preview shows the product as shoppers will see it; approving needs the company price.

@@ -76,7 +76,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
         <Link className="p-stat" href="/admin/sellers?status=pending_approval"><span>Shops awaiting approval →</span><b>{pending.n}</b></Link>
         <div className="p-stat"><span>Supplier organisations</span><b>{orgs.n}</b></div>
         <Link className="p-stat" href="/admin/suppliers?status=under_review"><span>Suppliers to review →</span><b>{orgQueue.n}</b></Link>
-        <Link className="p-stat" href="/admin/products"><span>Products to review →</span><b>{prodQueue.n}</b></Link>
+        <Link className="p-stat" href="/admin/products?status=pending_review"><span>Products to review →</span><b>{prodQueue.n}</b></Link>
       </div>
       <section aria-labelledby="ov-h">
         <div className="ov-head">

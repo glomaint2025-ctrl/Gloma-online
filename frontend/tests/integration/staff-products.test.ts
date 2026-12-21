@@ -107,4 +107,15 @@ describe("products added by staff", () => {
     await catalog.updateProduct(db, supA, id, edit, ctx);
     expect(await status(id)).toBe("pending_review");
   });
+  it("lists products by status with cover, prices, stock and counts", async () => {
+    const id = await addProductAsStaff(db, admin, input({ name: "Listed fan", variants: [
+      { sku: "LF-1", optionLabel: "Big", costCents: 200000, smartCents: 230000, retailCents: 300000, stock: 4 },
+      { sku: "LF-2", optionLabel: "Small", costCents: 100000, smartCents: 130000, retailCents: 180000, stock: 7 },
+    ] }), ctx);
+    const { items, counts } = await catalog.adminProducts(db, admin);
+    expect(items.find((p) => p.id === id)).toMatchObject({ supplier: "Gloma Online", category: "Home", options: 2, stock: 11, costCents: 100000, companyCents: 130000, retailCents: 180000, cover: { width: 800 } });
+    expect(counts.approved).toBe(items.length);
+    expect((await catalog.adminProducts(db, admin, "pending_review")).items.some((p) => p.id === id)).toBe(false);
+    await expect(catalog.adminProducts(db, supA)).rejects.toThrow(AccessDenied);
+  });
 });

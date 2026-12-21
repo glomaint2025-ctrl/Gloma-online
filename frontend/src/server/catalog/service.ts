@@ -8,7 +8,7 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import type { Db } from "../db/open";
-import { categories, organizations, priceHistory, productImages, products, productVariants } from "../db/schema";
+import { categories, inventoryBalances, organizations, priceHistory, productImages, products, productVariants, warehouses } from "../db/schema";
 import { audit, type Ctx } from "../auth/service";
 import { BusinessError, need, needOrg, type Actor } from "../auth/actor";
 import { AccessDenied, canAccessOrg, hasPermission, staffCan } from "../auth/rbac";
@@ -338,10 +338,37 @@ export async function getProduct(db: Db, actor: Actor, productId: string) {
   return { product: p, variants, images, org, history: history.map((r) => ({ ...r.h, sku: r.sku })) };
 }
 
-export async function reviewQueue(db: Db, actor: Actor, status: "pending_review" | "approved" | "rejected" = "pending_review") {
+/** Admin > Products: products in one status with photo, prices and free stock, and how many there are in each status. */
+export async function adminProducts(db: Db, actor: Actor, status: "pending_review" | "approved" | "rejected" = "approved") {
   need(actor, "products.review");
-  return db.select({ id: products.id, name: products.name, status: products.status, submittedAt: products.submittedAt, updatedAt: products.updatedAt, supplier: organizations.name,
-    cover: sql<string | null>`(select i.id from ${productImages} i where i.product_id = ${products.id} order by i.sort_order limit 1)` })
-    .from(products).innerJoin(organizations, eq(organizations.id, products.organizationId))
-    .where(eq(products.status, status)).orderBy(status === "pending_review" ? asc(products.submittedAt) : desc(products.updatedAt)).limit(200);
+  const [rows, counts] = await Promise.all([
+    db.select({ id: products.id, name: products.name, brand: products.brand, submittedAt: products.submittedAt, updatedAt: products.updatedAt, supplier: organizations.name, category: categories.name })
+      .from(products).innerJoin(organizations, eq(organizations.id, products.organizationId)).leftJoin(categories, eq(categories.id, products.categoryId))
+      .where(eq(products.status, status)).orderBy(status === "pending_review" ? asc(products.submittedAt) : desc(products.updatedAt), asc(products.name)).limit(500),
+    db.select({ status: products.status, n: sql<number>`count(*)::int` }).from(products).groupBy(products.status),
+  ]);
+  const ids = rows.map((r) => r.id);
+  const [variants, images] = ids.length ? await Promise.all([
+    db.select({
+      productId: productVariants.productId, sku: productVariants.sku, costCents: productVariants.costCents, smartCents: productVariants.smartCents, recommendedCents: productVariants.recommendedCents,
+      stock: sql<number>`coalesce(sum(${inventoryBalances.onHand} - ${inventoryBalances.reserved}) filter (where ${warehouses.active}), 0)::int`,
+    }).from(productVariants).leftJoin(inventoryBalances, eq(inventoryBalances.variantId, productVariants.id)).leftJoin(warehouses, eq(warehouses.id, inventoryBalances.warehouseId))
+      .where(and(inArray(productVariants.productId, ids), eq(productVariants.active, true))).groupBy(productVariants.id),
+    db.selectDistinctOn([productImages.productId], { productId: productImages.productId, id: productImages.id, width: productImages.width, height: productImages.height, tint: productImages.tint })
+      .from(productImages).where(inArray(productImages.productId, ids)).orderBy(productImages.productId, asc(productImages.sortOrder), asc(productImages.createdAt)),
+  ]) : [[], []];
+  const covers = new Map(images.map(({ productId, ...i }) => [productId, i]));
+  const byProduct = Map.groupBy(variants, (v) => v.productId);
+  return {
+    counts: Object.fromEntries(counts.map((c) => [c.status, c.n])) as Partial<Record<(typeof products.$inferSelect)["status"], number>>,
+    items: rows.map((r) => {
+      const vs = byProduct.get(r.id) ?? [];
+      // Prices shown are those of the cheapest option, by company price or, before one is set, by supplier price.
+      const v = vs.reduce<(typeof vs)[number] | null>((x, y) => (!x || (y.smartCents ?? y.costCents) < (x.smartCents ?? x.costCents) ? y : x), null);
+      return {
+        ...r, cover: covers.get(r.id) ?? null, skus: vs.map((x) => x.sku), options: vs.length, stock: vs.reduce((n, x) => n + x.stock, 0),
+        costCents: v?.costCents ?? null, companyCents: v?.smartCents ?? null, retailCents: v?.recommendedCents ?? null,
+      };
+    }),
+  };
 }
