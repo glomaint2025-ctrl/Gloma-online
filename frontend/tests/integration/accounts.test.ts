@@ -2,18 +2,19 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { testDb } from "../support/db";
 import type { Db } from "@/server/db/open";
-import { auditLogs, organizations, sessions, shops, userRoles, users } from "@/server/db/schema";
+import { auditLogs, organizations, sellerProfiles, sessions, shops, userRoles, users, warehouses } from "@/server/db/schema";
 import { grantsOf, registerSeller, signIn, type Ctx } from "@/server/auth/service";
 import type { Role } from "@/server/auth/rbac";
 import type { Actor } from "@/server/auth/actor";
 import * as accounts from "@/server/admin/accounts";
 import * as admin from "@/server/admin/service";
 import * as supplier from "@/server/supplier/service";
+import { hashPassword } from "@/server/lib/crypto";
 
 let db: Db, close: () => Promise<void>;
 const ctx: Ctx = { ip: "10.8.0.1", userAgent: "vitest" };
 const APP = "http://localhost:3100";
-let adminA: Actor, supportA: Actor;
+let adminA: Actor, supportA: Actor, superAdminA: Actor;
 
 async function staff(email: string, role: Role): Promise<Actor> {
   const [u] = await db.insert(users).values({ email, fullName: role, status: "active" }).returning();
@@ -25,6 +26,7 @@ beforeAll(async () => {
   ({ db, close } = await testDb());
   adminA = await staff("admin@acc.test", "platform_admin");
   supportA = await staff("support@acc.test", "support_officer");
+  superAdminA = await staff("super@acc.test", "super_admin");
 });
 afterAll(async () => close());
 
@@ -108,5 +110,71 @@ describe("accounts made by Smarttime", () => {
     const logs = await db.select().from(auditLogs).where(eq(auditLogs.action, "admin.temporary_password"));
     expect(JSON.stringify(logs)).not.toContain(t.password);
     await expect(accounts.changeOwnPassword(db, r.userId, "x", "short", ctx)).rejects.toThrow(/10 characters/);
+  });
+});
+
+describe("Super Admin role editing", () => {
+  it("only lets a Super Admin change roles and moves a customer into a pending reseller application", async () => {
+    const [user] = await db.insert(users).values({
+      email: "promote-reseller@acc.test",
+      fullName: "Promote Reseller",
+      passwordHash: await hashPassword("reseller pass 123"),
+      status: "active",
+      emailVerifiedAt: new Date(),
+    }).returning();
+    await db.insert(userRoles).values({ userId: user.id, role: "customer" });
+    const before = await signIn(db, user.email, "reseller pass 123", { ...ctx, ip: "10.8.10.1" });
+    expect(before.ok).toBe(true);
+
+    await expect(accounts.changeUserRole(db, adminA, { userId: user.id, role: "customer" }, ctx))
+      .rejects.toThrow(/access/);
+    const result = await accounts.changeUserRole(db, superAdminA, {
+      userId: user.id,
+      role: "seller",
+      shopName: "Pending Reseller Shop",
+      handle: "pending-reseller-shop",
+      district: "Kandy",
+      acceptTerms: true,
+    }, ctx);
+
+    expect(result.pendingApproval).toBe(true);
+    const roles = await db.select().from(userRoles).where(eq(userRoles.userId, user.id));
+    expect(roles).toHaveLength(1);
+    expect(roles[0]).toMatchObject({ role: "seller", organizationId: null });
+    const [shop] = await db.select().from(shops).where(eq(shops.ownerUserId, user.id));
+    expect(shop).toMatchObject({ status: "pending_approval", handle: "pending-reseller-shop" });
+    expect((await db.select().from(sellerProfiles).where(eq(sellerProfiles.userId, user.id)))).toHaveLength(1);
+    expect(await db.select().from(sessions).where(eq(sessions.userId, user.id))).toHaveLength(0);
+    expect(await signIn(db, user.email, "reseller pass 123", { ...ctx, ip: "10.8.10.2" }))
+      .toMatchObject({ ok: false, code: "pending_approval" });
+    const logs = await db.select({ targetId: auditLogs.targetId }).from(auditLogs).where(eq(auditLogs.action, "user.role_changed"));
+    expect(logs).toContainEqual({ targetId: user.id });
+  });
+
+  it("creates a pending supplier application and its main warehouse when changing a customer role", async () => {
+    const [user] = await db.insert(users).values({
+      email: "promote-supplier@acc.test",
+      fullName: "Promote Supplier",
+      status: "active",
+      emailVerifiedAt: new Date(),
+    }).returning();
+    await db.insert(userRoles).values({ userId: user.id, role: "customer" });
+
+    const result = await accounts.changeUserRole(db, superAdminA, {
+      userId: user.id,
+      role: "supplier_owner",
+      businessName: "Pending Supplier Co",
+      district: "Colombo",
+      address: "1 Main Street",
+      acceptTerms: true,
+    }, ctx);
+
+    expect(result.pendingApproval).toBe(true);
+    const [role] = await db.select().from(userRoles).where(eq(userRoles.userId, user.id));
+    expect(role.role).toBe("supplier_owner");
+    const [org] = await db.select().from(organizations).where(eq(organizations.id, role.organizationId!));
+    expect(org).toMatchObject({ name: "Pending Supplier Co", status: "pending_verification" });
+    const [warehouse] = await db.select().from(warehouses).where(eq(warehouses.organizationId, org.id));
+    expect(warehouse).toMatchObject({ code: "MAIN", name: "Main store" });
   });
 });

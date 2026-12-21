@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/server/db/client";
 import { sessions, userRoles, users } from "@/server/db/schema";
 import { randomToken, sha256 } from "@/server/lib/crypto";
-import { audit, grantsOf, SESSION_TTL_MS, STAFF_SESSION_TTL_MS } from "@/server/auth/service";
+import { approvalStatusFor, audit, grantsOf, SESSION_TTL_MS, STAFF_SESSION_TTL_MS } from "@/server/auth/service";
 import { homeFor, isStaff, requiresMfa } from "@/server/auth/rbac";
 import { SESSION_COOKIE } from "@/server/auth/session";
 
@@ -97,6 +97,11 @@ export async function GET(req: NextRequest) {
     }
 
     const grants = await grantsOf(db, user.id);
+    const approval = await approvalStatusFor(db, user.id, grants);
+    if (approval) {
+      await audit(db, { ip, userAgent }, "auth.signin_blocked", { actor: user.id, targetType: "user", targetId: user.id, metadata: { reason: approval } });
+      return fail(approval === "rejected" ? "application_rejected" : "approval_pending");
+    }
     const ttl = isStaff(grants) ? STAFF_SESSION_TTL_MS : SESSION_TTL_MS;
     const expiresAt = new Date(now.getTime() + ttl);
     const rawSessionToken = randomToken(32);

@@ -6,7 +6,7 @@ No public JSON API yet. All writes go through **Next.js server actions** (same-o
 
 | Action | Input (form fields) | Result |
 |---|---|---|
-| `signInAction` | `email`, `password`, optional `next` | Sets session cookie → redirect to `next` or the role's home (`/admin`, `/supplier`, `/seller`, `/shop`); to `/signin/mfa` when two-step is due. Errors: `invalid`, `unverified`, `suspended`, `disabled`, `rate_limited` |
+| `signInAction` | `email`, `password`, optional `next` | Sets session cookie → redirect to `next` or the role's home (`/admin`, `/supplier`, `/seller`, `/shop`); to `/signin/mfa` when two-step is due. Supplier/reseller applications stay out of all dashboards until approval, including accounts that also have a customer grant. Errors include `pending_approval` and `rejected` |
 | `signOutAction` | — | Deletes the session → `/` |
 | `registerSellerAction` | `fullName`, `email`, `phone`, `password`, `shopName`, `handle`, `district`, `acceptTerms` | Creates user, seller profile, shop and shop-scoped seller role in one transaction; emails a verification link → `/verify-email?sent=1`. Field errors: `email_taken`, `handle_taken`, validation messages |
 | `registerCustomerAction` | `fullName`, `email`, `password` | Creates a customer account without admin approval; emails a verification link → `/verify-email?sent=1&type=customer`; after confirmation the customer signs in and lands on `/shop` |
@@ -35,6 +35,7 @@ All return form state (`ok`, `error`, field `errors`, optional `code`). Services
 | `saveCategoryAction` | same | `categories.manage` | Create or edit |
 | `saveWarehouseAction`, `adjustStockAction` | `src/server/inventory/actions.ts` | supplier owner, staff or warehouse operator | Note required for adjustment, damage and correction |
 | `userStatusAction`, `resetMfaAction`, `reviewShopAction` | `src/server/admin/actions.ts` | `users.manage` / `sellers.review` | Reason required to suspend |
+| `changeUserRoleAction` | same | `roles.manage` (Super Admin only) | Replaces the user's role grants, ends their sessions, and audits the change. Supplier/reseller roles create or reuse scoped businesses; new applications remain pending approval. New business assignments require the administrator to confirm the user accepted the applicable terms. |
 
 ## Phase 3 server actions
 

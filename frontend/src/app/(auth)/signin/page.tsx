@@ -18,6 +18,8 @@ const ERRORS: Record<string, string> = {
   google_unverified: "Your Google email address must be verified to sign in.",
   google_not_configured: "Google sign-in is not configured yet.",
   suspended: "This account is currently unavailable. Contact Gloma Online support.",
+  approval_pending: "Your supplier or reseller application is waiting for Gloma Online approval. You can sign in once it is approved.",
+  application_rejected: "Gloma Online did not approve this application. Contact support if you think this is a mistake.",
 };
 
 export default async function SignInPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {

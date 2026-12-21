@@ -1,0 +1,15 @@
+{
+  "node": {
+    "00bd60a406b8c2d07c5c1c6bd47e41f21696f4bad9": {
+      "workers": {
+        "app/(store)/shop/page": {
+          "moduleId": "[project]/.next-internal/server/app/(store)/shop/page/actions.mjs { ACTIONS_MODULE0 => \"[project]/src/server/auth/actions.ts [app-rsc] (ecmascript)\" } [app-rsc] (server actions loader, ecmascript)",
+          "async": true
+        }
+      },
+      "exportedName": "signOutAction",
+      "filename": "src/server/auth/actions.ts"
+    }
+  },
+  "edge": {}
+}

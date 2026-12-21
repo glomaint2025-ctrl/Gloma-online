@@ -10,12 +10,12 @@
 import { randomBytes, randomInt } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "../db/open";
-import { organizations, sessions, shops, userRoles, users, warehouses } from "../db/schema";
-import { audit, handleAvailable, invalidateAllSessions, type Ctx } from "../auth/service";
+import { organizations, sellerProfiles, sessions, shops, userRoles, users, warehouses } from "../db/schema";
+import { audit, handleAvailable, invalidateAllSessions, TERMS_VERSION, type Ctx } from "../auth/service";
 import { BusinessError, need, type Actor } from "../auth/actor";
 import { hashPassword } from "../lib/crypto";
 import { isRole, STAFF_ROLES, type Role } from "../auth/rbac";
-import { emailSchema, handleSchema, passwordSchema, phoneSchema } from "../auth/validation";
+import { DISTRICTS, emailSchema, handleSchema, passwordSchema, phoneSchema } from "../auth/validation";
 
 /** 16 characters from letters, digits and a few symbols, with at least one of each kind; easy to read out (no 0/O, 1/l/I). */
 export function temporaryPassword() {
@@ -40,6 +40,156 @@ export type NewAccount =
   | { kind: "reseller"; fullName: string; email: string; phone: string; shopName: string; handle: string; district?: string | null }
   | { kind: "supplier"; fullName: string; email: string; phone: string; businessName: string; district?: string | null; address?: string | null }
   | { kind: "staff"; fullName: string; email: string; phone: string; role: Role; organizationId?: string | null };
+
+export type UserRoleChange = {
+  userId: string;
+  role: Role;
+  shopId?: string;
+  shopName?: string;
+  handle?: string;
+  district?: string;
+  organizationId?: string;
+  businessName?: string;
+  legalName?: string;
+  registrationNo?: string;
+  address?: string;
+  acceptTerms?: boolean;
+};
+
+/** Replaces one account's grants. New reseller and supplier applications stay pending review. */
+export async function changeUserRole(db: Db, actor: Actor, input: UserRoleChange, ctx: Ctx) {
+  need(actor, "roles.manage");
+  if (!actor.grants.some((g) => g.role === "super_admin")) throw new BusinessError("Only a Super Admin can change user roles.", "forbidden");
+  if (!/^[0-9a-f-]{36}$/.test(input.userId)) throw new BusinessError("Account not found.", "not_found");
+  if (!isRole(input.role)) throw new BusinessError("Choose a valid role.", "invalid", "role");
+  if (input.userId === actor.userId) throw new BusinessError("You can't change your own role.", "self");
+
+  const [target] = await db.select({ id: users.id, email: users.email, phone: users.phone })
+    .from(users).where(eq(users.id, input.userId));
+  if (!target) throw new BusinessError("Account not found.", "not_found");
+
+  const now = ctx.now ?? new Date();
+  const creatingShop = input.role === "seller" && !input.shopId;
+  const creatingOrganization = input.role === "supplier_owner" && !input.organizationId;
+  let shopName = "", handle = "", district = "";
+  let businessName = "", legalName = "", registrationNo = "", address = "";
+
+  if (creatingShop) {
+    shopName = input.shopName?.trim() ?? "";
+    if (shopName.length < 3 || shopName.length > 60) throw new BusinessError("Shop names need 3–60 characters.", "invalid", "shopName");
+    const parsedHandle = handleSchema.safeParse(input.handle);
+    if (!parsedHandle.success) throw new BusinessError(parsedHandle.error.issues[0]?.message ?? "Choose a valid shop link.", "invalid", "handle");
+    handle = parsedHandle.data;
+    district = input.district?.trim() ?? "";
+    if (!(DISTRICTS as readonly string[]).includes(district)) throw new BusinessError("Choose a district.", "invalid", "district");
+    if (!input.acceptTerms) throw new BusinessError("Confirm that the user has accepted the reseller terms.", "terms", "acceptTerms");
+    if (!(await handleAvailable(db, handle))) throw new BusinessError("That shop link is taken. Try another.", "handle_taken", "handle");
+  }
+
+  if (creatingOrganization) {
+    businessName = input.businessName?.trim() ?? "";
+    legalName = input.legalName?.trim() ?? "";
+    registrationNo = input.registrationNo?.trim() ?? "";
+    district = input.district?.trim() ?? "";
+    address = input.address?.trim() ?? "";
+    if (businessName.length < 2 || businessName.length > 120) throw new BusinessError("Enter a business name (2–120 characters).", "invalid", "businessName");
+    if (legalName.length > 160) throw new BusinessError("Registered name must be 160 characters or fewer.", "invalid", "legalName");
+    if (registrationNo.length > 60) throw new BusinessError("Registration number must be 60 characters or fewer.", "invalid", "registrationNo");
+    if (!(DISTRICTS as readonly string[]).includes(district)) throw new BusinessError("Choose a district.", "invalid", "district");
+    if (address.length < 5 || address.length > 300) throw new BusinessError("Enter a business address (5–300 characters).", "invalid", "address");
+    if (!input.acceptTerms) throw new BusinessError("Confirm that the user has accepted the supplier terms.", "terms", "acceptTerms");
+  }
+
+  let shopId: string | null = null;
+  let organizationId: string | null = null;
+  let pendingApproval = false;
+  let oldRoles: string[] = [];
+
+  try {
+    await db.transaction(async (tx) => {
+      const oldGrants = await tx.select({ role: userRoles.role, organizationId: userRoles.organizationId })
+        .from(userRoles).where(eq(userRoles.userId, target.id));
+      oldRoles = [...new Set(oldGrants.map((g) => g.role))];
+
+      if (input.role === "seller") {
+        if (input.shopId) {
+          if (!/^[0-9a-f-]{36}$/.test(input.shopId)) throw new BusinessError("Choose a valid shop.", "invalid", "shopId");
+          const [shop] = await tx.select({ id: shops.id, status: shops.status }).from(shops)
+            .where(and(eq(shops.id, input.shopId), eq(shops.ownerUserId, target.id)));
+          if (!shop) throw new BusinessError("That shop does not belong to this user.", "invalid", "shopId");
+          shopId = shop.id;
+          pendingApproval = shop.status === "pending_approval";
+        } else {
+          const [shop] = await tx.insert(shops).values({
+            ownerUserId: target.id, name: shopName, handle, status: "pending_approval",
+          }).returning({ id: shops.id });
+          shopId = shop.id;
+          pendingApproval = true;
+          const [profile] = await tx.select({ userId: sellerProfiles.userId }).from(sellerProfiles).where(eq(sellerProfiles.userId, target.id));
+          if (profile) {
+            await tx.update(sellerProfiles).set({ district, termsAcceptedAt: now, termsVersion: TERMS_VERSION, updatedAt: now })
+              .where(eq(sellerProfiles.userId, target.id));
+          } else {
+            await tx.insert(sellerProfiles).values({
+              userId: target.id, district, termsAcceptedAt: now, termsVersion: TERMS_VERSION,
+            });
+          }
+        }
+      } else if (input.role === "supplier_owner") {
+        if (input.organizationId) {
+          if (!/^[0-9a-f-]{36}$/.test(input.organizationId)) throw new BusinessError("Choose a valid organisation.", "invalid", "organizationId");
+          const [org] = await tx.select({ id: organizations.id, status: organizations.status, contactEmail: organizations.contactEmail })
+            .from(organizations).where(eq(organizations.id, input.organizationId));
+          const owned = oldGrants.some((g) => g.organizationId === input.organizationId);
+          if (!org || (!owned && org.contactEmail !== target.email)) throw new BusinessError("That organisation is not linked to this user.", "invalid", "organizationId");
+          organizationId = org.id;
+          pendingApproval = org.status === "pending_verification" || org.status === "under_review";
+        } else {
+          const [org] = await tx.insert(organizations).values({
+            name: businessName, legalName: legalName || null, registrationNo: registrationNo || null,
+            contactEmail: target.email, contactPhone: target.phone, district, address, status: "pending_verification",
+          }).returning({ id: organizations.id });
+          organizationId = org.id;
+          pendingApproval = true;
+          await tx.insert(warehouses).values({
+            organizationId: org.id, code: "MAIN", name: "Main store", district, address,
+          });
+        }
+      } else if (input.role === "supplier_staff" || input.role === "warehouse_operator") {
+        if (!input.organizationId || !/^[0-9a-f-]{36}$/.test(input.organizationId)) {
+          throw new BusinessError("Choose an approved supplier organisation.", "invalid", "organizationId");
+        }
+        const [org] = await tx.select({ id: organizations.id }).from(organizations)
+          .where(and(eq(organizations.id, input.organizationId), eq(organizations.status, "approved")));
+        if (!org) throw new BusinessError("Choose an approved supplier organisation.", "invalid", "organizationId");
+        organizationId = org.id;
+      }
+
+      await tx.delete(userRoles).where(eq(userRoles.userId, target.id));
+      await tx.insert(userRoles).values({
+        userId: target.id, role: input.role, organizationId, shopId, grantedBy: actor.userId,
+      });
+      await tx.delete(sessions).where(eq(sessions.userId, target.id));
+    });
+  } catch (e) {
+    const message = String((e as { cause?: { message?: string } }).cause?.message ?? (e as Error).message);
+    if (message.includes("shops_handle_uq")) throw new BusinessError("That shop link was just taken. Choose another.", "handle_taken", "handle");
+    throw e;
+  }
+
+  await audit(db, ctx, "user.role_changed", {
+    actor: actor.userId, targetType: "user", targetId: target.id,
+    metadata: {
+      previousRoles: oldRoles,
+      role: input.role,
+      shopId,
+      organizationId,
+      pendingApproval,
+      termsConfirmedByAdmin: creatingShop || creatingOrganization,
+    },
+  });
+  return { pendingApproval };
+}
 
 /** Creates an approved reseller (with their shop) or supplier (with their business and a main warehouse). Returns the temporary password, to show once. */
 export async function createAccount(db: Db, actor: Actor, input: NewAccount, ctx: Ctx) {

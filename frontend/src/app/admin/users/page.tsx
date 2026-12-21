@@ -28,6 +28,7 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
   const { q = "" } = await searchParams;
   const auth = await requirePermission("users.read", "/admin/users");
   const manage = hasPermission(auth.grants, "users.manage");
+  const manageRoles = hasPermission(auth.grants, "roles.manage");
   const rows = await listUsers(await getDb(), actorOf(auth), q.slice(0, 100));
   const input = { minHeight: 32, borderRadius: 10, border: "1.5px solid var(--rule-strong)", padding: "0 .6rem", fontSize: ".82rem" } as const;
   return (
@@ -47,6 +48,7 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
               <td style={{ whiteSpace: "nowrap" }}>{fmtDateTime(u.lastLoginAt)}</td>
               {manage && <td style={{ minWidth: "15rem" }}>{u.id === auth.user.id ? <span style={{ color: "var(--muted)" }}>You</span> : (
                 <div style={{ display: "grid", gap: ".4rem" }}>
+                  {manageRoles && <Link className="p-btn p-btn--line p-btn--sm" href={`/admin/users/${u.id}/roles`}>Edit role</Link>}
                   {u.status === "active" || u.status === "pending_verification" ? (
                     <ActionForm action={userStatusAction} success="Suspended." className="p-inline">
                       <input type="hidden" name="userId" value={u.id} /><input type="hidden" name="status" value="suspended" />

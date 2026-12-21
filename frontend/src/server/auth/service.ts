@@ -8,7 +8,7 @@ import { auditLogs, authTokens, emailOutbox, organizations, rateLimits, sellerPr
 import { emailProvider } from "../env";
 import { decrypt, dummyHash, encrypt, hashPassword, needsRehash, randomToken, sha256, verifyPassword } from "../lib/crypto";
 import { sendEmail } from "../lib/email";
-import { isRole, requiresMfa, type Grant } from "./rbac";
+import { isRole, isStaff, requiresMfa, type Grant } from "./rbac";
 import { newTotpSecret, otpauthUrl, verifyTotp } from "./totp";
 
 export type Ctx = { ip?: string | null; userAgent?: string | null; now?: Date };
@@ -294,7 +294,7 @@ export async function signIn(db: Db, emailRaw: string, password: string, ctx: Ct
     return fail("invalid", GENERIC);
   }
   // Resellers and suppliers can sign in only once Gloma Online has approved their shop or business.
-  const waiting = await awaitingApproval(db, u.id);
+  const waiting = await approvalStatusFor(db, u.id);
   if (waiting) {
     await audit(db, ctx, "auth.signin_blocked", { actor: u.id, targetType: "user", targetId: u.id, metadata: { reason: waiting } });
     return fail(waiting, waiting === "rejected"
@@ -318,10 +318,10 @@ export async function signIn(db: Db, emailRaw: string, password: string, ctx: Ct
   return ok({ token, expiresAt, userId: u.id, grants, mfa });
 }
 
-/** "pending_approval" / "rejected" when every shop or business of this reseller / supplier is still waiting or was turned down. Staff never wait. */
-async function awaitingApproval(db: Db, userId: string): Promise<"pending_approval" | "rejected" | null> {
-  const gs = await grantsOf(db, userId);
-  if (gs.some((g) => ["super_admin", "platform_admin", "finance_officer", "support_officer", "customer", "courier_operator"].includes(g.role))) return null;
+/** "pending_approval" / "rejected" when every shop or business is still waiting or was turned down. Staff never wait. */
+export async function approvalStatusFor(db: Db, userId: string, grants?: Grant[]): Promise<"pending_approval" | "rejected" | null> {
+  const gs = grants ?? await grantsOf(db, userId);
+  if (isStaff(gs)) return null;
   const shopIds = gs.filter((g) => g.shopId).map((g) => g.shopId!);
   const orgIds = gs.filter((g) => g.organizationId).map((g) => g.organizationId!);
   if (!shopIds.length && !orgIds.length) return null;

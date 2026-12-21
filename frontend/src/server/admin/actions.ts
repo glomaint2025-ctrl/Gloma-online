@@ -8,7 +8,7 @@ import type { FormState } from "../auth/actions";
 import * as svc from "./service";
 import { markAlertsRead } from "./alerts";
 import { adjustSmarttimeStock } from "../warehouse/service";
-import { createAccount, issueTemporaryPassword } from "./accounts";
+import { changeUserRole, createAccount, issueTemporaryPassword } from "./accounts";
 import { isRole, type Role } from "../auth/rbac";
 
 export async function userStatusAction(_: FormState, fd: FormData): Promise<FormState> {
@@ -80,5 +80,37 @@ export async function temporaryPasswordAction(_: FormState, fd: FormData): Promi
     const r = await issueTemporaryPassword(await getDb(), await currentActor("users.manage"), String(fd.get("userId") ?? ""), await requestCtx());
     revalidatePath("/admin/users");
     return { done: true, code: "saved", values: { email: r.email, password: r.password } };
+  });
+}
+
+export async function changeUserRoleAction(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const role = String(fd.get("role") ?? "");
+    if (!isRole(role)) return { fields: { role: "Choose a valid role." } };
+    const userId = String(fd.get("userId") ?? "");
+    const result = await changeUserRole(await getDb(), await currentActor("roles.manage"), {
+      userId,
+      role,
+      shopId: String(fd.get("shopId") ?? ""),
+      shopName: String(fd.get("shopName") ?? ""),
+      handle: String(fd.get("handle") ?? ""),
+      district: String(fd.get("district") ?? ""),
+      organizationId: String(fd.get("organizationId") ?? ""),
+      businessName: String(fd.get("businessName") ?? ""),
+      legalName: String(fd.get("legalName") ?? ""),
+      registrationNo: String(fd.get("registrationNo") ?? ""),
+      address: String(fd.get("address") ?? ""),
+      acceptTerms: fd.get("acceptTerms") === "on",
+    }, await requestCtx());
+    revalidatePath("/admin/users");
+    revalidatePath(`/admin/users/${userId}/roles`);
+    revalidatePath("/admin/sellers");
+    revalidatePath("/admin/suppliers");
+    return {
+      done: true,
+      code: result.pendingApproval
+        ? "Role updated. This application is pending Gloma Online approval; the user will see that message when they try to sign in."
+        : "Role updated. The user has been signed out and must sign in again.",
+    };
   });
 }

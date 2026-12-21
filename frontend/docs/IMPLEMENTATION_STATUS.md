@@ -38,7 +38,7 @@ Legend: **Done** (built and tested) · **Partial** · **Not started** · **Block
 | Price history | Done | Every supplier price change recorded with who and when |
 | CSV import | Done | All-or-nothing, every error listed with row number; template download; 2000 rows / 2 MB |
 | Warehouses and inventory balances | Done | Append-only stock movement ledger; stock can never go below zero or below reserved |
-| Admin: users (suspend, reactivate, reset two-step) | Done | Cannot act on yourself; only a Super Admin can change a Super Admin |
+| Admin: users (suspend, reactivate, reset two-step, edit roles) | Done | Only Super Admin can edit roles; role changes are audited and end sessions. New supplier/reseller assignments create pending applications and cannot enter customer pages before approval. Cannot act on yourself. |
 | Admin: sellers (approve / suspend shops), suppliers, products, categories, audit log | Done | Audit log is filterable and paginated |
 | Protected media (`/media/products/*`, `/media/documents/*`) | Done | Documents: owner organisation and reviewers only, downloads audited |
 | File storage | Partial | Local disk (`STORAGE_DIR`). An S3-compatible adapter needs credentials and a provider decision; Vercel's disk is not persistent |

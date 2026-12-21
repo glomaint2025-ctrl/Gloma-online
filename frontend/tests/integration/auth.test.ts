@@ -85,6 +85,35 @@ describe("customer self-registration", () => {
 });
 
 describe("sign-in, sessions and sign-out", () => {
+  it("keeps a customer with a pending reseller application out of the customer area", async () => {
+    const [user] = await db.insert(users).values({
+      email: "pending-mixed@example.test",
+      fullName: "Pending Reseller",
+      passwordHash: await hashPassword("pending pass 123"),
+      status: "active",
+      emailVerifiedAt: new Date(),
+    }).returning();
+    const [shop] = await db.insert(shops).values({
+      ownerUserId: user.id,
+      name: "Pending Mixed Shop",
+      handle: "pending-mixed-shop",
+      status: "pending_approval",
+    }).returning();
+    await db.insert(userRoles).values([
+      { userId: user.id, role: "customer" },
+      { userId: user.id, role: "seller", shopId: shop.id },
+    ]);
+
+    const result = await auth.signIn(db, user.email, "pending pass 123", ctx("10.0.0.10"));
+
+    expect(result).toMatchObject({
+      ok: false,
+      code: "pending_approval",
+      error: expect.stringContaining("waiting for Gloma Online to approve"),
+    });
+    expect(await db.select().from(sessions).where(eq(sessions.userId, user.id))).toHaveLength(0);
+  });
+
   it("gives the same error for a wrong password and an unknown email", async () => {
     const a = await auth.signIn(db, "seller@example.test", "wrong password 1", ctx("10.0.0.2"));
     const b = await auth.signIn(db, "nobody@example.test", "wrong password 1", ctx("10.0.0.2"));
