@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import Logo from "@/components/ui/Logo";
 import { Icon } from "@/components/ui/Icons";
 import { useStore } from "@/store/state";
+import { signOutAction } from "@/server/auth/actions";
 
 const NAV = [
   { href: "/shop", label: "Catalogue" },
@@ -52,7 +53,12 @@ export default function StoreHeader() {
           </div>
         )}
         {session?.signedIn ? (
-          <Link className="s-head__signin" href={session.home ?? "/admin"}>{session.label ?? "Dashboard"}</Link>
+          <>
+            <Link className="s-head__signin" href={session.home ?? "/admin"}>{session.label ?? "Dashboard"}</Link>
+            <form action={signOutAction}>
+              <button className="s-head__signout" type="submit">Sign out</button>
+            </form>
+          </>
         ) : (
           <>
             <Link className="s-head__signin" href="/customer-signup">Create account</Link>

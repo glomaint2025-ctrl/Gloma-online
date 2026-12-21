@@ -43,6 +43,8 @@
 .s-iconbtn:hover { border-color: var(--ink); transform: translateY(-1px); }
 .s-badge { position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: var(--orange); color: var(--ink); font-family: var(--mono); font-size: .72rem; font-weight: 600; display: grid; place-items: center; }
 .s-head__signin { font-size: .92rem; font-weight: 500; white-space: nowrap; }
+.s-head__signout { border: 0; padding: .5rem 0; background: transparent; color: var(--muted); font: inherit; font-size: .92rem; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.s-head__signout:hover { color: var(--ink); }
 @media (max-width: 1080px) { .s-head__nav { display: none; } }
 @media (max-width: 760px) {
   .s-head__row { height: auto; flex-wrap: wrap; padding-block: .7rem; row-gap: .6rem; }
