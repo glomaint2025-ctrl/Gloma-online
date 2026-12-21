@@ -20,7 +20,7 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
   return (
     <>
       <PageHead kicker="Admin" title="Users" lead="Every account on the platform with its sign-in email. Passwords are never stored readable: for a reseller or supplier who can't sign in, issue a temporary password and send it to them. Changes are recorded in the audit log."
-        actions={manage ? <><Link className="p-btn" href="/admin/users/new">New reseller</Link><Link className="p-btn p-btn--line" href="/admin/users/new?kind=supplier">New supplier</Link></> : undefined} />
+        actions={manage ? <><Link className="p-btn" href="/admin/users/new">New reseller</Link><Link className="p-btn p-btn--line" href="/admin/users/new?kind=supplier">New supplier</Link><Link className="p-btn p-btn--line" href="/admin/users/new?kind=staff">New staff</Link></> : undefined} />
       <form className="p-search" role="search"><input name="q" defaultValue={q} placeholder="Search name or email" aria-label="Search users" /><button className="p-btn p-btn--line" type="submit">Search</button></form>
       {rows.length === 0 ? <Empty>No users found.</Empty> : (
         <div className="p-scroll"><table className="p-table">

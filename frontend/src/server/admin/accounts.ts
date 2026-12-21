@@ -14,7 +14,7 @@ import { organizations, sessions, shops, userRoles, users, warehouses } from "..
 import { audit, handleAvailable, invalidateAllSessions, type Ctx } from "../auth/service";
 import { BusinessError, need, type Actor } from "../auth/actor";
 import { hashPassword } from "../lib/crypto";
-import { STAFF_ROLES, type Role } from "../auth/rbac";
+import { isRole, STAFF_ROLES, type Role } from "../auth/rbac";
 import { emailSchema, handleSchema, passwordSchema, phoneSchema } from "../auth/validation";
 
 /** 16 characters from letters, digits and a few symbols, with at least one of each kind; easy to read out (no 0/O, 1/l/I). */
@@ -38,12 +38,13 @@ export async function activateUsers(db: Db | Parameters<Parameters<Db["transacti
 
 export type NewAccount =
   | { kind: "reseller"; fullName: string; email: string; phone: string; shopName: string; handle: string; district?: string | null }
-  | { kind: "supplier"; fullName: string; email: string; phone: string; businessName: string; district?: string | null; address?: string | null };
+  | { kind: "supplier"; fullName: string; email: string; phone: string; businessName: string; district?: string | null; address?: string | null }
+  | { kind: "staff"; fullName: string; email: string; phone: string; role: Role; organizationId?: string | null };
 
 /** Creates an approved reseller (with their shop) or supplier (with their business and a main warehouse). Returns the temporary password, to show once. */
 export async function createAccount(db: Db, actor: Actor, input: NewAccount, ctx: Ctx) {
   need(actor, "users.manage");
-  need(actor, input.kind === "reseller" ? "sellers.review" : "suppliers.review");
+  need(actor, input.kind === "reseller" ? "sellers.review" : input.kind === "supplier" ? "suppliers.review" : "users.manage");
   const now = ctx.now ?? new Date();
   const fullName = input.fullName.trim();
   if (fullName.length < 2) throw new BusinessError("Enter their name.", "invalid", "fullName");
@@ -54,7 +55,19 @@ export async function createAccount(db: Db, actor: Actor, input: NewAccount, ctx
   const [exists] = await db.select({ id: users.id }).from(users).where(eq(users.email, email.data));
   if (exists) throw new BusinessError("There is already an account with this email. Find it in Users and issue a temporary password instead.", "email_taken", "email");
   let handle = "";
-  if (input.kind === "reseller") {
+  if (input.kind === "staff") {
+    if (!isRole(input.role) || !STAFF_ROLES.includes(input.role) && input.role !== "warehouse_operator" && input.role !== "courier_operator") {
+      throw new BusinessError("Choose a valid staff role.", "invalid", "role");
+    }
+    if (input.role === "super_admin" && !actor.grants.some((g) => g.role === "super_admin")) {
+      throw new BusinessError("Only a Super Admin can create another Super Admin.", "forbidden", "role");
+    }
+    if (input.role === "warehouse_operator") {
+      if (!input.organizationId) throw new BusinessError("Choose a supplier organisation.", "invalid", "organizationId");
+      const [org] = await db.select({ id: organizations.id }).from(organizations).where(eq(organizations.id, input.organizationId));
+      if (!org) throw new BusinessError("Organisation not found.", "invalid", "organizationId");
+    }
+  } else if (input.kind === "reseller") {
     if (input.shopName.trim().length < 3) throw new BusinessError("Shop names need at least 3 characters.", "invalid", "shopName");
     const h = handleSchema.safeParse(input.handle);
     if (!h.success) throw new BusinessError("Shop link: 3–40 letters, numbers or hyphens.", "invalid", "handle");
@@ -68,6 +81,15 @@ export async function createAccount(db: Db, actor: Actor, input: NewAccount, ctx
     const [u] = await tx.insert(users).values({
       email: email.data, passwordHash, fullName, phone: phone.data, status: "active", emailVerifiedAt: now, mustChangePassword: true,
     }).returning({ id: users.id });
+    if (input.kind === "staff") {
+      await tx.insert(userRoles).values({
+        userId: u.id,
+        role: input.role,
+        organizationId: input.role === "warehouse_operator" ? input.organizationId ?? null : null,
+        grantedBy: actor.userId,
+      });
+      return { userId: u.id, targetType: "user", targetId: u.id };
+    }
     if (input.kind === "reseller") {
       const [s] = await tx.insert(shops).values({ ownerUserId: u.id, name: input.shopName.trim(), handle, status: "approved" }).returning({ id: shops.id });
       await tx.insert(userRoles).values({ userId: u.id, role: "seller", shopId: s.id });

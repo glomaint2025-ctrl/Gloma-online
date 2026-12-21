@@ -9,6 +9,7 @@ import * as svc from "./service";
 import { markAlertsRead } from "./alerts";
 import { adjustSmarttimeStock } from "../warehouse/service";
 import { createAccount, issueTemporaryPassword } from "./accounts";
+import { isRole, type Role } from "../auth/rbac";
 
 export async function userStatusAction(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
@@ -58,13 +59,18 @@ export async function smarttimeStockAction(_: FormState, fd: FormData): Promise<
 export async function createAccountAction(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const g = (k: string) => String(fd.get(k) ?? "").trim();
-    const kind = g("kind") === "supplier" ? "supplier" : "reseller";
+    const kindRaw = g("kind");
+    const kind = kindRaw === "supplier" ? "supplier" : kindRaw === "staff" ? "staff" : "reseller";
     const base = { fullName: g("fullName"), email: g("email"), phone: g("phone"), district: g("district") || null };
+    const role = g("role");
+    if (kind === "staff" && !isRole(role)) return { fields: { role: "Choose a role." } };
     const r = await createAccount(await getDb(), await currentActor("users.manage"),
-      kind === "reseller" ? { kind, ...base, shopName: g("shopName"), handle: g("handle") } : { kind, ...base, businessName: g("businessName"), address: g("address") || null },
+      kind === "reseller" ? { kind, ...base, shopName: g("shopName"), handle: g("handle") }
+        : kind === "supplier" ? { kind, ...base, businessName: g("businessName"), address: g("address") || null }
+        : { kind, fullName: g("fullName"), email: g("email"), phone: g("phone"), role: role as Role, organizationId: g("organizationId") || null },
       await requestCtx());
     revalidatePath("/admin/users");
-    revalidatePath(kind === "reseller" ? "/admin/sellers" : "/admin/suppliers");
+    revalidatePath(kind === "reseller" ? "/admin/sellers" : kind === "supplier" ? "/admin/suppliers" : "/admin/users");
     return { done: true, code: "saved", values: { email: r.email, password: r.password } };
   });
 }

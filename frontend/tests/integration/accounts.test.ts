@@ -46,6 +46,21 @@ describe("sign-up waits for Smarttime's approval", () => {
 });
 
 describe("accounts made by Smarttime", () => {
+  it("creates approved staff accounts with the selected role and a temporary password", async () => {
+    const r = await accounts.createAccount(db, adminA, {
+      kind: "staff",
+      fullName: "Finance User",
+      email: "finance@acc.test",
+      phone: "0771234567",
+      role: "finance_officer",
+    }, ctx);
+    expect(r.password).toHaveLength(16);
+    const [u] = await db.select().from(users).where(eq(users.id, r.userId));
+    expect(u).toMatchObject({ status: "active", mustChangePassword: true });
+    expect((await grantsOf(db, r.userId))[0].role).toBe("finance_officer");
+    expect((await signIn(db, r.email, r.password, { ...ctx, ip: "10.8.0.20" })).ok).toBe(true);
+  });
+
   it("creates an approved reseller with a temporary password they must change", async () => {
     await expect(accounts.createAccount(db, supportA, { kind: "reseller", fullName: "New One", email: "new@acc.test", phone: "0771234567", shopName: "New Shop", handle: "new-shop" }, ctx)).rejects.toBeInstanceOf(Error);
     const r = await accounts.createAccount(db, adminA, { kind: "reseller", fullName: "New One", email: "New@Acc.test", phone: "077 123 4567", shopName: "New Shop", handle: "new-shop" }, ctx);
