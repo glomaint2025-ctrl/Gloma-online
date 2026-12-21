@@ -519,32 +519,46 @@ export async function listOwnerLedger(db: Db, ownerType: AccountOwnerType, owner
     .limit(50);
 }
 
+/** Summary-only finance metrics for the staff overview. */
+export async function getAdminFinanceSummary(db: Db) {
+  const [[summary], [platformRev], [wdTotals]] = await Promise.all([
+    db
+      .select({
+        deliveredCount: sql<number>`count(*) filter (where ${orders.status} = 'delivered' and ${orders.paymentStatus} <> 'cod_reconciled')::int`,
+        deliveredCodCents: sql<number>`coalesce(sum(${orders.codAmountCents}) filter (where ${orders.status} = 'delivered' and ${orders.paymentStatus} <> 'cod_reconciled'), 0)::bigint`,
+        reconciledCount: sql<number>`count(*) filter (where ${orders.paymentStatus} = 'cod_reconciled')::int`,
+        reconciledSalesCents: sql<number>`coalesce(sum(${orders.totalCents}) filter (where ${orders.paymentStatus} = 'cod_reconciled'), 0)::bigint`,
+      })
+      .from(orders),
+    db
+      .select({
+        totalCents: sql<number>`coalesce(sum(${ledgerEntries.amountCents}), 0)::bigint`,
+      })
+      .from(ledgerEntries)
+      .where(and(eq(ledgerEntries.ownerType, "platform"), eq(ledgerEntries.bucket, "available"))),
+    db
+      .select({
+        openCount: sql<number>`count(*) filter (where ${withdrawalRequests.status} in ('pending_review', 'reviewed'))::int`,
+        openCents: sql<number>`coalesce(sum(${withdrawalRequests.amountCents}) filter (where ${withdrawalRequests.status} in ('pending_review', 'reviewed')), 0)::bigint`,
+        paidCents: sql<number>`coalesce(sum(${withdrawalRequests.amountCents}) filter (where ${withdrawalRequests.status} = 'paid'), 0)::bigint`,
+      })
+      .from(withdrawalRequests),
+  ]);
+  return {
+    deliveredCount: Number(summary?.deliveredCount ?? 0),
+    deliveredCodCents: Number(summary?.deliveredCodCents ?? 0),
+    reconciledCount: Number(summary?.reconciledCount ?? 0),
+    reconciledSalesCents: Number(summary?.reconciledSalesCents ?? 0),
+    platformRevenueCents: Number(platformRev?.totalCents ?? 0),
+    openWithdrawalsCount: Number(wdTotals?.openCount ?? 0),
+    openWithdrawalsCents: Number(wdTotals?.openCents ?? 0),
+    paidWithdrawalsCents: Number(wdTotals?.paidCents ?? 0),
+  };
+}
+
 /** Platform-wide financial dashboard data for Finance Officer / Super Admin. */
 export async function getAdminFinanceData(db: Db) {
-  const [summary] = await db
-    .select({
-      deliveredCount: sql<number>`count(*) filter (where ${orders.status} = 'delivered' and ${orders.paymentStatus} <> 'cod_reconciled')::int`,
-      deliveredCodCents: sql<number>`coalesce(sum(${orders.codAmountCents}) filter (where ${orders.status} = 'delivered' and ${orders.paymentStatus} <> 'cod_reconciled'), 0)::bigint`,
-      reconciledCount: sql<number>`count(*) filter (where ${orders.paymentStatus} = 'cod_reconciled')::int`,
-      reconciledSalesCents: sql<number>`coalesce(sum(${orders.totalCents}) filter (where ${orders.paymentStatus} = 'cod_reconciled'), 0)::bigint`,
-    })
-    .from(orders);
-
-  const [platformRev] = await db
-    .select({
-      totalCents: sql<number>`coalesce(sum(${ledgerEntries.amountCents}), 0)::bigint`,
-    })
-    .from(ledgerEntries)
-    .where(and(eq(ledgerEntries.ownerType, "platform"), eq(ledgerEntries.bucket, "available")));
-
-  const [wdTotals] = await db
-    .select({
-      openCount: sql<number>`count(*) filter (where ${withdrawalRequests.status} in ('pending_review', 'reviewed'))::int`,
-      openCents: sql<number>`coalesce(sum(${withdrawalRequests.amountCents}) filter (where ${withdrawalRequests.status} in ('pending_review', 'reviewed')), 0)::bigint`,
-      paidCents: sql<number>`coalesce(sum(${withdrawalRequests.amountCents}) filter (where ${withdrawalRequests.status} = 'paid'), 0)::bigint`,
-    })
-    .from(withdrawalRequests);
-
+  const summary = await getAdminFinanceSummary(db);
   const awaitingReconciliation = await db
     .select({
       id: orders.id,
@@ -598,16 +612,7 @@ export async function getAdminFinanceData(db: Db) {
   );
 
   return {
-    summary: {
-      deliveredCount: Number(summary?.deliveredCount ?? 0),
-      deliveredCodCents: Number(summary?.deliveredCodCents ?? 0),
-      reconciledCount: Number(summary?.reconciledCount ?? 0),
-      reconciledSalesCents: Number(summary?.reconciledSalesCents ?? 0),
-      platformRevenueCents: Number(platformRev?.totalCents ?? 0),
-      openWithdrawalsCount: Number(wdTotals?.openCount ?? 0),
-      openWithdrawalsCents: Number(wdTotals?.openCents ?? 0),
-      paidWithdrawalsCents: Number(wdTotals?.paidCents ?? 0),
-    },
+    summary,
     awaitingReconciliation,
     withdrawals: withdrawals.map((w) => ({
       ...w,

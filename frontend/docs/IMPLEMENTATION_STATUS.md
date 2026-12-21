@@ -15,7 +15,7 @@ Legend: **Done** (built and tested) · **Partial** · **Not started** · **Block
 | Password reset | Done | |
 | Rate limits, account suspension | Done | Admin screen added in Phase 2 |
 | TOTP two-step verification for staff | Done | Recovery codes not yet |
-| RBAC + tenant isolation helpers | Done | |
+| RBAC + tenant isolation helpers | Done | Staff overview and admin navigation are tailored to platform, finance, and support roles |
 | `/seller` protected, real account shown | Done | Hub data is still sample data (labelled) |
 | `/admin` and `/supplier` portal shells | Done | Management screens added in Phase 2 |
 | Dev seed (test accounts) | Done | `scripts/seed-dev.ts` |
