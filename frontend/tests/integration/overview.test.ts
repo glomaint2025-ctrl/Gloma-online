@@ -29,6 +29,20 @@ beforeAll(async () => {
 afterAll(() => close());
 
 describe("admin overview charts", () => {
+  it("shows marked sample figures only until the first real order", async () => {
+    const fresh = await testDb();
+    try {
+      for (const range of ["7d", "30d", "12w"] as const) {
+        const c = await overviewCharts(fresh.db, range, now);
+        expect(c.sample).toBe(true);
+        expect([...c.placed, ...c.sales, ...c.stages].every((b) => Number.isInteger(b.v) && b.v > 0)).toBe(true);
+        expect(c.stages.reduce((t, s) => t + s.v, 0)).toBe(c.orders);
+        expect(c.suppliers).toEqual([]);
+      }
+    } finally { await fresh.close(); }
+    // Orders exist, just none in this period: real zeros, not samples.
+    expect(await overviewCharts(db, "7d", new Date("2027-06-15T06:00:00Z"))).toMatchObject({ sample: false, orders: 0, salesCents: 0 });
+  }, 60_000);
   it("puts orders on their Sri Lanka day and leaves cancelled orders out of sales", async () => {
     const c = await overviewCharts(db, "7d", now);
     expect(c.sales.map((b) => b.v / 100)).toEqual([70, 0, 0, 0, 0, 500, 1200]);

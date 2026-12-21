@@ -1,9 +1,8 @@
 import Link from "next/link";
-import { count, desc, eq, inArray } from "drizzle-orm";
+import { count, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/server/db/client";
-import { auditLogs, disputes, orders, organizations, products, returnCases, shops, users } from "@/server/db/schema";
+import { disputes, orders, organizations, products, returnCases, shops, users } from "@/server/db/schema";
 import { requirePermission } from "@/server/auth/session";
-import { hasPermission } from "@/server/auth/rbac";
 import { adminDashboardFor } from "@/server/admin/access";
 import { getAdminFinanceSummary } from "@/server/finance/service";
 import { formatLkr } from "@/server/lib/money";
@@ -11,7 +10,6 @@ import { overviewCharts, RANGES, rangeOf, type Range } from "@/server/admin/over
 import { Pie, TimeColumns } from "@/components/admin/OverviewCharts";
 
 export const metadata = { title: "Overview" };
-const fmt = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Colombo" });
 
 export default async function AdminHome({ searchParams }: { searchParams: Promise<{ range?: string | string[] }> }) {
   const auth = await requirePermission("admin.access", "/admin");
@@ -67,8 +65,6 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
     db.select({ n: count() }).from(organizations).where(eq(organizations.status, "under_review")),
     db.select({ n: count() }).from(products).where(eq(products.status, "pending_review")),
   ]);
-  const canAudit = hasPermission(auth.grants, "audit.read");
-  const log = canAudit ? await db.select().from(auditLogs).orderBy(desc(auditLogs.id)).limit(25) : [];
   return (
     <>
       <p className="s-label">Platform</p>
@@ -89,21 +85,22 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
             {(Object.keys(RANGES) as Range[]).map((k) => <Link key={k} href={`/admin?range=${k}`} scroll={false} aria-current={k === range ? "page" : undefined}>{RANGES[k].label}</Link>)}
           </nav>
         </div>
+        {charts.sample && <p className="s-note ov-sample"><span><b>There are no orders yet.</b> The charts marked “Sample data” show made-up figures. They switch to your real sales with the first order.</span></p>}
         <div className="ov-grid">
           <div className="p-card">
-            <h3>Sales, {period.name}</h3>
+            <h3>Sales, {period.name} {charts.sample && <span className="p-pill p-pill--warn">Sample data</span>}</h3>
             <b className="ov-total">{formatLkr(charts.salesCents)}</b>
             <p className="ov-note">Without delivery, cancelled or returned orders.</p>
             {charts.salesCents > 0 ? <TimeColumns data={charts.sales} unit="lkr" title={`Sales, ${period.name}`} when={period.days === 1 ? "Day" : "Week"} /> : <p className="ov-none">No sales in the {period.name}.</p>}
           </div>
           <div className="p-card">
-            <h3>Orders, {period.name}</h3>
+            <h3>Orders, {period.name} {charts.sample && <span className="p-pill p-pill--warn">Sample data</span>}</h3>
             <b className="ov-total">{charts.orders}</b>
             <p className="ov-note">Every order placed, including ones cancelled later.</p>
             {charts.orders > 0 ? <TimeColumns data={charts.placed} unit="orders" title={`Orders, ${period.name}`} when={period.days === 1 ? "Day" : "Week"} /> : <p className="ov-none">No orders in the {period.name}.</p>}
           </div>
           <div className="p-card">
-            <h3>Where those orders are now</h3>
+            <h3>Where those orders are now {charts.sample && <span className="p-pill p-pill--warn">Sample data</span>}</h3>
             {charts.orders > 0 ? <Pie rows={charts.stages} what="orders" /> : <p className="ov-none">No orders in the {period.name}.</p>}
           </div>
           <div className="p-card">
@@ -112,26 +109,6 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
           </div>
         </div>
       </section>
-      {canAudit && (
-        <section aria-labelledby="audit-h">
-          <h2 id="audit-h" style={{ fontSize: "1.2rem", fontWeight: 600, margin: "1rem 0 .8rem" }}>Recent security events</h2>
-          <div className="p-scroll">
-            <table className="p-table">
-              <thead><tr><th>When (Colombo)</th><th>Event</th><th>Target</th><th>IP</th></tr></thead>
-              <tbody>
-                {log.map((l) => (
-                  <tr key={l.id}>
-                    <td className="mono" style={{ whiteSpace: "nowrap" }}>{fmt.format(l.createdAt)}</td>
-                    <td>{l.action}</td>
-                    <td className="mono">{l.targetType ? `${l.targetType}:${l.targetId?.slice(0, 8)}` : "—"}</td>
-                    <td className="mono">{l.ip ?? "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
     </>
   );
 }

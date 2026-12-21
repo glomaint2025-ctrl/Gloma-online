@@ -1362,6 +1362,8 @@ button.ap-cover, .ap-x { cursor: pointer; }
 .ov-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 1rem; margin-bottom: 1.8rem; }
 .ov-grid .p-card { margin: 0; min-width: 0; }
 .ov-grid h3 { font-size: .92rem; font-weight: 600; color: var(--ink); }
+.ov-grid h3 { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem .8rem; }
+.ov-sample { margin-bottom: 1rem; }
 .ov-total { display: block; font-size: 1.7rem; font-weight: 600; letter-spacing: -.03em; color: var(--ink); margin-top: .2rem; }
 .ov-note { font-size: .8rem; color: var(--muted); margin: .1rem 0 .9rem; }
 .ov-none { padding: 2rem 1rem; margin-top: .8rem; text-align: center; color: var(--muted); border-radius: 14px; background: var(--paper-2); }
