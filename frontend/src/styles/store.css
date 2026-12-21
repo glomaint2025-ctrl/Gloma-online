@@ -105,6 +105,10 @@
 .s-select { height: 36px; border-radius: 999px; border: 1px solid var(--rule-strong); background: var(--card); padding: 0 2rem 0 .95rem; font: inherit; font-size: .84rem; color: var(--ink); appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%230b1638' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right .8rem center; }
 .s-empty { padding: 4rem 1rem; text-align: center; color: var(--muted); border: 1px dashed var(--rule-strong); border-radius: 20px; }
 .s-empty h2 { color: var(--ink); font-size: 1.4rem; margin-bottom: .5rem; }
+.s-empty--catalogue { padding-block: clamp(2.5rem, 5vw, 4rem); }
+.s-empty--catalogue > p:not(.s-empty__prompt) { max-width: 46rem; margin-inline: auto; }
+.s-empty__prompt { margin-top: 1.5rem; color: var(--ink); font-weight: 600; }
+.s-empty__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .65rem; margin-top: .8rem; }
 @media (max-width: 960px) {
   .s-cat { grid-template-columns: minmax(0, 1fr); }
   .s-rail { position: static; }

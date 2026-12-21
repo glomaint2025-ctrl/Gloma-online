@@ -64,9 +64,9 @@ export default function Catalogue({ query, items: PRODUCTS, categories: CATEGORI
             <p>Imported, locally made and branded goods from verified Sri Lankan suppliers. Cash on delivery, island-wide.</p>
           </div>
           <dl className="s-mast__stats">
-            <div><dt className="s-label">Products</dt><dd><b>{String(PRODUCTS.length).padStart(2, "0")}</b></dd></div>
-            <div><dt className="s-label">Categories</dt><dd><b>{String(CATEGORIES.length).padStart(2, "0")}</b></dd></div>
-            <div><dt className="s-label">Origins</dt><dd><b>{String(new Set(PRODUCTS.map((p) => p.origin).filter(Boolean)).size).padStart(2, "0")}</b></dd></div>
+            <div><dt className="s-label">Products</dt><dd><b>{PRODUCTS.length}</b></dd></div>
+            <div><dt className="s-label">Categories</dt><dd><b>{CATEGORIES.length}</b></dd></div>
+            <div><dt className="s-label">Origins</dt><dd><b>{new Set(PRODUCTS.map((p) => p.origin).filter(Boolean)).size}</b></dd></div>
           </dl>
         </div>
       </section>
@@ -127,9 +127,14 @@ export default function Catalogue({ query, items: PRODUCTS, categories: CATEGORI
           </div>
 
           {PRODUCTS.length === 0 ? (
-            <div className="s-empty">
-              <h2>The catalogue is being stocked</h2>
-              <p>Products appear here once suppliers&apos; items are approved and priced. Please check back soon.</p>
+            <div className="s-empty s-empty--catalogue">
+              <h2>No products available yet</h2>
+              <p>We&apos;re reviewing supplier listings and prices. Products will appear here as soon as they&apos;re approved and ready to order.</p>
+              <p className="s-empty__prompt">Interested in selling on Gloma?</p>
+              <div className="s-empty__actions">
+                <Link className="s-btn s-btn--ink s-btn--sm" href="/supplier-signup">Become a supplier</Link>
+                <Link className="s-btn s-btn--line s-btn--sm" href="/create-shop">Open a reseller shop</Link>
+              </div>
             </div>
           ) : list.length === 0 ? (
             <div className="s-empty">
