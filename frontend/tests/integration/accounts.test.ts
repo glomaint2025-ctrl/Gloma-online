@@ -46,6 +46,11 @@ describe("sign-up waits for Smarttime's approval", () => {
 });
 
 describe("accounts made by Smarttime", () => {
+  it("lists role grants for staff, resellers and suppliers", async () => {
+    const rows = await admin.listUsers(db, adminA);
+    expect(rows.find((row) => row.email === "support@acc.test")?.roles).toContain("support_officer");
+  });
+
   it("creates approved staff accounts with the selected role and a temporary password", async () => {
     const r = await accounts.createAccount(db, adminA, {
       kind: "staff",

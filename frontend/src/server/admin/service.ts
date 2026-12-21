@@ -17,11 +17,20 @@ export async function listUsers(db: Db, actor: Actor, search = "") {
   const q = search.trim();
   const rows = await db.select({
     id: users.id, email: users.email, fullName: users.fullName, status: users.status, mfa: users.mfaEnabledAt, lastLoginAt: users.lastLoginAt, createdAt: users.createdAt,
-    roles: sql<string[]>`coalesce((select array_agg(distinct ur.role) from ${userRoles} ur where ur.user_id = ${users.id}), '{}')`,
   }).from(users)
     .where(q ? or(ilike(users.email, `%${like(q)}%`), ilike(users.fullName, `%${like(q)}%`)) : undefined)
     .orderBy(desc(users.createdAt)).limit(200);
-  return rows;
+  if (!rows.length) return [];
+  const grants = await db.select({ userId: userRoles.userId, role: userRoles.role })
+    .from(userRoles)
+    .where(inArray(userRoles.userId, rows.map((row) => row.id)));
+  const rolesByUser = new Map<string, string[]>();
+  for (const grant of grants) {
+    const roles = rolesByUser.get(grant.userId) ?? [];
+    if (!roles.includes(grant.role)) roles.push(grant.role);
+    rolesByUser.set(grant.userId, roles);
+  }
+  return rows.map((row) => ({ ...row, roles: rolesByUser.get(row.id) ?? [] }));
 }
 
 async function guardTarget(db: Db, actor: Actor, userId: string) {

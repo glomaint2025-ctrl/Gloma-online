@@ -11,6 +11,19 @@ import { Empty, fmtDate, fmtDateTime, PageHead, Status } from "@/components/admi
 
 export const metadata = { title: "Users" };
 
+const ROLE_LABELS: Record<string, string> = {
+  super_admin: "Super Admin",
+  platform_admin: "Platform Admin",
+  finance_officer: "Finance Officer",
+  support_officer: "Operations Manager",
+  supplier_owner: "Supplier",
+  supplier_staff: "Supplier Staff",
+  warehouse_operator: "Warehouse Staff",
+  seller: "Reseller",
+  customer: "Customer",
+  courier_operator: "Courier Operator",
+};
+
 export default async function Users({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q = "" } = await searchParams;
   const auth = await requirePermission("users.read", "/admin/users");
@@ -28,7 +41,7 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
           <tbody>{rows.map((u) => (
             <tr key={u.id}>
               <td><b>{u.fullName}</b><br /><span style={{ color: "var(--muted)" }}>{u.email}</span><br /><span style={{ color: "var(--muted)", fontSize: ".78rem" }}>Joined {fmtDate(u.createdAt)}</span></td>
-              <td>{u.roles.map((r) => r.replace(/_/g, " ")).join(", ") || "—"}</td>
+              <td>{u.roles.map((r) => ROLE_LABELS[r] ?? r.replace(/_/g, " ")).join(", ") || "—"}</td>
               <td><Status value={u.status} /></td>
               <td>{u.mfa ? "On" : "Off"}</td>
               <td style={{ whiteSpace: "nowrap" }}>{fmtDateTime(u.lastLoginAt)}</td>
