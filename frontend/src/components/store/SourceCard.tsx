@@ -11,6 +11,7 @@ const money = (cents: number | null) => (cents === null ? "—" : rs(cents / 100
 export default function SourceCard({ p, shop, showSupplier, priority }: { p: DiscoverItem; shop: { id: string; handle: string } | null; showSupplier: boolean; priority: boolean }) {
   const cover = p.images[0];
   const href = hasCataloguePage(p) ? `/shop/${p.slug}` : null;
+  const second = p.images[1];
   const photo = cover
     ? <img src={`/media/products/${cover.id}-sm.webp`} alt="" width={cover.width} height={cover.height} loading={priority ? "eager" : "lazy"} decoding="async" />
     : <Icon id="box" size={34} />;
@@ -18,6 +19,7 @@ export default function SourceCard({ p, shop, showSupplier, priority }: { p: Dis
     <li className="sc" data-out={p.totalStock <= 0}>
       <div className="sc__img">
         {photo}
+        {second && <img className="sc__alt" src={`/media/products/${second.id}-sm.webp`} alt="" width={second.width} height={second.height} loading="lazy" decoding="async" />}
         {p.inShop ? <span className="sc__tag sc__tag--in"><Icon id="check" size={13} /> In your shop</span>
           : p.totalStock <= 0 ? <span className="sc__tag">Sold out</span>
             : p.totalStock <= 5 ? <span className="sc__tag">Only {p.totalStock} left</span> : null}

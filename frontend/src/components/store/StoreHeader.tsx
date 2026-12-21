@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import Logo from "@/components/ui/Logo";
-import { Icon } from "@/components/ui/Icons";
+import { ArrowRight, Icon } from "@/components/ui/Icons";
 import { useStore } from "@/store/state";
 import { signOutAction } from "@/server/auth/actions";
 
@@ -23,6 +23,16 @@ export default function StoreHeader() {
   const home = canBrowse ? "/shop" : shop ? `/s/${shop.handle}` : null;
   const nav = canBrowse ? NAV : [...(shop ? [{ href: `/s/${shop.handle}`, label: "All products" }] : [tracking ? { href: "/", label: "Home" } : { href: "/create-shop", label: "Sell with us" }]), { href: "/track", label: "Track order" }];
   const router = useRouter();
+  const origin = useSearchParams().get("origin");
+  const current = (href: string) => (path === "/shop" ? href === (origin === "local" ? "/shop?origin=local" : "/shop") : href === path);
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const on = () => setScrolled(window.scrollY > 24);
+    on();
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, []);
+  const overHero = path === "/shop" && canBrowse && !scrolled; // glass over the catalogue's dark top
   const [q, setQ] = useState("");
   const [session, setSession] = useState<{ signedIn: boolean; home?: string; label?: string } | null>(null);
 
@@ -34,14 +44,14 @@ export default function StoreHeader() {
   }, []);
 
   return (
-    <header className="s-head">
-      <div className="s-wrap s-head__row">
+    <header className={`s-head${overHero ? " s-head--over" : ""}`}>
+      <div className="s-head__row">
         {!canBrowse && shop
           ? <Link className="s-head__shop" href={`/s/${shop.handle}`}><b>{shop.name}</b><small>on Gloma Online</small></Link>
           : <Link href="/" aria-label="Gloma Online home"><Logo /></Link>}
         <nav className={`s-head__nav${canBrowse ? "" : " s-head__nav--customer"}`} aria-label="Store">
           {nav.map((n) => (
-            <Link key={n.href} href={n.href} aria-current={n.href === path ? "page" : undefined}>{n.label}</Link>
+            <Link key={n.href} href={n.href} aria-current={current(n.href) ? "page" : undefined}>{n.label}</Link>
           ))}
         </nav>
         {home && path !== "/shop" && !tracking && <form
@@ -61,7 +71,7 @@ export default function StoreHeader() {
         )}
         {session?.signedIn ? (
           <>
-            <Link className={`s-head__signin${path.startsWith("/shop") ? " s-head__signin--hub" : ""}`} href={session.home ?? "/admin"}>{session.label ?? "Dashboard"}</Link>
+            <Link className={`s-head__signin s-head__hub${path.startsWith("/shop") ? " s-head__signin--hub" : ""}`} href={session.home ?? "/admin"}>{session.label ?? "Dashboard"} <ArrowRight size={16} /></Link>
             <form action={signOutAction}>
               <button className="s-head__signout" type="submit">Sign out</button>
             </form>
