@@ -12,6 +12,7 @@
 // All links stay inside this redesign (store at /shop, sign-up at /create-shop). Nothing points to the live smarttime.lk.
 const ST = "/shop";
 const SIGNUP = "/create-shop";
+const SUPPLIER_SIGNUP = "/supplier-signup";
 const cat = (q: string) => `/shop?${q}`;
 
 /** Bump after re-encoding media: /videos and /posters are cached as immutable. */
@@ -53,6 +54,7 @@ export const site = {
   links: {
     store: ST,
     createShop: SIGNUP,
+    supplierSignup: SUPPLIER_SIGNUP,
     signIn: "/signin",
   },
 
@@ -88,6 +90,7 @@ export const site = {
     ctas: [
       { label: "Create your own shop", href: SIGNUP, kind: "primary" },
       { label: "Shop now", href: ST, kind: "light" },
+      { label: "Become a supplier", href: SUPPLIER_SIGNUP, kind: "ghost" },
       { label: "How it works", href: "#how", kind: "ghost" },
     ],
     video: clip("hero", [2160, 1440, 1080], { portrait: true }),
@@ -167,8 +170,8 @@ export const site = {
   },
 
   solutions: {
-    kicker: "Two ways to use Gloma Online",
-    title: "Sell with us, or shop with us",
+    kicker: "Three ways to use Gloma Online",
+    title: "Shop, resell or supply with us",
     items: [
       {
         tone: "navy",
@@ -183,6 +186,13 @@ export const site = {
         copy: "Browse imported, locally made and branded products with deal prices, then order online in a few taps.",
         points: ["Search and browse 101+ categories", "Cash on delivery", "Sale prices on many products", "Order history and receipts"],
         cta: { label: "Start shopping", href: ST },
+      },
+      {
+        tone: "navy",
+        title: "Supplying products",
+        copy: "Register as a supplier, submit verified products and fulfil orders through Gloma Online.",
+        points: ["Add products and stock", "Get approved by Gloma Online", "Receive supplier orders", "Track supplier earnings"],
+        cta: { label: "Become a supplier", href: SUPPLIER_SIGNUP },
       },
     ],
   },

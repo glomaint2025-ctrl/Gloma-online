@@ -71,6 +71,7 @@ export default function Nav() {
           ) : (
             <>
               <a className="btn btn--ghost-dark btn--sm" href={site.links.signIn}>Sign in</a>
+              <a className="btn btn--outline btn--sm" href={site.links.supplierSignup}>Become a supplier</a>
               <a className="btn btn--primary btn--sm" href={site.links.createShop}>Create your own shop</a>
             </>
           )}
@@ -93,6 +94,7 @@ export default function Nav() {
           ) : (
             <>
               <a className="btn btn--primary" href={site.links.createShop}>Create your own shop</a>
+              <a className="btn btn--outline" href={site.links.supplierSignup}>Become a supplier</a>
               <a className="btn btn--outline" href={site.links.signIn}>Sign in</a>
             </>
           )}

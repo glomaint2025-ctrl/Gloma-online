@@ -31,6 +31,7 @@ export default function StoreFooter() {
             <h3>Sell</h3>
             <ul>
               <li><Link href="/create-shop">Create your own shop</Link></li>
+              <li><Link href="/supplier-signup">Become a supplier</Link></li>
               <li><Link href="/signin">Sign in</Link></li>
               <li><Link href="/seller">Reseller hub</Link></li>
               <li><Link href="/">About Gloma Online</Link></li>

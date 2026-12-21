@@ -31,6 +31,7 @@ export default function Footer() {
             <ul>
               <li><a href={site.links.store}>Shop now</a></li>
               <li><a href={site.links.createShop}>Create your own shop</a></li>
+              <li><a href={site.links.supplierSignup}>Become a supplier</a></li>
               <li><a href={site.links.signIn}>Sign in</a></li>
             </ul>
           </nav>
