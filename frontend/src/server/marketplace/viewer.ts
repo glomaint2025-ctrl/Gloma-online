@@ -13,6 +13,15 @@ export async function viewerSeesSmart() {
   return !!auth && !auth.mfaPending && hasPermission(auth.grants, "seller.access");
 }
 
+/**
+ * Gloma Online's own catalogue (/shop) is for approved resellers choosing products, and for staff.
+ * Customers buy only from a reseller's shop (/s/[handle]), so that every sale belongs to a reseller.
+ */
+export async function viewerMayBrowse() {
+  const auth = await getAuth();
+  return !!auth && !auth.mfaPending && (hasPermission(auth.grants, "seller.access") || hasPermission(auth.grants, "admin.access"));
+}
+
 /** For a signed-in reseller with an approved shop: their own shop's link to a product, or null when they don't sell it yet. */
 export type ResellerShare = { shopName: string; link: { url: string; priceCents: number } | null };
 

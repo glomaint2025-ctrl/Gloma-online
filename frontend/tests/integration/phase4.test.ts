@@ -65,7 +65,7 @@ async function seller(email: string, handle: string, approve = true) {
 const balance = async (variantId: string) => (await db.select({ b: inventoryBalances }).from(inventoryBalances).innerJoin(warehouses, eq(warehouses.id, inventoryBalances.warehouseId))
   .where(and(eq(inventoryBalances.variantId, variantId), isNotNull(warehouses.organizationId))))[0].b;
 const orderById = async (id: string) => (await db.select().from(orders).where(eq(orders.id, id)))[0];
-const checkout = (lines: svc.CartLineInput[], k = key()) => svc.placeCheckout(db, { lines, customer, idempotencyKey: k }, SECRET, ctx);
+const checkout = (lines: svc.CartLineInput[], k = key(), direct = false) => svc.placeCheckout(db, { lines, customer, idempotencyKey: k, direct }, SECRET, ctx);
 const groupOf = async (orderId: string, org: string) => (await svc.adminOrder(db, adminA, orderId)).groups.find((g) => g.g.organizationId === org)!.g;
 
 beforeAll(async () => {
@@ -138,9 +138,17 @@ describe("checkout (acceptance scenario)", () => {
     expect(changed.lines[0]).toMatchObject({ problem: "price_changed", priceCents: LKR(4000) });
     const lampInShop = await checkout([{ shop: "seller-b", variantId: lamp.variantId, qty: 1 }]).catch((e) => e);
     expect(lampInShop.lines[0].problem).toBe("unavailable"); // not in Seller B's shop
-    const lampMore = await checkout([{ shop: null, variantId: lamp.variantId, qty: 11 }]).catch((e) => e);
+    const lampMore = await checkout([{ shop: null, variantId: lamp.variantId, qty: 11 }], key(), true).catch((e) => e);
     expect(lampMore.lines[0]).toMatchObject({ problem: "not_enough", available: 10 });
     await expect(checkout([])).rejects.toThrow(/empty/);
+  });
+
+  it("customers can only buy from a reseller's shop, never straight from Gloma Online's catalogue", async () => {
+    const line = { shop: null, variantId: watch.variantId, qty: 1 };
+    const refused = await checkout([line]).catch((e) => e);
+    expect(refused).toBeInstanceOf(svc.CartChanged);
+    expect(refused.lines[0]).toMatchObject({ ok: false, problem: "unavailable", priceCents: null });
+    expect((await svc.priceLines(db, [line]))[0]).toMatchObject({ ok: false, priceCents: null });
   });
 
   it("the customer's page shows their order and no costs; a wrong key shows nothing", async () => {
@@ -290,7 +298,7 @@ describe("stock reservation", () => {
 describe("Smarttime catalogue orders with two suppliers", () => {
   let id: string;
   it("one order, one parcel per supplier, Smarttime's figures kept apart from sellers'", async () => {
-    const r = await checkout([{ shop: null, variantId: watch.variantId, qty: 1, shownCents: LKR(3900) }, { shop: null, variantId: lamp.variantId, qty: 2, shownCents: LKR(1800) }]);
+    const r = await checkout([{ shop: null, variantId: watch.variantId, qty: 1, shownCents: LKR(3900) }, { shop: null, variantId: lamp.variantId, qty: 2, shownCents: LKR(1800) }], key(), true);
     id = r.orderIds[0];
     const d = await svc.adminOrder(db, adminA, id);
     expect(d.order).toMatchObject({ shopId: null, channel: "marketplace", totalCents: LKR(3900 + 3600) });

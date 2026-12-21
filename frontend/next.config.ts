@@ -25,6 +25,7 @@ const nextConfig: NextConfig = {
       { source: "/sign-in", destination: "/signin", permanent: false },
       { source: "/register", destination: "/create-shop", permanent: false },
       { source: "/signup", destination: "/create-shop", permanent: false },
+      { source: "/customer-signup", destination: "/track", permanent: false }, // customers buy without an account
       { source: "/become-a-supplier", destination: "/supplier-signup", permanent: false },
     ];
   },

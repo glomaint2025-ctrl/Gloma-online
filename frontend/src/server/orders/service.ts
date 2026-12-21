@@ -86,7 +86,7 @@ export type PricedLine = CartLineInput & {
 };
 
 /** Prices every line from the database: the seller's listing price in a shop, the suggested retail price in Gloma Online's catalogue. */
-export async function priceLines(db: Db, lines: readonly CartLineInput[]): Promise<PricedLine[]> {
+export async function priceLines(db: Db, lines: readonly CartLineInput[], opts: { direct?: boolean } = {}): Promise<PricedLine[]> {
   if (!lines.length) throw new BusinessError("Your cart is empty.", "empty");
   if (lines.length > MAX_LINES) throw new BusinessError(`An order can have up to ${MAX_LINES} products.`, "too_many");
   for (const l of lines) {
@@ -96,7 +96,7 @@ export async function priceLines(db: Db, lines: readonly CartLineInput[]): Promi
   const handles = [...new Set(lines.map((l) => l.shop).filter((h): h is string => !!h))];
   const shopRows = handles.length ? await db.select().from(shops).where(and(inArray(shops.handle, handles), eq(shops.status, "approved"))) : [];
   const catalogues = new Map(await Promise.all(shopRows.map(async (s) => [s.handle, { shop: s, entries: await shopCatalogue(db, s.id) }] as const)));
-  const ownVariants = lines.filter((l) => l.shop === null).map((l) => l.variantId);
+  const ownVariants = lines.filter((l) => opts.direct && l.shop === null).map((l) => l.variantId);
   const ownProducts = ownVariants.length ? await db.select({ productId: productVariants.productId }).from(productVariants).where(inArray(productVariants.id, ownVariants)) : [];
   const own = ownProducts.length ? await marketplaceCatalogue(db, { productIds: [...new Set(ownProducts.map((p) => p.productId))] }) : [];
 
@@ -177,7 +177,7 @@ async function insertOrder(tx: Tx, o: NewOrder, now: Date): Promise<Order> {
  * A shopper's checkout. One order per shop (and one for Gloma Online's own catalogue), created together.
  * Sending the same idempotency key again returns the orders already created instead of new ones.
  */
-export async function placeCheckout(db: Db, input: { lines: CartLineInput[]; customer: CustomerInput; idempotencyKey: string }, secret: Buffer, ctx: Ctx) {
+export async function placeCheckout(db: Db, input: { lines: CartLineInput[]; customer: CustomerInput; idempotencyKey: string; direct?: boolean }, secret: Buffer, ctx: Ctx) {
   const delivery = await openSettings(db);
   const key = orderAccessKey(secret, input.idempotencyKey);
   const tokenHash = sha256(key);
@@ -187,7 +187,7 @@ export async function placeCheckout(db: Db, input: { lines: CartLineInput[]; cus
   };
   const prior = await already();
   if (prior) return prior;
-  const priced = await priceLines(db, input.lines);
+  const priced = await priceLines(db, input.lines, { direct: input.direct });
   if (priced.some((l) => !l.ok)) throw new CartChanged(priced);
   const sources = [...new Set(priced.map((l) => l.shopId ?? "smarttime"))];
   const now = ctx.now ?? new Date();

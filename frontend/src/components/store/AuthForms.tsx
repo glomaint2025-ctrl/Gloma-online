@@ -93,7 +93,7 @@ export function SignIn({ next, notice, initialError, googleEnabled }: { next?: s
         <Submit pending={pending}>Sign in</Submit>
         <p style={{ fontSize: ".88rem", textAlign: "center" }}><Link href="/forgot-password">Forgot your password?</Link></p>
       </form>
-      <p className="s-auth__alt">Shopping? <Link href="/customer-signup">Create a customer account</Link></p>
+      <p className="s-auth__alt">Bought something? You don&apos;t need an account. <Link href="/track">Track your order</Link></p>
       <p className="s-auth__alt">Want to sell? <Link href="/create-shop">Open a reseller shop</Link> · <Link href="/supplier-signup">Become a supplier</Link></p>
     </div>
   );

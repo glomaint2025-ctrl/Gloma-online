@@ -6,17 +6,21 @@ import { actorOf } from "@/server/auth/guard";
 import { getDb } from "@/server/db/client";
 import { categories } from "@/server/db/schema";
 import { getProduct } from "@/server/catalog/service";
-import { reviewProductAction, setProductPricesAction } from "@/server/catalog/actions";
-import { formatLkr } from "@/server/lib/money";
+import { categoryOptions } from "@/server/catalog/views";
+import { archiveProductAction, reviewProductAction, setProductPricesAction } from "@/server/catalog/actions";
+import { centsToInput, formatLkr } from "@/server/lib/money";
 import { ActionForm, FieldError } from "@/components/admin/ActionForm";
 import PriceEditor from "@/components/admin/PriceEditor";
+import ProductEditor from "@/components/admin/ProductEditor";
+import ProductPhotos from "@/components/admin/ProductPhotos";
 import ProductPreview from "@/components/admin/ProductPreview";
 import { fmtDateTime, PageHead, Status } from "@/components/admin/ui";
 
 export const metadata = { title: "Review product" };
 
-export default async function ReviewProduct({ params }: { params: Promise<{ id: string }> }) {
+export default async function ReviewProduct({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ added?: string }> }) {
   const { id } = await params;
+  const { added } = await searchParams;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const auth = await requirePermission("products.review", "/admin/products");
   const db = await getDb();
@@ -29,8 +33,9 @@ export default async function ReviewProduct({ params }: { params: Promise<{ id: 
   const priced = active.map(({ id, sku, optionLabel, costCents, recommendedCents, minPriceCents, smartCents, originalCents }) => ({ id, sku, optionLabel, costCents, recommendedCents, minPriceCents, smartCents, originalCents }));
   return (
     <>
-      <PageHead kicker="Product review" title={p.name} lead={<><Status value={p.status} /> · {org.name} <Status value={org.status} /></>}
-        actions={<><Link className="p-btn p-btn--line" href="/admin/catalogue">Catalogue</Link><Link className="p-btn p-btn--line" href="/admin/products">Review queue</Link></>} />
+      <PageHead kicker="Products" title={p.name} lead={<><Status value={p.status} /> · {org.name} <Status value={org.status} /></>}
+        actions={<><Link className="p-btn p-btn--line" href="/admin/catalogue">Catalogue</Link><Link className="p-btn p-btn--line" href="/admin/products">All products</Link></>} />
+      {added && p.status === "approved" && <p className="s-ok" role="status" style={{ marginBottom: "1rem" }}>Product added. It is on sale to resellers now. <Link href="/admin/products/new" style={{ textDecoration: "underline" }}>Add another</Link></p>}
       <section className="p-card" aria-labelledby="pv-h" style={{ marginBottom: "1.2rem" }}>
         <h2 id="pv-h">Preview on Gloma Online</h2>
         <ProductPreview p={p} category={cat?.name ?? null} images={images} variants={variants} />
@@ -72,6 +77,21 @@ export default async function ReviewProduct({ params }: { params: Promise<{ id: 
               <tbody>{variants.map((v) => <tr key={v.id}><td>{v.optionLabel || "Standard"}<span className="o-sub mono">{v.sku}</span></td><td className="num mono">{formatLkr(v.costCents)}</td><td className="num mono">{v.smartCents == null ? "—" : formatLkr(v.smartCents)}</td><td className="num mono">{v.recommendedCents == null ? "—" : formatLkr(v.recommendedCents)}</td><td className="num">{v.weightGrams ? `${v.weightGrams} g` : "—"}</td><td>{v.active ? "Yes" : "No"}</td></tr>)}</tbody>
             </table></div>
           </section>
+          {p.status !== "archived" && (
+            <>
+              <section className="p-card"><details className="ap-more"><summary>Edit details and options</summary>
+                <ProductEditor staff organizationId={org.id} categories={await categoryOptions(db)} product={{
+                  id: p.id, name: p.name, description: p.description, brand: p.brand, categoryId: p.categoryId,
+                  origin: p.origin, warranty: p.warranty, returnPolicy: p.returnPolicy, dispatchDays: p.dispatchDays,
+                  variants: variants.map((v) => ({
+                    id: v.id, sku: v.sku, optionLabel: v.optionLabel, cost: centsToInput(v.costCents), weightGrams: v.weightGrams ? String(v.weightGrams) : "",
+                    recommended: v.recommendedCents ? centsToInput(v.recommendedCents) : "", minPrice: v.minPriceCents ? centsToInput(v.minPriceCents) : "", active: v.active,
+                  })),
+                }} />
+              </details></section>
+              <ProductPhotos product={p} images={images} canAdd />
+            </>
+          )}
         </div>
         <aside>
           <section className="p-card"><h2>Details</h2>
@@ -87,6 +107,12 @@ export default async function ReviewProduct({ params }: { params: Promise<{ id: 
               {history.map((h) => <li key={h.id}><span className="mono">{h.sku}</span><b>{h.oldCents !== null ? `${formatLkr(h.oldCents)} → ` : ""}{formatLkr(h.newCents)}</b><small>{fmtDateTime(h.createdAt)}</small></li>)}
             </ul>
           </section>
+          {p.status !== "archived" && (
+            <section className="p-card"><h2>Take off sale</h2>
+              <p style={{ fontSize: ".9rem", color: "var(--muted)", marginBottom: ".8rem" }}>Resellers and shoppers no longer see it. Orders already placed stay as they are. This can&apos;t be undone here.</p>
+              <form action={archiveProductAction}><input type="hidden" name="productId" value={p.id} /><button className="p-btn p-btn--line p-btn--sm" type="submit">Archive this product</button></form>
+            </section>
+          )}
         </aside>
       </div>
     </>

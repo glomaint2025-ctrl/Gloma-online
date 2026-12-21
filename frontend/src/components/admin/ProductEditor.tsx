@@ -10,7 +10,7 @@ const opt = <span style={{ fontWeight: 400, color: "var(--muted)" }}>(optional)<
 type Cat = { id: string; name: string; parentName?: string | null };
 
 /** Product details and variants (SKU, option, supplier price, weight). Prices are typed in rupees and stored as cents. */
-export default function ProductEditor({ organizationId, product, categories, locked }: {
+export default function ProductEditor({ organizationId, product, categories, locked, staff }: {
   organizationId: string;
   product?: {
     id: string; name: string; description: string; brand: string | null; categoryId: string | null; variants: V[];
@@ -18,6 +18,7 @@ export default function ProductEditor({ organizationId, product, categories, loc
   };
   categories: Cat[];
   locked?: boolean;
+  staff?: boolean; // Gloma Online staff editing: retail prices are set in the price editor instead
 }) {
   const [vs, setVs] = useState<V[]>(product?.variants.length ? product.variants : [BLANK]);
   const set = (i: number, patch: Partial<V>) => setVs((a) => a.map((v, j) => (j === i ? { ...v, ...patch } : v)));
@@ -59,8 +60,8 @@ export default function ProductEditor({ organizationId, product, categories, loc
           <FieldError name="description" />
         </div>
         <div>
-          <p className="s-label" style={{ marginBottom: ".5rem" }}>Variants · your supplier price per unit</p>
-          <p className="s-field__hint" style={{ marginBottom: ".6rem" }}>Suggested retail price is what Gloma Online&apos;s own shop charges. Lowest allowed price stops resellers going below it. Both are optional.</p>
+          <p className="s-label" style={{ marginBottom: ".5rem" }}>{staff ? "Options · supplier price per unit" : "Variants · your supplier price per unit"}</p>
+          <p className="s-field__hint" style={{ marginBottom: ".6rem" }}>{staff ? "Company and retail prices are set under Prices. A new option goes on sale after you approve it with its prices." : <>Suggested retail price is what Gloma Online&apos;s own shop charges. Lowest allowed price stops resellers going below it. Both are optional.</>}</p>
           <div className="p-variants">
             {vs.map((v, i) => (
               <div key={v.id ?? `n${i}`} className="p-variant" data-off={!v.active}>
@@ -68,7 +69,7 @@ export default function ProductEditor({ organizationId, product, categories, loc
                 <div className="s-field"><label htmlFor={`v-opt-${i}`}>Option</label><input id={`v-opt-${i}`} value={v.optionLabel} placeholder="e.g. Black / Large" onChange={(e) => set(i, { optionLabel: e.target.value })} /></div>
                 <div className="s-field"><label htmlFor={`v-cost-${i}`}>Price (Rs)</label><input id={`v-cost-${i}`} value={v.cost} inputMode="decimal" placeholder="1250.00" onChange={(e) => set(i, { cost: e.target.value })} /></div>
                 <div className="s-field"><label htmlFor={`v-w-${i}`}>Weight (g)</label><input id={`v-w-${i}`} value={v.weightGrams} inputMode="numeric" onChange={(e) => set(i, { weightGrams: e.target.value })} /></div>
-                <div className="s-field"><label htmlFor={`v-rrp-${i}`}>Suggested retail (Rs)</label><input id={`v-rrp-${i}`} value={v.recommended} inputMode="decimal" onChange={(e) => set(i, { recommended: e.target.value })} /></div>
+                {!staff && <div className="s-field"><label htmlFor={`v-rrp-${i}`}>Suggested retail (Rs)</label><input id={`v-rrp-${i}`} value={v.recommended} inputMode="decimal" onChange={(e) => set(i, { recommended: e.target.value })} /></div>}
                 <div className="s-field"><label htmlFor={`v-min-${i}`}>Lowest allowed (Rs)</label><input id={`v-min-${i}`} value={v.minPrice} inputMode="decimal" onChange={(e) => set(i, { minPrice: e.target.value })} /></div>
                 <div>
                   {v.id

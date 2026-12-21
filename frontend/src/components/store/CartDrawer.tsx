@@ -7,7 +7,7 @@ import { rs } from "@/store/item";
 import { useStore } from "@/store/state";
 
 export default function CartDrawer() {
-  const { cart, drawer, setDrawer, setQty, remove } = useStore();
+  const { cart, shop, drawer, setDrawer, setQty, remove } = useStore();
   const panel = useRef<HTMLElement>(null);
   const lines = cart;
   const sub = Math.round(lines.reduce((s, l) => s + l.price * l.qty, 0) * 100) / 100;
@@ -42,8 +42,8 @@ export default function CartDrawer() {
           {lines.length === 0 ? (
             <div className="s-empty" style={{ marginTop: "1rem" }}>
               <h2>Your cart is empty</h2>
-              <p>Browse the catalogue and tap the bag on any product.</p>
-              <Link className="s-btn s-btn--ink s-btn--sm" href="/shop" onClick={() => setDrawer(false)} style={{ marginTop: "1.2rem" }}>Browse the catalogue</Link>
+              <p>{shop ? "Tap the cart on any product to add it." : "Open the link the shop sent you to start."}</p>
+              {shop && <Link className="s-btn s-btn--ink s-btn--sm" href={`/s/${shop.handle}`} onClick={() => setDrawer(false)} style={{ marginTop: "1.2rem" }}>Go to {shop.name}</Link>}
             </div>
           ) : (
             <ul>

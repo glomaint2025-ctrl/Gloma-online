@@ -12,7 +12,8 @@ export type SellerAccount = { name: string; email: string; shop: { name: string;
 const nav = (toConfirm: number) => [
   { href: "/seller", label: "Overview", icon: "dash" },
   { href: "/seller/orders", label: "Orders", icon: "truck", count: toConfirm },
-  { href: "/seller/products", label: "Products", icon: "box" },
+  { href: "/shop", label: "Find products", icon: "search" },
+  { href: "/seller/products", label: "My products", icon: "box" },
   { href: "/seller/payouts", label: "Payouts", icon: "wallet" },
   { href: "/seller/ai", label: "AI Studio", icon: "sparkle" },
   { href: "/seller/shop", label: "My shop", icon: "store" },
@@ -45,7 +46,6 @@ export default function SellerShell({ account, children }: { account: SellerAcco
           ))}
         </nav>
         <div className="d-side__foot d-nav">
-          <Link href="/shop"><Icon id="bag" size={19} /> Catalogue</Link>
           <div className="d-user"><b>{account.name}</b>{account.email}</div>
           <form action={signOutAction}>
             <button type="submit" className="d-signout"><Icon id="logout" size={19} /> Sign out</button>
@@ -56,8 +56,7 @@ export default function SellerShell({ account, children }: { account: SellerAcco
       <div style={{ minWidth: 0 }}>
         <div className="d-mob">
           <Link href="/" aria-label="Gloma Online home"><Logo tone="light" /></Link>
-          <Link href="/shop" style={{ marginLeft: "auto", fontSize: ".85rem", fontWeight: 600 }}>Catalogue</Link>
-          <form action={signOutAction}><button type="submit" style={{ fontSize: ".85rem", fontWeight: 600, marginLeft: ".9rem" }}>Sign out</button></form>
+          <form action={signOutAction} style={{ marginLeft: "auto" }}><button type="submit" style={{ fontSize: ".85rem", fontWeight: 600, marginLeft: ".9rem" }}>Sign out</button></form>
         </div>
         <nav className="d-tabs" aria-label="Reseller sections">
           {NAV.map((n) => <Link key={n.href} href={n.href} aria-current={isCur(n.href) ? "page" : undefined}>{n.label}</Link>)}

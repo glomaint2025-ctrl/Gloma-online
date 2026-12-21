@@ -28,6 +28,7 @@ function parsePrices(fd: FormData): svc.PriceInput[] {
 
 const refresh = (handle?: string) => {
   revalidatePath("/seller/products");
+  revalidatePath("/shop", "layout");
   if (handle) revalidatePath(`/s/${handle}`, "layout");
 };
 

@@ -11,7 +11,7 @@ import type { Db } from "../db/open";
 import { categories, organizations, priceHistory, productImages, products, productVariants } from "../db/schema";
 import { audit, type Ctx } from "../auth/service";
 import { BusinessError, need, needOrg, type Actor } from "../auth/actor";
-import { hasPermission } from "../auth/rbac";
+import { AccessDenied, canAccessOrg, hasPermission, staffCan } from "../auth/rbac";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 const pgCode = (e: unknown) => (e as { cause?: { code?: string; constraint?: string } }).cause ?? (e as { code?: string; constraint?: string });
@@ -60,7 +60,7 @@ export function productSlug(name: string, id: string) {
   return `${base || "product"}-${id.replace(/-/g, "").slice(0, 8)}`;
 }
 
-const extras = (input: ProductInput) => ({
+export const extras = (input: ProductInput) => ({
   origin: input.origin ?? null,
   warranty: input.warranty?.trim() || null,
   returnPolicy: input.returnPolicy?.trim() || null,
@@ -68,13 +68,20 @@ const extras = (input: ProductInput) => ({
 });
 const variantPrices = (v: VariantInput) => ({ recommendedCents: v.recommendedCents ?? null, minPriceCents: v.minPriceCents ?? null });
 
+/** Product reviewers may work on any supplier's products; a supplier only on their own. Returns whether the actor acts as staff. */
+function needProducts(actor: Actor, organizationId: string): boolean {
+  if (canAccessOrg(actor.grants, organizationId, "supplier.products.manage")) return false;
+  if (staffCan(actor.grants, "products.review")) return true;
+  throw new AccessDenied();
+}
+
 async function orgOf(db: Db | Tx, productId: string) {
   const [p] = await db.select().from(products).where(eq(products.id, productId));
   if (!p) throw new BusinessError("Product not found.", "not_found");
   return p;
 }
 
-function checkVariants(vs: VariantInput[]) {
+export function checkVariants(vs: VariantInput[]) {
   if (vs.length === 0) throw new BusinessError("Add at least one variant (SKU and price).", "no_variants", "variants");
   if (vs.length > 100) throw new BusinessError("A product can have up to 100 variants.", "too_many", "variants");
   const skus = vs.map((v) => v.sku.toUpperCase());
@@ -87,7 +94,7 @@ function checkVariants(vs: VariantInput[]) {
   }
 }
 
-function skuError(e: unknown): never {
+export function skuError(e: unknown): never {
   const c = pgCode(e);
   if (c.code === "23505" && String(c.constraint ?? (e as Error).message).includes("sku")) throw new BusinessError("One of these SKUs is already used by another of your products.", "sku_taken", "variants");
   if (c.code === "23514") throw new BusinessError("Check the variants: SKU uses letters, numbers, dot, dash or underscore; price and weight must be above zero.", "invalid", "variants");
@@ -119,7 +126,7 @@ export async function createProduct(db: Db, actor: Actor, organizationId: string
 /** Saves content and variants. Removed variants are deactivated (never deleted, they may have stock and history). */
 export async function updateProduct(db: Db, actor: Actor, productId: string, input: ProductInput, ctx: Ctx) {
   const current = await orgOf(db, productId);
-  needOrg(actor, current.organizationId, "supplier.products.manage");
+  const asStaff = needProducts(actor, current.organizationId);
   if (current.status === "archived") throw new BusinessError("Archived products can't be edited.", "archived");
   checkVariants(input.variants.filter((v) => v.active !== false));
   const now = ctx.now ?? new Date();
@@ -132,12 +139,14 @@ export async function updateProduct(db: Db, actor: Actor, productId: string, inp
       const existing = await tx.select().from(productVariants).where(eq(productVariants.productId, productId));
       const byId = new Map(existing.map((v) => [v.id, v]));
       let structural = false;
+      let unpriced = false; // an active variant on sale without a company price that covers its cost
       const keep = new Set<string>();
       for (const v of input.variants) {
         const old = v.id ? byId.get(v.id) : undefined;
         if (v.id && !old) throw new BusinessError("A variant does not belong to this product.", "invalid", "variants");
         if (!old) {
           structural = true;
+          if (v.active ?? true) unpriced = true;
           const [row] = await tx.insert(productVariants).values({ productId, organizationId: current.organizationId, sku: v.sku.trim(), optionLabel: v.optionLabel.trim(), costCents: v.costCents, weightGrams: v.weightGrams ?? null, active: v.active ?? true, ...variantPrices(v) }).returning({ id: productVariants.id });
           await tx.insert(priceHistory).values({ variantId: row.id, oldCents: null, newCents: v.costCents, changedBy: actor.userId, reason: "created" });
           keep.add(row.id);
@@ -145,6 +154,7 @@ export async function updateProduct(db: Db, actor: Actor, productId: string, inp
         }
         keep.add(old.id);
         if (old.sku !== v.sku.trim() || old.optionLabel !== v.optionLabel.trim() || (old.active !== (v.active ?? true))) structural = true;
+        if ((v.active ?? true) && (old.smartCents === null || v.costCents > old.smartCents)) unpriced = true;
         // Raising the supplier price above the company price would sell at a loss: Gloma Online prices it again.
         if (old.smartCents !== null && v.costCents > old.smartCents && (v.active ?? true)) structural = true;
         // Once Gloma Online has priced a variant, its retail price is Gloma Online's: the supplier's suggestion no longer changes it.
@@ -156,7 +166,8 @@ export async function updateProduct(db: Db, actor: Actor, productId: string, inp
         structural = true;
         await tx.update(productVariants).set({ active: false, updatedAt: now }).where(eq(productVariants.id, old.id));
       }
-      const needsReview = contentChanged || structural;
+      // Staff edits don't need Gloma Online's own review; only a variant that still has to be priced does.
+      const needsReview = asStaff ? current.status === "approved" && unpriced : contentChanged || structural;
       const status = !needsReview ? current.status : current.status === "approved" ? "pending_review" : current.status === "rejected" ? "draft" : current.status;
       await tx.update(products).set({
         name: input.name.trim(), description: input.description.trim(), brand: input.brand?.trim() || null, categoryId: input.categoryId || null,
@@ -246,7 +257,7 @@ export async function setProductPrices(db: Db, actor: Actor, productId: string, 
 
 export async function archiveProduct(db: Db, actor: Actor, productId: string, ctx: Ctx) {
   const p = await orgOf(db, productId);
-  needOrg(actor, p.organizationId, "supplier.products.manage");
+  needProducts(actor, p.organizationId);
   await db.update(products).set({ status: "archived", updatedAt: ctx.now ?? new Date() }).where(eq(products.id, productId));
   await audit(db, ctx, "product.archived", { actor: actor.userId, targetType: "product", targetId: productId });
 }
@@ -257,12 +268,12 @@ export const MAX_IMAGES = 10;
 
 export async function addProductImage(db: Db, actor: Actor, productId: string, img: { storageKey: string; contentType: string; width: number; height: number; bytes: number; alt?: string; tint?: string | null }, ctx: Ctx) {
   const p = await orgOf(db, productId);
-  needOrg(actor, p.organizationId, "supplier.products.manage");
+  const asStaff = needProducts(actor, p.organizationId);
   const [c] = await db.select({ n: sql<number>`count(*)::int`, max: sql<number>`coalesce(max(${productImages.sortOrder}), -1)::int` }).from(productImages).where(eq(productImages.productId, productId));
   if (c.n >= MAX_IMAGES) throw new BusinessError(`A product can have up to ${MAX_IMAGES} photos.`, "too_many");
   const [row] = await db.insert(productImages).values({ productId, ...img, alt: img.alt ?? "", sortOrder: c.max + 1 }).returning();
   // New photos change what customers see: approved products go back to review.
-  if (p.status === "approved") await db.update(products).set({ status: "pending_review", submittedAt: ctx.now ?? new Date() }).where(eq(products.id, productId));
+  if (p.status === "approved" && !asStaff) await db.update(products).set({ status: "pending_review", submittedAt: ctx.now ?? new Date() }).where(eq(products.id, productId));
   await audit(db, ctx, "product.image_added", { actor: actor.userId, targetType: "product", targetId: productId });
   return row;
 }
@@ -271,7 +282,10 @@ export async function removeProductImage(db: Db, actor: Actor, imageId: string, 
   const [img] = await db.select().from(productImages).where(eq(productImages.id, imageId));
   if (!img) throw new BusinessError("Photo not found.", "not_found");
   const p = await orgOf(db, img.productId);
-  needOrg(actor, p.organizationId, "supplier.products.manage");
+  if (needProducts(actor, p.organizationId) && p.status === "approved") {
+    const [c] = await db.select({ n: sql<number>`count(*)::int` }).from(productImages).where(eq(productImages.productId, p.id));
+    if (c.n <= 1) throw new BusinessError("A product on sale needs at least one photo. Add another one first.", "last_photo");
+  }
   await db.delete(productImages).where(eq(productImages.id, imageId));
   await audit(db, ctx, "product.image_removed", { actor: actor.userId, targetType: "product", targetId: img.productId });
   return img;
@@ -281,7 +295,7 @@ export async function makeCover(db: Db, actor: Actor, imageId: string) {
   const [img] = await db.select().from(productImages).where(eq(productImages.id, imageId));
   if (!img) throw new BusinessError("Photo not found.", "not_found");
   const p = await orgOf(db, img.productId);
-  needOrg(actor, p.organizationId, "supplier.products.manage");
+  needProducts(actor, p.organizationId);
   const [m] = await db.select({ min: sql<number>`min(${productImages.sortOrder})::int` }).from(productImages).where(eq(productImages.productId, img.productId));
   await db.update(productImages).set({ sortOrder: m.min - 1 }).where(eq(productImages.id, imageId));
 }

@@ -318,7 +318,7 @@ describe("courier CSV reports", () => {
 
 describe("multi-supplier orders and the sandbox courier", () => {
   it("each parcel ships on its own; the order is delivered only when both are", async () => {
-    const r = await svc.placeCheckout(db, { lines: [{ shop: null, variantId: watch.variantId, qty: 1 }, { shop: null, variantId: lamp.variantId, qty: 1 }], customer, idempotencyKey: key() }, SECRET, ctx);
+    const r = await svc.placeCheckout(db, { lines: [{ shop: null, variantId: watch.variantId, qty: 1 }, { shop: null, variantId: lamp.variantId, qty: 1 }], direct: true, customer, idempotencyKey: key() }, SECRET, ctx);
     const id = r.orderIds[0];
     await expect(svc.confirmOrder(db, sellerB, id, ctx)).rejects.toBeInstanceOf(AccessDenied);
     await svc.confirmOrder(db, supportA, id, ctx);

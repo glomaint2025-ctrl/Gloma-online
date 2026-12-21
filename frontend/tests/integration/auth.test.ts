@@ -61,29 +61,6 @@ describe("seller registration and email verification", () => {
   });
 });
 
-describe("customer self-registration", () => {
-  it("requires email confirmation but no admin approval", async () => {
-    const r = await auth.registerCustomer(db, {
-      fullName: "Online Customer",
-      email: "customer@example.test",
-      password: "customer pass 123",
-    }, ctx("10.0.0.20"), { appUrl: APP });
-    expect(r.ok).toBe(true);
-    if (!r.ok) return;
-
-    const [user] = await db.select().from(users).where(eq(users.id, r.value.userId));
-    expect(user.status).toBe("pending_verification");
-    expect((await db.select().from(userRoles).where(eq(userRoles.userId, user.id))).map((role) => role.role)).toEqual(["customer"]);
-    expect((await auth.signIn(db, user.email, "customer pass 123", ctx("10.0.0.21")))).toMatchObject({ ok: false, code: "unverified" });
-
-    const token = await lastLink(user.email);
-    expect((await auth.verifyEmail(db, token, ctx("10.0.0.22"))).ok).toBe(true);
-    const signedIn = await auth.signIn(db, user.email, "customer pass 123", ctx("10.0.0.23"));
-    expect(signedIn.ok).toBe(true);
-    if (signedIn.ok) expect(homeFor(signedIn.value.grants)).toBe("/shop");
-  });
-});
-
 describe("sign-in, sessions and sign-out", () => {
   it("keeps a customer with a pending reseller application out of the customer area", async () => {
     const [user] = await db.insert(users).values({

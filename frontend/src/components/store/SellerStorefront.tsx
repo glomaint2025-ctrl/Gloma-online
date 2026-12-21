@@ -1,3 +1,4 @@
+import Link from "next/link";
 import ProductCard from "./ProductCard";
 import { Icon } from "@/components/ui/Icons";
 import type { StoreItem } from "@/store/item";
@@ -6,8 +7,9 @@ import type { PublicShop } from "@/server/marketplace/service";
 /** wa.me wants the number in international form without "+" or a leading 0. */
 const waNumber = (n: string) => (n.startsWith("+") ? n.slice(1) : `94${n.slice(1)}`);
 
-/** A seller's public shop: their story, contacts and policies, and the products they picked at their prices. */
-export default function SellerStorefront({ shop, items }: { shop: PublicShop; items: { featured: boolean; item: StoreItem }[] }) {
+/** A seller's public shop: their story, contacts and policies, and the products they picked at their prices. `q` searches this shop only. */
+export default function SellerStorefront({ shop, items, q = "" }: { shop: PublicShop; items: { featured: boolean; item: StoreItem }[]; q?: string }) {
+  const found = q ? items.map((i) => i.item).filter((p) => `${p.name} ${p.blurb} ${p.brand ?? ""} ${p.categoryLabel}`.toLowerCase().includes(q.toLowerCase())) : [];
   const featured = items.filter((i) => i.featured).map((i) => i.item);
   const rest = items.filter((i) => !i.featured).map((i) => i.item);
   const cats = new Set(items.map((i) => i.item.categoryLabel));
@@ -51,6 +53,14 @@ export default function SellerStorefront({ shop, items }: { shop: PublicShop; it
       <div className="s-wrap" style={{ paddingBlock: "2rem 5rem" }}>
         {items.length === 0 ? (
           <div className="s-empty"><h2>No products yet</h2><p>{shop.name} is still stocking up. Please check back soon.</p></div>
+        ) : q ? (
+          <section aria-labelledby="sf-found">
+            <h2 id="sf-found" className="s-label" style={{ marginBottom: "1rem" }}>{found.length} result{found.length === 1 ? "" : "s"} for “{q}”</h2>
+            {found.length > 0
+              ? <div className="s-grid s-grid--4">{found.map((p, i) => <ProductCard key={p.id} p={p} priority={i < 4} />)}</div>
+              : <div className="s-empty"><h2>Nothing matches yet</h2><p>Try another word, or see everything in this shop.</p></div>}
+            <Link className="s-btn s-btn--line s-btn--sm" href={`/s/${shop.handle}`} style={{ marginTop: "1.4rem" }}>See all products</Link>
+          </section>
         ) : (
           <>
             {featured.length > 0 && (

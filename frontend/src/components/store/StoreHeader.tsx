@@ -11,11 +11,13 @@ import { signOutAction } from "@/server/auth/actions";
 const NAV = [
   { href: "/shop", label: "Catalogue" },
   { href: "/shop?origin=local", label: "Locally made" },
-  { href: "/seller", label: "Reseller hub" },
 ];
 
 export default function StoreHeader() {
-  const { count, setDrawer, seller, setSeller, ready, canSeeSmart } = useStore();
+  const { count, setDrawer, seller, setSeller, ready, canSeeSmart, canBrowse, shop } = useStore();
+  // Resellers and staff search the catalogue; a customer searches the shop they came to.
+  const home = canBrowse ? "/shop" : shop ? `/s/${shop.handle}` : null;
+  const nav = canBrowse ? NAV : [...(shop ? [{ href: `/s/${shop.handle}`, label: "All products" }] : [{ href: "/create-shop", label: "Sell with us" }]), { href: "/track", label: "Track order" }];
   const router = useRouter();
   const path = usePathname();
   const [q, setQ] = useState("");
@@ -31,22 +33,24 @@ export default function StoreHeader() {
   return (
     <header className="s-head">
       <div className="s-wrap s-head__row">
-        <Link href="/" aria-label="Gloma Online home"><Logo /></Link>
-        <nav className="s-head__nav" aria-label="Store">
-          {NAV.map((n) => (
+        {!canBrowse && shop
+          ? <Link className="s-head__shop" href={`/s/${shop.handle}`}><b>{shop.name}</b><small>on Gloma Online</small></Link>
+          : <Link href="/" aria-label="Gloma Online home"><Logo /></Link>}
+        <nav className={`s-head__nav${canBrowse ? "" : " s-head__nav--customer"}`} aria-label="Store">
+          {nav.map((n) => (
             <Link key={n.href} href={n.href} aria-current={n.href === path ? "page" : undefined}>{n.label}</Link>
           ))}
         </nav>
-        <form
+        {home && path !== "/shop" && <form
           className="s-search"
           role="search"
-          onSubmit={(e) => { e.preventDefault(); router.push(q.trim() ? `/shop?q=${encodeURIComponent(q.trim())}` : "/shop"); }}
+          onSubmit={(e) => { e.preventDefault(); router.push(q.trim() ? `${home}?q=${encodeURIComponent(q.trim())}` : home); }}
         >
           <Icon id="search" size={18} />
           <label className="sr-only" htmlFor="s-q">Search products</label>
           <input id="s-q" type="search" placeholder="Search products" value={q} onChange={(e) => setQ(e.target.value)} />
-        </form>
-        {canSeeSmart && (
+        </form>}
+        {canSeeSmart && !path.startsWith("/shop") && (
           <div className="s-mode" role="group" aria-label="View prices as">
             <button type="button" aria-pressed={!seller} onClick={() => setSeller(false)}>Shopper</button>
             <button type="button" aria-pressed={seller} onClick={() => setSeller(true)}>Reseller</button>
@@ -54,21 +58,18 @@ export default function StoreHeader() {
         )}
         {session?.signedIn ? (
           <>
-            <Link className="s-head__signin" href={session.home ?? "/admin"}>{session.label ?? "Dashboard"}</Link>
+            <Link className={`s-head__signin${path.startsWith("/shop") ? " s-head__signin--hub" : ""}`} href={session.home ?? "/admin"}>{session.label ?? "Dashboard"}</Link>
             <form action={signOutAction}>
               <button className="s-head__signout" type="submit">Sign out</button>
             </form>
           </>
-        ) : (
-          <>
-            <Link className="s-head__signin" href="/customer-signup">Create account</Link>
-            <Link className="s-head__signin" href="/signin">Sign in</Link>
-          </>
+        ) : !shop && (
+          <Link className="s-head__signin" href="/signin">Sign in</Link>
         )}
-        <button className="s-iconbtn" type="button" onClick={() => setDrawer(true)} aria-label={`Open cart, ${count} item${count === 1 ? "" : "s"}`}>
+        {(!canBrowse || count > 0) && <button className="s-iconbtn" type="button" onClick={() => setDrawer(true)} aria-label={`Open cart, ${count} item${count === 1 ? "" : "s"}`}>
           <Icon id="bag" size={20} />
           {ready && count > 0 && <span className="s-badge" aria-hidden="true">{count}</span>}
-        </button>
+        </button>}
       </div>
     </header>
   );

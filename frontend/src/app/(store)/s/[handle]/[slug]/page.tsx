@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import EnterShop from "@/components/store/EnterShop";
 import ProductView from "@/components/store/ProductView";
 import { storefrontItem } from "@/server/marketplace/pages";
 import { resellerShare } from "@/server/marketplace/viewer";
@@ -23,5 +24,10 @@ export default async function ShopProductPage({ params }: P) {
   const { handle, slug } = await params;
   const data = await storefrontItem(handle, slug);
   if (!data) notFound();
-  return <ProductView reseller={await resellerShare(data.item.slug)} p={data.item} related={data.related} back={{ href: `/s/${handle}`, label: data.shop.name }} />;
+  return (
+    <>
+      <EnterShop handle={data.shop.handle} name={data.shop.name} />
+      <ProductView reseller={await resellerShare(data.item.slug)} p={data.item} related={data.related} back={{ href: `/s/${handle}`, label: data.shop.name }} />
+    </>
+  );
 }

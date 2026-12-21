@@ -90,7 +90,7 @@ export function homeFor(grants: readonly Grant[]): string {
   if (isStaff(grants)) return "/admin";
   if (grants.some((g) => ORG_ROLES.includes(g.role))) return "/supplier";
   if (grants.some((g) => g.role === "seller")) return "/seller";
-  return "/shop";
+  return "/track"; // customers buy without an account; older customer accounts can still follow an order
 }
 
 export class AccessDenied extends Error {

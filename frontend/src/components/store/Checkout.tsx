@@ -31,7 +31,7 @@ const newKey = () => (crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().to
 
 /** `deliveryCharge`: rupees per order, as set by Gloma Online; null while ordering isn't open. */
 export default function Checkout({ deliveryCharge }: { deliveryCharge: number | null }) {
-  const { cart, clear, setQty, refresh, ready } = useStore();
+  const { cart, shop, clear, setQty, refresh, ready } = useStore();
   const router = useRouter();
   const [f, setF] = useState<F>(EMPTY);
   const [errors, setErrors] = useState<Partial<Record<keyof F, string>>>({});
@@ -81,8 +81,8 @@ export default function Checkout({ deliveryCharge }: { deliveryCharge: number | 
         <div className="s-done">
           <div className="s-done__icon" style={{ background: "var(--paper-2)", color: "var(--ink)" }}><Icon id="bag" size={30} /></div>
           <h1>Your cart is empty</h1>
-          <p>Add a product or two, then come back to check out.</p>
-          <Link className="s-btn s-btn--ink" href="/shop" style={{ marginTop: "1.6rem" }}>Browse the catalogue</Link>
+          <p>{shop ? "Add a product or two, then come back to check out." : "Open the link the shop sent you, and add a product."}</p>
+          {shop && <Link className="s-btn s-btn--ink" href={`/s/${shop.handle}`} style={{ marginTop: "1.6rem" }}>Go to {shop.name}</Link>}
         </div>
       </div>
     );

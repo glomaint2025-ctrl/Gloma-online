@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supplierContext } from "@/server/auth/current";
-import { getProduct, MAX_IMAGES } from "@/server/catalog/service";
+import { getProduct } from "@/server/catalog/service";
 import { categoryOptions } from "@/server/catalog/views";
-import { archiveProductAction, removeProductImageAction, setCoverAction, submitProductAction, uploadProductImagesAction } from "@/server/catalog/actions";
+import { archiveProductAction, submitProductAction } from "@/server/catalog/actions";
 import { centsToInput, formatLkr } from "@/server/lib/money";
 import ProductEditor from "@/components/admin/ProductEditor";
+import ProductPhotos from "@/components/admin/ProductPhotos";
 import { ActionForm } from "@/components/admin/ActionForm";
-import { Empty, fmtDateTime, PageHead, Status } from "@/components/admin/ui";
+import { fmtDateTime, PageHead, Status } from "@/components/admin/ui";
 
 export const metadata = { title: "Product" };
 
@@ -54,37 +55,7 @@ export default async function EditProduct({ params, searchParams }: { params: Pr
               })),
             }} />
           </section>
-          <section className="p-card" aria-labelledby="ph-h">
-            <h2 id="ph-h">Photos ({images.length} of {MAX_IMAGES})</h2>
-            {images.length === 0 ? <Empty>No photos yet. Products need at least one before review.</Empty> : (
-              <ul className="p-photos" style={{ listStyle: "none", padding: 0 }}>
-                {images.map((img, i) => (
-                  <li key={img.id} className="p-photo">
-                    <img src={`/media/products/${img.id}`} alt={`Photo ${i + 1} of ${p.name}`} width={img.width} height={img.height} loading="lazy" />
-                    <div className="p-photo__bar">
-                      {i === 0 ? <span className="s-label">Cover</span> : (
-                        <form action={setCoverAction}><input type="hidden" name="imageId" value={img.id} /><input type="hidden" name="productId" value={p.id} /><button type="submit">Make cover</button></form>
-                      )}
-                      <form action={removeProductImageAction}><input type="hidden" name="imageId" value={img.id} /><button type="submit" aria-label={`Remove photo ${i + 1}`}>Remove</button></form>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {images.length < MAX_IMAGES && p.status !== "archived" && (
-              <div style={{ marginTop: "1rem" }}>
-                <ActionForm action={uploadProductImagesAction} success="Photos added." reset>
-                  <input type="hidden" name="productId" value={p.id} />
-                  <div className="s-field">
-                    <label htmlFor="ph-files">Add photos (JPG, PNG or WebP, at least 400 × 400, up to 15 MB each)</label>
-                    <input id="ph-files" name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple />
-                    <span className="s-field__hint">Saved as high-quality WebP up to 2400 px. Location and camera data are removed.</span>
-                  </div>
-                  <div><button className="p-btn p-btn--line" type="submit">Upload photos</button></div>
-                </ActionForm>
-              </div>
-            )}
-          </section>
+          <ProductPhotos product={p} images={images} canAdd={p.status !== "archived"} />
         </div>
         <aside>
           <section className="p-card" aria-labelledby="rev-h">

@@ -79,7 +79,7 @@ export default async function CustomerOrder({ params }: { params: Promise<{ key:
           );
         })}
         <p className="s-fine">The courier&apos;s waybill number appears here once your parcel is handed over.</p>
-        <Link className="s-btn s-btn--line" href="/shop" style={{ marginTop: "1.2rem" }}>Keep shopping</Link>
+        {list[0].seller && <Link className="s-btn s-btn--line" href={`/s/${list[0].seller.handle}`} style={{ marginTop: "1.2rem" }}>Back to {list[0].seller.name}</Link>}
       </div>
     </div>
   );

@@ -19,11 +19,13 @@ export type CartLine = {
   img: string; // thumbnail URL, may be empty
   tint: string;
   href: string;
-  shop: string | null; // seller handle; null = Gloma Online's own catalogue
+  shop: string | null; // seller handle; always set in the cart, null only on catalogue items (not for sale there)
   max: number; // stock when added (or when last checked)
   problem?: string | null; // set by refresh(): unavailable, out_of_stock, not_enough
 };
 export type NewLine = Omit<CartLine, "key" | "qty">;
+
+export type ShopRef = { handle: string; name: string };
 
 type Store = {
   ready: boolean;
@@ -38,6 +40,9 @@ type Store = {
   drawer: boolean;
   setDrawer: (v: boolean) => void;
   canSeeSmart: boolean; // signed-in seller: may switch to the seller view
+  canBrowse: boolean; // approved reseller or staff: may open Gloma Online's own catalogue
+  shop: ShopRef | null; // the reseller's shop the customer came to last
+  enterShop: (s: ShopRef) => void;
   seller: boolean; // seller view on: show Smart Price and margin on cards
   setSeller: (v: boolean) => void;
 };
@@ -48,20 +53,22 @@ const MAX_QTY = 20;
 const lineKey = (l: NewLine) => `${l.shop ?? "smarttime"}:${l.variantId}`;
 const valid = (l: unknown): l is CartLine => {
   const x = l as CartLine;
-  return !!x && typeof x.key === "string" && typeof x.variantId === "string" && typeof x.name === "string" && Number.isFinite(x.price) && Number.isInteger(x.qty) && x.qty > 0;
+  return !!x && typeof x.key === "string" && typeof x.variantId === "string" && typeof x.name === "string" && typeof x.shop === "string" && Number.isFinite(x.price) && Number.isInteger(x.qty) && x.qty > 0;
 };
 
-export function StoreProvider({ children, canSeeSmart = false }: { children: React.ReactNode; canSeeSmart?: boolean }) {
+export function StoreProvider({ children, canSeeSmart = false, canBrowse = false }: { children: React.ReactNode; canSeeSmart?: boolean; canBrowse?: boolean }) {
   const [ready, setReady] = useState(false);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [drawer, setDrawer] = useState(false);
   const [seller, setSellerState] = useState(false);
+  const [shop, setShop] = useState<ShopRef | null>(null);
 
   useEffect(() => {
     try {
       localStorage.removeItem("st-demo-v1"); // the earlier sample store's data
       const s = JSON.parse(localStorage.getItem(KEY) || "{}");
       if (Array.isArray(s.cart)) setCart(s.cart.filter(valid).slice(0, 50));
+      if (typeof s.shop?.handle === "string" && /^[a-z0-9-]{3,40}$/.test(s.shop.handle) && typeof s.shop.name === "string") setShop({ handle: s.shop.handle, name: s.shop.name });
       if (typeof s.seller === "boolean") setSellerState(s.seller);
     } catch {}
     setReady(true);
@@ -69,8 +76,8 @@ export function StoreProvider({ children, canSeeSmart = false }: { children: Rea
 
   useEffect(() => {
     if (!ready) return;
-    try { localStorage.setItem(KEY, JSON.stringify({ cart, seller })); } catch {}
-  }, [ready, cart, seller]);
+    try { localStorage.setItem(KEY, JSON.stringify({ cart, seller, shop })); } catch {}
+  }, [ready, cart, seller, shop]);
 
   const add = useCallback((line: NewLine, qty = 1) => {
     const key = lineKey(line);
@@ -92,12 +99,13 @@ export function StoreProvider({ children, canSeeSmart = false }: { children: Rea
       return { ...l, price: q.price ?? l.price, max: q.available, qty: q.available > 0 ? Math.min(l.qty, q.available, MAX_QTY) : l.qty, problem };
     }));
   }, []);
+  const enterShop = useCallback((s: ShopRef) => setShop((c) => (c?.handle === s.handle && c.name === s.name ? c : s)), []);
   const setSeller = useCallback((v: boolean) => setSellerState(v), []);
 
   const value = useMemo<Store>(() => ({
     ready, cart, add, setQty, remove, clear, refresh, count: cart.reduce((s, l) => s + l.qty, 0),
-    drawer, setDrawer, canSeeSmart, seller: canSeeSmart && seller, setSeller,
-  }), [ready, cart, add, setQty, remove, clear, refresh, drawer, canSeeSmart, seller, setSeller]);
+    drawer, setDrawer, canSeeSmart, canBrowse, shop, enterShop, seller: canSeeSmart && seller, setSeller,
+  }), [ready, cart, add, setQty, remove, clear, refresh, drawer, canSeeSmart, canBrowse, shop, enterShop, seller, setSeller]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

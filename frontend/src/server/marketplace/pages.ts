@@ -1,7 +1,6 @@
 import "server-only";
 /** Data for the public store pages, already shaped for the components. */
 import { getDb } from "../db/client";
-import { listCategories } from "../catalog/service";
 import { marketplaceCatalogue, publicShop, shopCatalogue, type PublicShop } from "./service";
 import { toStoreItem } from "./views";
 import { viewerSeesSmart } from "./viewer";
@@ -9,16 +8,7 @@ import type { StoreItem } from "@/store/item";
 
 const rrp = (p: Awaited<ReturnType<typeof marketplaceCatalogue>>[number]) => (id: string) => p.variants.find((v) => v.id === id)!.recommendedCents!;
 
-export async function catalogueData() {
-  const db = await getDb();
-  const [items, cats, withSmart] = await Promise.all([marketplaceCatalogue(db), listCategories(db, { activeOnly: true }), viewerSeesSmart()]);
-  return {
-    items: items.map((p) => toStoreItem(p, { priceOf: rrp(p), href: `/shop/${p.slug}`, withSmart })),
-    categories: cats.map((c) => ({ id: c.slug, label: c.name })),
-  };
-}
-
-export async function catalogueItem(slug: string): Promise<{ item: StoreItem; related: StoreItem[] } | null> {
+export async function catalogueItem(slug: string): Promise<{ item: StoreItem; related: StoreItem[]; supplier: string } | null> {
   if (!/^[a-z0-9-]{1,80}$/.test(slug)) return null;
   const db = await getDb();
   const withSmart = await viewerSeesSmart();
@@ -27,7 +17,7 @@ export async function catalogueItem(slug: string): Promise<{ item: StoreItem; re
   const item = toStoreItem(p, { priceOf: rrp(p), href: `/shop/${p.slug}`, withSmart });
   const others = p.categorySlug ? await marketplaceCatalogue(db, { categorySlug: p.categorySlug }) : [];
   const related = others.filter((x) => x.id !== p.id).slice(0, 4).map((x) => toStoreItem(x, { priceOf: rrp(x), href: `/shop/${x.slug}`, withSmart }));
-  return { item, related };
+  return { item, related, supplier: p.supplierName };
 }
 
 function shopItems(shop: PublicShop, entries: Awaited<ReturnType<typeof shopCatalogue>>, withSmart: boolean) {

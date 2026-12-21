@@ -10,7 +10,8 @@
  */
 
 // All links stay inside this redesign (store at /shop, sign-up at /create-shop). Nothing points to the live smarttime.lk.
-const ST = "/shop";
+const ST = "/shop"; // the catalogue: resellers and staff only
+const TRACK = "/track";
 const SIGNUP = "/create-shop";
 const SUPPLIER_SIGNUP = "/supplier-signup";
 const cat = (q: string) => `/shop?${q}`;
@@ -52,7 +53,7 @@ export const site = {
   operator: "A Gloma International (Pvt) Ltd platform", // CONFIRM
 
   links: {
-    store: ST,
+    track: TRACK,
     createShop: SIGNUP,
     supplierSignup: SUPPLIER_SIGNUP,
     signIn: "/signin",
@@ -89,7 +90,7 @@ export const site = {
       "Open your own shop on Gloma Online, pick products from a catalogue of imported, locally made and branded goods, and sell them to your customers. You don't need to buy stock first.", // CONFIRM
     ctas: [
       { label: "Create your own shop", href: SIGNUP, kind: "primary" },
-      { label: "Shop now", href: ST, kind: "light" },
+      { label: "Track your order", href: TRACK, kind: "light" },
       { label: "Become a supplier", href: SUPPLIER_SIGNUP, kind: "ghost" },
       { label: "How it works", href: "#how", kind: "ghost" },
     ],
@@ -100,8 +101,8 @@ export const site = {
     kicker: "About Gloma Online",
     title: ["An online store for everyone.", "A business for anyone."],
     body: [
-      "Gloma Online brings shoppers and resellers to one Sri Lankan marketplace. Customers browse, search and order from a wide catalogue. Resellers open their own shop and sell the same products without holding inventory.",
-      "The catalogue spans imported items, locally manufactured goods and branded products, organised in Sinhala and English categories so every customer finds what they need.",
+      "Gloma Online gives resellers a wide Sri Lankan catalogue to sell from. They open their own shop, set their own prices and share the link, without holding inventory. Customers order from that link and pay cash on delivery.",
+      "The catalogue spans imported items, locally manufactured goods and branded products, organised in Sinhala and English categories so every reseller finds what their customers need.",
     ],
     // Figures shown on smarttime.lk on 3 Dec 2026. Update them as the catalogue grows.
     stats: [
@@ -139,7 +140,7 @@ export const site = {
   },
 
   categories: {
-    kicker: "Shop by category",
+    kicker: "What you can sell",
     title: "101+ categories. One marketplace.",
     items: [
       { label: "Imported items", href: cat("origin=imported"), icon: "plane" },
@@ -171,7 +172,7 @@ export const site = {
 
   solutions: {
     kicker: "Three ways to use Gloma Online",
-    title: "Shop, resell or supply with us",
+    title: "Resell, buy or supply with us",
     items: [
       {
         tone: "navy",
@@ -182,10 +183,10 @@ export const site = {
       },
       {
         tone: "blue",
-        title: "Shopping for everyone",
-        copy: "Browse imported, locally made and branded products with deal prices, then order online in a few taps.",
-        points: ["Search and browse 101+ categories", "Cash on delivery", "Sale prices on many products", "Order history and receipts"],
-        cta: { label: "Start shopping", href: ST },
+        title: "Buying from a reseller",
+        copy: "Open the link a reseller sent you, order in a few taps and pay when it arrives.",
+        points: ["No account needed", "Cash on delivery", "Delivered by courier", "Track it with your order number"],
+        cta: { label: "Track your order", href: TRACK },
       },
       {
         tone: "navy",
@@ -198,9 +199,9 @@ export const site = {
   },
 
   deals: {
-    eyebrow: "Catch big deals now",
-    title: "Sale prices across the catalogue",
-    cta: { label: "Shop the deals", href: "/shop?sort=deals" },
+    eyebrow: "Deals for resellers",
+    title: "Products ready for your shop",
+    cta: { label: "See the catalogue", href: ST },
     video: clip("deals", [1440, 1080]),
   },
 
@@ -230,8 +231,8 @@ export const site = {
       a: "Customers pay cash on delivery. Each order is sent by courier with a tracking ID, and its status moves from Pending to Courier to Delivered.", // CONFIRM other payment methods
     },
     {
-      q: "Can I just shop on Gloma Online?",
-      a: "Yes. Anyone can browse the catalogue, search for products, add them to the cart and order with cash on delivery.",
+      q: "How do I buy something?",
+      a: "Open the product or shop link a reseller sent you, add the product to the cart and order with cash on delivery. You don't need an account, and you can track the order with your order number and phone number.",
     },
   ],
 
@@ -239,7 +240,7 @@ export const site = {
     title: ["Your shop.", "Your customers.", "Zero stock."],
     copy: "Open your Gloma Online shop and start selling online.",
     primary: { label: "Create your own shop", href: SIGNUP },
-    secondary: { label: "Browse the catalogue", href: ST },
+    secondary: { label: "Become a supplier", href: SUPPLIER_SIGNUP },
     video: clip("cta", [2160, 1440, 1080], { portrait: true }),
   },
 };

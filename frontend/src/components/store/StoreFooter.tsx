@@ -1,8 +1,12 @@
+"use client";
+
 import Link from "next/link";
 import Logo from "@/components/ui/Logo";
 import { CATEGORIES } from "@/store/data";
+import { useStore } from "@/store/state";
 
 export default function StoreFooter() {
+  const { canBrowse, shop } = useStore();
   return (
     <footer className="s-foot">
       <div className="s-wrap">
@@ -14,20 +18,19 @@ export default function StoreFooter() {
           <div>
             <h3>Shop</h3>
             <ul>
-              <li><Link href="/shop">Catalogue</Link></li>
-              <li><Link href="/shop?sort=deals">Deals</Link></li>
-              <li><Link href="/shop?origin=local">Locally made</Link></li>
+              {shop && <li><Link href={`/s/${shop.handle}`}>{shop.name}</Link></li>}
+              {canBrowse && <li><Link href="/shop">Catalogue</Link></li>}
+              {canBrowse && <li><Link href="/shop?origin=local">Locally made</Link></li>}
               <li><Link href="/checkout">Checkout</Link></li>
               <li><Link href="/track">Track an order</Link></li>
-              <li><Link href="/customer-signup">Create customer account</Link></li>
             </ul>
           </div>
-          <div>
+          {canBrowse && <div>
             <h3>Categories</h3>
             <ul>
               {CATEGORIES.slice(0, 5).map((c) => <li key={c.id}><Link href={`/shop?cat=${c.id}`}>{c.label}</Link></li>)}
             </ul>
-          </div>
+          </div>}
           <div>
             <h3>Sell</h3>
             <ul>

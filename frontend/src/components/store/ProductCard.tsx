@@ -41,6 +41,7 @@ const money = (n: number) => `Rs ${n.toLocaleString("en-LK", { minimumFractionD
 /**
  * A product in a grid: origin, name, photo, original (struck through) and selling price, stock, warranty and a round
  * cart button. Signed-in resellers also see the company price and their profit at this price; shoppers never do.
+ * In Gloma Online's own catalogue nothing can be bought: the button opens the product, where a reseller adds it to their shop.
  * `wide` is accepted for older callers and ignored: every card has the same layout.
  */
 export default function ProductCard({ p, priority = false }: { p: StoreItem; wide?: boolean; priority?: boolean }) {
@@ -67,11 +68,15 @@ export default function ProductCard({ p, priority = false }: { p: StoreItem; wid
       <div className="lp-card__row">
         <dl className="lp-card__facts">
           {p.original !== undefined && <div className="lp-card__was"><dt>Original Price:</dt><dd><s>{money(p.original)}</s></dd></div>}
-          <div><dt>Selling Price:</dt><dd>{!single && "from "}{money(p.price)}</dd></div>
+          <div><dt>{p.shop ? "Selling Price:" : "Suggested Price:"}</dt><dd>{!single && "from "}{money(p.price)}</dd></div>
           <div><dt>Stock:</dt><dd>{p.stock}</dd></div>
           <div><dt>Warranty:</dt><dd>{p.warranty ?? ""}</dd></div>
         </dl>
-        {single && inStock.length > 0 ? (
+        {!p.shop ? (
+          <Link className="lp-cartbtn" href={p.href} aria-label={`Open ${p.name}`}>
+            <Icon id="store" size={22} />
+          </Link>
+        ) : single && inStock.length > 0 ? (
           <button className={`lp-cartbtn${done ? " lp-cartbtn--done" : ""}`} type="button" onClick={onAdd} aria-label={done ? `${p.name} added to cart` : `Add ${p.name} to cart`}>
             <Icon id={done ? "check" : "cartPlus"} size={22} />
           </button>
@@ -81,7 +86,7 @@ export default function ProductCard({ p, priority = false }: { p: StoreItem; wid
           </Link>
         )}
       </div>
-      {seller && p.smart !== undefined && (
+      {(seller || !p.shop) && p.smart !== undefined && (
         <div className="lp-card__pills">
           <span className="lp-pill lp-pill--smart">Company price: {money(p.smart)}</span>
           <span className="lp-pill lp-pill--profit">Profit: {money(Math.round((p.price - p.smart) * 100) / 100)}</span>

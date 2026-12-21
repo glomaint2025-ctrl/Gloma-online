@@ -56,7 +56,7 @@ async function signIn(page, email, password) {
 
 (async () => {
   for (const d of ["e2e-db", "e2e-uploads"]) fs.rmSync(path.join(ROOT, ".data", d), { recursive: true, force: true });
-  execFileSync(process.execPath, [path.join(ROOT, "node_modules", "tsx", "dist", "cli.mjs"), "scripts/seed-dev.ts"], { cwd: ROOT, env, stdio: "inherit" });
+  execFileSync(process.execPath, [path.join(ROOT, "node_modules", "tsx", "dist", "cli.mjs"), "--conditions=react-server", "scripts/seed-dev.ts"], { cwd: ROOT, env, stdio: "inherit" });
   const server = spawn(process.execPath, [path.join(ROOT, "node_modules", "next", "dist", "bin", "next"), "dev", "-p", String(PORT)], { cwd: ROOT, env, stdio: "ignore" });
   const browser = await chromium.launch({ executablePath: BROWSER, headless: true });
   let failed = false;
@@ -70,26 +70,25 @@ async function signIn(page, email, password) {
     const errors = [];
     for (const p of [shopper, sel, adm]) p.on("pageerror", (e) => errors.push(e.message));
 
-    await step("Catalogue is read from the database and shows no cost or Smart Price", async () => {
+    await step("The catalogue is closed to customers and gives away no product", async () => {
       await shopper.goto(`${BASE}/shop`);
-      await shopper.getByText("Retro Desk Fan").first().waitFor({ timeout: 30000 });
-      expect(!(await shopper.getByText(/smart price/i).count()), "Smart Price text visible to a shopper");
-      const html = await (await fetch(`${BASE}/shop`)).text();
-      expect(!LEAK.test(html), "confidential field in /shop payload: " + html.match(LEAK)?.[0]);
-      expect(!(await shopper.getByRole("group", { name: "View prices as" }).count()), "seller toggle shown to a shopper");
+      await shopper.getByRole("heading", { name: "This catalogue is for resellers" }).waitFor({ timeout: 30000 });
+      for (const u of ["/shop", "/shop/table-fan"]) {
+        const html = await (await fetch(BASE + u)).text();
+        expect(!LEAK.test(html) && !html.includes("Retro Desk Fan"), `${u} shows the catalogue to a customer`);
+      }
     });
 
-    await step("Product page and photo copies work", async () => {
-      await shopper.goto(`${BASE}/shop/table-fan`);
-      await shopper.getByRole("heading", { name: "Retro Desk Fan" }).waitFor();
-      expect(await shopper.getByText("Rs 4,950").first().isVisible(), "RRP not shown");
-      const html = await (await fetch(`${BASE}/shop/table-fan`)).text();
+    await step("A reseller's product page and its photo work for a customer", async () => {
+      const slug = await (async () => { await shopper.goto(`${BASE}/s/test-shop`); return shopper.locator(".pc2 h3 a").first().getAttribute("href"); })();
+      await shopper.goto(`${BASE}${slug}`);
+      const html = await (await fetch(`${BASE}${slug}`)).text();
       expect(!LEAK.test(html), "confidential field in product payload");
       expect(html.includes('property="og:title"'), "Open Graph tags missing");
       const src = await shopper.locator(".s-frame img").first().getAttribute("src");
       const r = await fetch(new URL(src, BASE));
       expect(r.ok && r.headers.get("content-type") === "image/webp", `photo ${src}: ${r.status} ${r.headers.get("content-type")}`);
-      expect((await fetch(`${BASE}/shop/no-such-product`)).status === 404, "unknown product should 404");
+      expect((await fetch(`${BASE}/s/test-shop/no-such-product`)).status === 404, "unknown product should 404");
     });
 
     await step("Test seller's storefront lists its 8 picks", async () => {
@@ -103,15 +102,15 @@ async function signIn(page, email, password) {
     await step("Reseller sees every product with its company price, and a price below it is refused", async () => {
       await signIn(sel, "seller@dev.smarttime.test", "Dev-seller-2026!");
       await sel.waitForURL(`${BASE}/seller`, { timeout: 20000 });
-      await sel.goto(`${BASE}/seller/products`);
-      expect(await sel.locator(".lp-card").count() === 39, "all 39 products should be listed");
-      await sel.goto(`${BASE}/seller/products?q=desk+fan`);
-      const row = sel.locator(".lp-card", { hasText: "Retro Desk Fan" });
+      await sel.goto(`${BASE}/shop?sort=profit`);
+      expect(await sel.locator(".sc").count() === 39, "all 39 products should be listed");
+      await sel.goto(`${BASE}/shop`);
+      expect(await sel.locator(".src-group > header h2").count() >= 1, "products should be grouped by supplier");
+      await sel.goto(`${BASE}/shop?q=desk+fan`);
+      const row = sel.locator(".sc", { hasText: "Retro Desk Fan" });
       await row.waitFor();
-      expect(await row.locator(".lp-card__img img").count() === 1, "product photo shown");
-      expect((await row.locator(".lp-pill--smart").innerText()).trim() === "Company price: Rs 3,900.00", "company price Rs 3,900 not shown");
-      expect((await row.locator(".lp-pill--profit").innerText()).trim() === "Profit: Rs 1,050.00", "profit = selling 4,950 − company 3,900");
-      expect((await row.locator(".lp-card__facts").innerText()).includes("Rs 4,950.00"), "selling price shown");
+      expect(await row.locator(".sc__img img").count() === 1, "product photo shown");
+      expect((await row.locator(".sc__nums dd").allInnerTexts()).join("|") === "Rs 3,900|Rs 4,950|Rs 1,050", "pay 3,900, sells for 4,950, earn 1,050");
       await row.getByRole("button", { name: /add retro desk fan to your shop/i }).click();
       const dlg = sel.getByRole("dialog", { name: /add retro desk fan/i });
       await dlg.locator("input[id^=lp-]").fill("3800");
@@ -123,8 +122,9 @@ async function signIn(page, email, password) {
       const dlg = sel.getByRole("dialog", { name: /add retro desk fan/i });
       await dlg.locator("input[id^=lp-]").fill("4500");
       await dlg.getByRole("button", { name: /add to my shop/i }).click();
-      const card = sel.locator(".lp-card", { hasText: "Retro Desk Fan" });
-      await card.getByText("In your shop").waitFor({ timeout: 15000 });
+      await sel.locator(".sc", { hasText: "Retro Desk Fan" }).getByText("In your shop").waitFor({ timeout: 15000 });
+      await sel.goto(`${BASE}/seller/products`);
+      const card = sel.locator(".lp-item", { hasText: "Retro Desk Fan" });
       await card.getByText("Share and promote").click();
       expect((await card.locator(".lp-share input").inputValue()).endsWith("/s/test-shop/table-fan"), "share link points at the reseller's shop");
       await card.getByRole("link", { name: "WhatsApp" }).waitFor();
@@ -208,16 +208,14 @@ async function signIn(page, email, password) {
       await adm.waitForURL((u) => !u.pathname.startsWith("/signin"), { timeout: 20000 });
       await adm.goto(`${BASE}/admin/products?status=approved`);
       await adm.getByRole("link", { name: "Retro Desk Fan" }).click();
-      await adm.getByRole("heading", { name: "Preview on smarttime.lk" }).waitFor();
+      await adm.getByRole("heading", { name: "Preview on Gloma Online" }).waitFor();
       const prices = adm.locator("section", { has: adm.getByRole("heading", { name: "Prices" }) });
       expect(await prices.locator("input[id^=sm-]").inputValue() === "3900", "current company price 3900");
       await prices.locator("input[id^=sm-]").fill("4000");
       await prices.getByRole("button", { name: /save prices/i }).click();
       await adm.getByText(/prices saved/i).first().waitFor({ timeout: 15000 });
-      await sel.goto(`${BASE}/seller/products?q=desk+fan`);
-      expect((await sel.locator(".lp-card", { hasText: "Retro Desk Fan" }).locator(".lp-pill--smart").innerText()).trim() === "Company price: Rs 4,000.00", "company price should now be Rs 4,000");
-      await sel.goto(`${BASE}/shop`);
-      await sel.getByRole("group", { name: "View prices as" }).waitFor();
+      await sel.goto(`${BASE}/shop?q=desk+fan`);
+      expect((await sel.locator(".sc", { hasText: "Retro Desk Fan" }).locator(".sc__nums dd").first().innerText()).trim() === "Rs 4,000", "company price should now be Rs 4,000");
     });
 
     await step("No page errors", async () => { expect(errors.length === 0, errors.join(" | ")); });

@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/server/db/client";
-import { sessions, userRoles, users } from "@/server/db/schema";
+import { sessions, users } from "@/server/db/schema";
 import { randomToken, sha256 } from "@/server/lib/crypto";
 import { approvalStatusFor, audit, grantsOf, SESSION_TTL_MS, STAFF_SESSION_TTL_MS } from "@/server/auth/service";
 import { homeFor, isStaff, requiresMfa } from "@/server/auth/rbac";
@@ -52,49 +52,32 @@ export async function GET(req: NextRequest) {
       headers: { Authorization: `Bearer ${tokens.access_token}` },
     });
     if (!profileRes.ok) return fail("google_failed");
-    const profile = (await profileRes.json()) as { email?: string; email_verified?: boolean; name?: string };
+    const profile = (await profileRes.json()) as { email?: string; email_verified?: boolean };
     if (!profile.email || !profile.email_verified) return fail("google_unverified");
 
     const email = profile.email.trim().toLowerCase();
-    const fullName = (profile.name ?? email.split("@")[0]).trim().slice(0, 120);
     const now = new Date();
     const ip = (req.headers.get("x-forwarded-for")?.split(",")[0] ?? req.headers.get("x-real-ip") ?? "").trim() || null;
     const userAgent = req.headers.get("user-agent")?.slice(0, 300) ?? null;
 
     const db = await getDb();
-    let [user] = await db.select().from(users).where(eq(users.email, email));
+    const [user] = await db.select().from(users).where(eq(users.email, email));
 
-    if (!user) {
-      // First-time Google sign-in: create an active customer account.
-      user = await db.transaction(async (tx) => {
-        const [u] = await tx
-          .insert(users)
-          .values({
-            email,
-            fullName,
-            status: "active",
-            emailVerifiedAt: now,
-            lastLoginAt: now,
-          })
-          .returning();
-        await tx.insert(userRoles).values({ userId: u.id, role: "customer" });
-        return u;
-      });
-      await audit(db, { ip, userAgent }, "auth.google_registered", { actor: user.id, targetType: "user", targetId: user.id });
-    } else {
-      if (user.status === "suspended" || user.status === "disabled") {
-        return fail("suspended");
-      }
-      if (user.status === "pending_verification") {
-        await db
-          .update(users)
-          .set({ status: "active", emailVerifiedAt: user.emailVerifiedAt ?? now, lastLoginAt: now, updatedAt: now })
-          .where(eq(users.id, user.id));
-      } else {
-        await db.update(users).set({ lastLoginAt: now, updatedAt: now }).where(eq(users.id, user.id));
-      }
-      await audit(db, { ip, userAgent }, "auth.google_signin", { actor: user.id, targetType: "user", targetId: user.id });
+    // Google only signs in people who already have an account. Shops and suppliers register with their details first,
+    // and customers don't need an account.
+    if (!user) return fail("no_account");
+    if (user.status === "suspended" || user.status === "disabled") {
+      return fail("suspended");
     }
+    if (user.status === "pending_verification") {
+      await db
+        .update(users)
+        .set({ status: "active", emailVerifiedAt: user.emailVerifiedAt ?? now, lastLoginAt: now, updatedAt: now })
+        .where(eq(users.id, user.id));
+    } else {
+      await db.update(users).set({ lastLoginAt: now, updatedAt: now }).where(eq(users.id, user.id));
+    }
+    await audit(db, { ip, userAgent }, "auth.google_signin", { actor: user.id, targetType: "user", targetId: user.id });
 
     const grants = await grantsOf(db, user.id);
     const approval = await approvalStatusFor(db, user.id, grants);

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import EnterShop from "@/components/store/EnterShop";
 import SellerStorefront from "@/components/store/SellerStorefront";
 import { storefrontData } from "@/server/marketplace/pages";
 import { site } from "@/config/site";
@@ -17,8 +18,15 @@ export async function generateMetadata({ params }: { params: Promise<{ handle: s
   };
 }
 
-export default async function StorefrontPage({ params }: { params: Promise<{ handle: string }> }) {
+export default async function StorefrontPage({ params, searchParams }: { params: Promise<{ handle: string }>; searchParams: Promise<{ q?: string | string[] }> }) {
   const data = await storefrontData((await params).handle);
   if (!data) notFound();
-  return <SellerStorefront shop={data.shop} items={data.items} />;
+  const raw = (await searchParams).q;
+  const q = ((Array.isArray(raw) ? raw[0] : raw) ?? "").trim().slice(0, 60);
+  return (
+    <>
+      <EnterShop handle={data.shop.handle} name={data.shop.name} />
+      <SellerStorefront shop={data.shop} items={data.items} q={q} />
+    </>
+  );
 }

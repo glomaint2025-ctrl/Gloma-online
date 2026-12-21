@@ -11,7 +11,9 @@ import type { FormState } from "../auth/actions";
 import { BusinessError } from "../auth/actor";
 import { parseLkr } from "../lib/money";
 import { newKey, processProductImage, storage, UploadError } from "../lib/files";
+import { hasPermission } from "../auth/rbac";
 import * as svc from "./service";
+import { addProductAsStaff, OWN_STOCK, type StaffVariantInput } from "./staff";
 import { importProductsCsv, MAX_IMPORT_BYTES } from "./import";
 
 const variantSchema = z.object({
@@ -35,6 +37,17 @@ const productSchema = z.object({
   dispatchDays: z.string().trim().regex(/^(|[0-9]|[1-5][0-9]|60)$/, "Dispatch time is 0 to 60 working days."),
   variants: z.array(variantSchema).min(1, "Add at least one variant.").max(100),
 });
+
+/** Photos, edits and archiving are shared by suppliers (their own products) and product reviewers (any product); the service checks which. */
+async function productActor() {
+  const actor = await currentActor();
+  return hasPermission(actor.grants, "products.review") ? actor : currentActor("supplier.products.manage");
+}
+function refresh(id: string) {
+  revalidatePath(`/supplier/products/${id}`);
+  revalidatePath(`/admin/products/${id}`);
+  revalidatePath("/shop");
+}
 
 /** Optional rupee amount: empty = not set. */
 function optionalLkr(raw: string, label: string, i: number) {
@@ -86,17 +99,18 @@ export async function createProductAction(_: FormState, fd: FormData): Promise<F
 
 export async function updateProductAction(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
-    const actor = await currentActor("supplier.products.manage");
+    const actor = await productActor();
     const id = String(fd.get("productId"));
     const res = await svc.updateProduct(await getDb(), actor, id, parseProduct(fd), await requestCtx());
-    revalidatePath(`/supplier/products/${id}`);
-    return { done: true, error: undefined, code: res?.reReview ? "re_review" : "saved" };
+    refresh(id);
+    const staff = hasPermission(actor.grants, "products.review");
+    return { done: true, error: undefined, code: !res?.reReview ? "saved" : staff ? "Saved. The product is off sale until you approve it with a company price for every option." : "re_review" };
   });
 }
 
 export async function uploadProductImagesAction(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
-    const actor = await currentActor("supplier.products.manage");
+    const actor = await productActor();
     const id = String(fd.get("productId"));
     const files = fd.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
     if (!files.length) throw new BusinessError("Choose one or more photos.");
@@ -114,7 +128,7 @@ export async function uploadProductImagesAction(_: FormState, fd: FormData): Pro
         else throw e;
       }
     }
-    revalidatePath(`/supplier/products/${id}`);
+    refresh(id);
     return problems.length ? { error: problems.join(" ") } : { done: true };
   });
 }
@@ -122,16 +136,16 @@ export async function uploadProductImagesAction(_: FormState, fd: FormData): Pro
 export async function removeProductImageAction(fd: FormData) {
   let productId = "";
   await attempt(async () => {
-    const img = await svc.removeProductImage(await getDb(), await currentActor("supplier.products.manage"), String(fd.get("imageId")), await requestCtx());
+    const img = await svc.removeProductImage(await getDb(), await productActor(), String(fd.get("imageId")), await requestCtx());
     productId = img.productId;
     await storage.remove(img.storageKey);
   });
-  if (productId) revalidatePath(`/supplier/products/${productId}`);
+  if (productId) refresh(productId);
 }
 
 export async function setCoverAction(fd: FormData) {
-  await attempt(async () => svc.makeCover(await getDb(), await currentActor("supplier.products.manage"), String(fd.get("imageId"))));
-  revalidatePath(`/supplier/products/${String(fd.get("productId"))}`);
+  await attempt(async () => svc.makeCover(await getDb(), await productActor(), String(fd.get("imageId"))));
+  refresh(String(fd.get("productId")));
 }
 
 export async function submitProductAction(_: FormState, fd: FormData): Promise<FormState> {
@@ -143,8 +157,83 @@ export async function submitProductAction(_: FormState, fd: FormData): Promise<F
 }
 
 export async function archiveProductAction(fd: FormData) {
-  const r = await attempt(async () => svc.archiveProduct(await getDb(), await currentActor("supplier.products.manage"), String(fd.get("productId")), await requestCtx()));
-  if (!r.error) redirect("/supplier/products?archived=1");
+  let staff = false;
+  const r = await attempt(async () => {
+    const actor = await productActor();
+    staff = hasPermission(actor.grants, "products.review");
+    await svc.archiveProduct(await getDb(), actor, String(fd.get("productId")), await requestCtx());
+  });
+  if (!r.error) redirect(staff ? "/admin/products?status=approved" : "/supplier/products?archived=1");
+}
+
+const staffVariant = z.object({
+  sku: variantSchema.shape.sku.or(z.literal("")), optionLabel: z.string().trim().max(80).default(""),
+  cost: z.string(), company: z.string(), retail: z.string(), original: z.string().optional().default(""),
+  weightGrams: z.string().trim().optional().default(""), stock: z.string().trim().optional().default(""),
+});
+
+/** Admin > Products > Add product: details, photos, prices and opening stock in one go. The product is on sale straight away. */
+export async function staffAddProductAction(_: FormState, fd: FormData): Promise<FormState> {
+  let id: string | undefined;
+  const r = await attempt(async () => {
+    const actor = await currentActor("products.review");
+    const s = (k: string) => String(fd.get(k) ?? "");
+    let raw: unknown;
+    try { raw = JSON.parse(s("variants") || "[]"); } catch { raw = []; }
+    const vs = z.array(staffVariant).min(1).max(100).safeParse(raw);
+    if (!vs.success) throw new BusinessError("Check the options: SKUs use letters, numbers, dot, dash or underscore.", "invalid", "variants");
+    const base = productSchema.omit({ variants: true }).safeParse({
+      name: s("name"), description: s("description"), brand: s("brand"), categoryId: s("categoryId"), origin: s("origin"),
+      warranty: s("warranty"), returnPolicy: s("returnPolicy"), dispatchDays: s("dispatchDays"),
+    });
+    if (!base.success) {
+      const [field, message] = Object.entries(fieldErrors(base.error))[0];
+      throw new BusinessError(message, "invalid", field);
+    }
+    const b = base.data;
+    const variants: StaffVariantInput[] = vs.data.map((v, i) => {
+      const at = vs.data.length > 1 ? `Option ${i + 1}: ` : "";
+      const bad = (m: string): never => { throw new BusinessError(at + m, "invalid", "variants"); };
+      const price = (x: string, label: string) => parseLkr(x) || bad(`enter the ${label} in rupees, e.g. 1250.`);
+      const whole = (x: string, label: string) => { const n = Number(x); return /^\d{1,7}$/.test(x) && n <= 1_000_000 ? n : bad(`${label} is a whole number.`); };
+      return {
+        sku: v.sku, optionLabel: v.optionLabel, costCents: price(v.cost, "supplier price"), smartCents: price(v.company, "company price"), retailCents: price(v.retail, "retail price"),
+        originalCents: v.original.trim() ? price(v.original, "original price") : null,
+        weightGrams: v.weightGrams ? whole(v.weightGrams, "weight (grams)") || null : null, stock: v.stock ? whole(v.stock, "stock") : 0,
+      };
+    });
+    const files = fd.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
+    if (!files.length) throw new BusinessError("Add at least one photo.", "invalid", "photos");
+    if (files.length > svc.MAX_IMAGES) throw new BusinessError(`A product can have up to ${svc.MAX_IMAGES} photos.`, "invalid", "photos");
+    const db = await getDb(), ctx = await requestCtx();
+    // Photos are stored first; if anything fails, they are taken away again and no product is made.
+    const keys: string[] = [];
+    try {
+      const images = [];
+      for (const f of files) {
+        let img;
+        try { img = await processProductImage(Buffer.from(await f.arrayBuffer())); }
+        catch (e) { if (e instanceof UploadError) throw new BusinessError(`${f.name}: ${e.message}`, "invalid", "photos"); throw e; }
+        const key = newKey("products", "webp");
+        await storage.put(key, img.data);
+        keys.push(key);
+        images.push({ storageKey: key, contentType: img.contentType, width: img.width, height: img.height, bytes: img.data.length, tint: img.tint });
+      }
+      id = await addProductAsStaff(db, actor, {
+        supplier: s("supplier") || (OWN_STOCK as string), stockAt: s("stockAt") === "supplier" ? "supplier" : "gloma", images, variants,
+        name: b.name, description: b.description, brand: b.brand, categoryId: b.categoryId || null, origin: b.origin || null,
+        warranty: b.warranty, returnPolicy: b.returnPolicy, dispatchDays: b.dispatchDays === "" ? null : Number(b.dispatchDays),
+      }, ctx);
+    } catch (e) {
+      await Promise.allSettled(keys.map((k) => storage.remove(k)));
+      throw e;
+    }
+  });
+  if (r.error || !id) return r;
+  revalidatePath("/admin/products");
+  revalidatePath("/admin/catalogue");
+  revalidatePath("/shop");
+  redirect(`/admin/products/${id}?added=1`);
 }
 
 /** Prices typed per variant on the admin review page: smart_<variantId> (required), retail_<variantId> and original_<variantId> (optional). */

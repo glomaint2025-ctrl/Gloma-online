@@ -93,7 +93,7 @@ export default async function SellerHome() {
         </div>
         <div style={{ display: "flex", gap: ".6rem", flexWrap: "wrap" }}>
           <Link href="/seller/orders/new" className="s-btn s-btn--blue s-btn--sm">+ Create order</Link>
-          <Link href="/seller/products" className="s-btn s-btn--ink s-btn--sm">Browse products</Link>
+          <Link href="/shop" className="s-btn s-btn--ink s-btn--sm">Browse products</Link>
           <Link href="/seller/payouts" className="s-btn s-btn--line s-btn--sm">Withdraw earnings</Link>
         </div>
       </header>

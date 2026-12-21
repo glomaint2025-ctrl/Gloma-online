@@ -19,8 +19,10 @@ const days = (n: number | null) => (n === null ? null : n === 0 ? "Same day" : `
  * `back` is where the breadcrumb starts (the catalogue or the shop). Shoppers get one Share button; `reseller` (signed-in
  * resellers only) adds the link to the product in their own shop, so sales from it are theirs.
  */
-export default function ProductView({ p, related, back, reseller = null }: {
+export default function ProductView({ p, related, back, reseller = null, supplier, add: addToShop = null }: {
   p: StoreItem; related: StoreItem[]; back: { href: string; label: string }; reseller?: ResellerShare | null;
+  supplier?: string; // catalogue only: resellers see who supplies it, customers never do
+  add?: React.ReactNode; // catalogue only: the "Add to my shop" button
 }) {
   const { add, setDrawer, seller, canSeeSmart } = useStore();
   const router = useRouter();
@@ -87,15 +89,16 @@ export default function ProductView({ p, related, back, reseller = null }: {
         </div>
 
         <div>
-          <p className="s-label">{p.shop ? `Sold by ${p.shop.name}` : p.categoryLabel}</p>
+          <p className="s-label">{p.shop ? `Sold by ${p.shop.name}` : supplier ? `Supplied by ${supplier}` : p.categoryLabel}</p>
           <h1 style={{ marginTop: ".5rem" }}>{p.name}</h1>
           <p className="s-pd__blurb">{p.blurb}</p>
 
           <div className="s-price">
             <b>{rs(v.price)}</b>
             <span className="s-stock" data-level={level}>{level === "out" ? "Sold out" : level === "low" ? `Only ${v.stock} left` : `In stock · ${v.stock}`}</span>
-            <ShareButton title={p.name} text={`${p.name}: ${rs(v.price)}`} />
+            {p.shop && <ShareButton title={p.name} text={`${p.name}: ${rs(v.price)}`} />}
           </div>
+          {!p.shop && <p className="s-buy__note">Suggested selling price. Customers can&apos;t open this page: they buy from your shop link.</p>}
 
           {p.variants.length > 1 && (
             <fieldset className="s-opts">
@@ -109,7 +112,7 @@ export default function ProductView({ p, related, back, reseller = null }: {
             </fieldset>
           )}
 
-          <div className="s-buy">
+          {p.shop && <><div className="s-buy">
             <div className="s-qty">
               <button type="button" onClick={() => setQty((n) => Math.max(1, n - 1))} aria-label="One less"><Icon id="minus" size={17} /></button>
               <output aria-live="polite" aria-label="Quantity">{qty}</output>
@@ -120,7 +123,7 @@ export default function ProductView({ p, related, back, reseller = null }: {
             </button>
             <button className="s-btn s-btn--blue" type="button" disabled={v.stock <= 0} onClick={() => buy(true)}>Buy now</button>
           </div>
-          <p className="s-buy__note"><Icon id="check" size={15} /> No account needed. Pay cash when it arrives.</p>
+          <p className="s-buy__note"><Icon id="check" size={15} /> No account needed. Pay cash when it arrives.</p></>}
 
           <ul className="s-facts">
             <li><Icon id="truck" size={20} /><span>Dispatch<b>{days(p.dispatchDays) ?? "Ask us"}</b></span></li>
@@ -141,13 +144,13 @@ export default function ProductView({ p, related, back, reseller = null }: {
                 <>
                   <h2 id="resell-title">Sell this in {reseller.shopName}</h2>
                   <p>Add it to your shop to get your own link and earn from each order.</p>
-                  <Link className="s-btn s-btn--ink s-btn--sm" href={`/seller/products?tab=discover&q=${encodeURIComponent(p.name)}`}><Icon id="store" size={16} /> Add to my shop</Link>
+                  {addToShop ?? <Link className="s-btn s-btn--ink s-btn--sm" href={`/shop/${p.slug}`}><Icon id="store" size={16} /> Add to my shop</Link>}
                 </>
               )}
             </section>
           )}
 
-          {canSeeSmart && seller && smart !== undefined && (
+          {canSeeSmart && (seller || !p.shop) && smart !== undefined && (
             <section className="s-studio" aria-labelledby="studio-title">
               <div className="s-studio__head">
                 <div>
@@ -167,7 +170,6 @@ export default function ProductView({ p, related, back, reseller = null }: {
               <div className="s-range__ends"><span>{rs(Math.ceil(smart))}</span><span>Shown here {rs(v.price)}</span><span>{rs(Math.max(Math.ceil(smart) + 50, Math.round(v.price * 2)))}</span></div>
               <div className="s-studio__foot">
                 <p>Before delivery and other fees. The supplier may set a higher lowest price.</p>
-                <Link className="s-btn s-btn--sm s-btn--line" href={`/seller/products?tab=discover&q=${encodeURIComponent(p.name)}`}><Icon id="store" size={16} /> Add in Reseller hub</Link>
               </div>
             </section>
           )}

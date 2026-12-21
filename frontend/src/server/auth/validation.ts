@@ -28,12 +28,6 @@ export const sellerSignupSchema = z.object({
   acceptTerms: z.literal(true, { error: "Please accept the reseller terms to continue." }),
 });
 
-export const customerSignupSchema = z.object({
-  fullName: z.string().trim().min(2, "Enter your name.").max(120),
-  email: emailSchema,
-  password: passwordSchema,
-});
-
 export const signInSchema = z.object({
   email: emailSchema,
   password: z.string().min(1, "Enter your password.").max(128),

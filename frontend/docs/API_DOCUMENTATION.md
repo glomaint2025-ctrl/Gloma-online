@@ -6,10 +6,9 @@ No public JSON API yet. All writes go through **Next.js server actions** (same-o
 
 | Action | Input (form fields) | Result |
 |---|---|---|
-| `signInAction` | `email`, `password`, optional `next` | Sets session cookie → redirect to `next` or the role's home (`/admin`, `/supplier`, `/seller`, `/shop`); to `/signin/mfa` when two-step is due. Supplier/reseller applications stay out of all dashboards until approval, including accounts that also have a customer grant. Errors include `pending_approval` and `rejected` |
+| `signInAction` | `email`, `password`, optional `next` | Sets session cookie → redirect to `next` or the role's home (`/admin`, `/supplier`, `/seller`, `/track` for older customer accounts); to `/signin/mfa` when two-step is due. Supplier/reseller applications stay out of all dashboards until approval, including accounts that also have a customer grant. Errors include `pending_approval` and `rejected` |
 | `signOutAction` | — | Deletes the session → `/` |
 | `registerSellerAction` | `fullName`, `email`, `phone`, `password`, `shopName`, `handle`, `district`, `acceptTerms` | Creates user, seller profile, shop and shop-scoped seller role in one transaction; emails a verification link → `/verify-email?sent=1`. Field errors: `email_taken`, `handle_taken`, validation messages |
-| `registerCustomerAction` | `fullName`, `email`, `password` | Creates a customer account without admin approval; emails a verification link → `/verify-email?sent=1&type=customer`; after confirmation the customer signs in and lands on `/shop` |
 | `checkHandleAction(handle)` | string | `{ ok, message }` (rate-limited) |
 | `verifyEmailAction` | `token` | Activates the account → `/signin?verified=1` |
 | `resendVerificationAction` | `email` | Always `{ done: true }` |
@@ -98,7 +97,8 @@ Service layer: `src/server/logistics/service.ts` (`createProvider`, `setProvider
 | `/supplier`, `/supplier/verification`, `/supplier/products/**`, `/supplier/inventory` | `supplier.access`; shows only the user's own organisation |
 | `/supplier-signup` | Public |
 | `/admin/suppliers`, `/admin/products`, `/admin/categories`, `/admin/sellers`, `/admin/users`, `/admin/audit-logs` | Staff with the matching permission (+ two-step) |
-| `/shop`, `/shop/[slug]`, `/s/[handle]`, `/s/[handle]/[slug]` | Public; unknown products and unapproved shops are 404 |
+| `/s/[handle]`, `/s/[handle]/[slug]` | Public: the only place customers buy; unknown products and unapproved shops are 404 |
+| `/shop`, `/shop/[slug]` | Approved resellers and staff; anyone else sees a page that explains how to buy |
 | `/seller/products` (all products by default; `?tab=mine` for the reseller's own; `q`, `cat`, `sort`, `stock`), `/seller/shop` | `seller.access`, own shop only |
 | `/admin/products/[id]`: approve with company prices, change prices | `products.review` (+ two-step) |
 | `/checkout` | Public; closed until delivery figures are set |

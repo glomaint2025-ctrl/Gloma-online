@@ -35,7 +35,7 @@ export default function Overview() {
         </div>
         <div className="d-actions">
           <Link className="s-btn s-btn--line s-btn--sm" href="/seller/shop"><Icon id="share" size={16} /> Share my shop</Link>
-          <Link className="s-btn s-btn--ink s-btn--sm" href="/seller/products?tab=catalogue"><Icon id="plus" size={16} /> Add products</Link>
+          <Link className="s-btn s-btn--ink s-btn--sm" href="/shop"><Icon id="plus" size={16} /> Add products</Link>
         </div>
       </div>
 

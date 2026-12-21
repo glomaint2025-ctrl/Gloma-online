@@ -1,24 +1,32 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import CatalogueClosed from "@/components/store/CatalogueClosed";
+import ListingDialog from "@/components/seller/ListingDialog";
+import { dialogProduct } from "@/components/seller/dialog-product";
 import ProductView from "@/components/store/ProductView";
+import { sellerShops } from "@/server/auth/current";
+import { getAuth } from "@/server/auth/session";
+import { getDb } from "@/server/db/client";
+import { loadSellable } from "@/server/marketplace/service";
 import { catalogueItem } from "@/server/marketplace/pages";
-import { resellerShare } from "@/server/marketplace/viewer";
-import { site } from "@/config/site";
+import { resellerShare, viewerMayBrowse } from "@/server/marketplace/viewer";
 
-export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
-  const data = await catalogueItem((await params).slug);
-  if (!data) return {};
-  const p = data.item;
-  return {
-    title: p.name,
-    description: p.blurb,
-    alternates: { canonical: `/shop/${p.slug}` },
-    openGraph: { title: p.name, description: p.blurb, url: `${site.url}/shop/${p.slug}`, images: p.img ? [{ url: `${p.img}.webp` }] : undefined },
-  };
+type P = { params: Promise<{ slug: string }> };
+
+export async function generateMetadata({ params }: P): Promise<Metadata> {
+  const data = (await viewerMayBrowse()) ? await catalogueItem((await params).slug) : null;
+  return { title: data?.item.name ?? "Catalogue", robots: { index: false } };
 }
 
-export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
-  const data = await catalogueItem((await params).slug);
+export default async function ProductPage({ params }: P) {
+  const { slug } = await params;
+  if (!(await viewerMayBrowse())) return <CatalogueClosed next={/^[a-z0-9-]{1,80}$/.test(slug) ? `/shop/${slug}` : "/shop"} />;
+  const data = await catalogueItem(slug);
   if (!data) notFound();
-  return <ProductView reseller={await resellerShare(data.item.slug)} p={data.item} related={data.related} back={{ href: "/shop", label: "Catalogue" }} />;
+  const [auth, reseller, [full]] = await Promise.all([getAuth(), resellerShare(slug), loadSellable(await getDb(), { slug })]);
+  const [shop] = await sellerShops(auth!);
+  return (
+    <ProductView p={data.item} related={data.related} back={{ href: "/shop", label: "Catalogue" }} supplier={data.supplier} reseller={reseller}
+      add={shop && full ? <ListingDialog mode="add" shopId={shop.id} handle={shop.handle} product={dialogProduct(full)} label="Add to my shop" /> : null} />
+  );
 }

@@ -1,23 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { sellerContext } from "@/server/auth/current";
-import { discover, myListings, type DiscoverSort, type ListingIssue } from "@/server/marketplace/service";
+import { myListings, type ListingIssue } from "@/server/marketplace/service";
 import { removeListingAction } from "@/server/marketplace/actions";
-import { listCategories } from "@/server/catalog/service";
 import { site } from "@/config/site";
 import ListingDialog, { type DialogProduct } from "@/components/seller/ListingDialog";
 import ShareTools from "@/components/seller/ShareTools";
 import { ActionForm } from "@/components/admin/ActionForm";
 import { rs } from "@/store/item";
-import { ORIGINS } from "@/store/data";
-import LiveFilter from "@/components/admin/LiveFilter";
 import { Icon } from "@/components/ui/Icons";
 
-export const metadata: Metadata = { title: "Products" };
+export const metadata: Metadata = { title: "My products" };
 
-const SORTS: { id: DiscoverSort; label: string }[] = [
-  { id: "new", label: "Newest" }, { id: "profit", label: "Highest margin" }, { id: "price", label: "Lowest Company price" }, { id: "stock", label: "Most stock" },
-];
 const ISSUE: Record<ListingIssue, string> = {
   unavailable: "No longer available from the supplier: hidden from your shop.",
   no_smart_price: "Gloma Online hasn't priced this yet: hidden from your shop.",
@@ -26,22 +21,15 @@ const ISSUE: Record<ListingIssue, string> = {
   out_of_stock: "Out of stock at the supplier.",
 };
 const r = (cents: number | null) => (cents === null ? "—" : rs(cents / 100));
-/** "Rs 3,950.00", as on the reseller product cards. */
-const money = (cents: number | null) => (cents === null ? "—" : `Rs ${(cents / 100).toLocaleString("en-LK", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 const thumbOf = (imgs: { id: string }[]) => (imgs[0] ? `/media/products/${imgs[0].id}-sm.webp` : "");
-const days = (n: number | null) => (n === null ? null : n === 0 ? "Same day" : `${n} working day${n === 1 ? "" : "s"}`);
 
-export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string; cat?: string; sort?: string; stock?: string }> }) {
+/** The products a reseller sells. Finding new ones happens in the catalogue (/shop). */
+export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string }> }) {
   const sp = await searchParams;
+  if (sp.tab === "discover" || sp.q) redirect(sp.q ? `/shop?q=${encodeURIComponent(sp.q)}` : "/shop"); // where the old list was
   const { actor, shop, db } = await sellerContext();
   if (!shop) return <div className="d-card"><div className="s-empty"><h2>No shop yet</h2><p>Your account has no shop. Contact Gloma Online.</p></div></div>;
-  const tab = sp.tab === "mine" ? "mine" : "discover"; // every product is the default view
-  const sort = SORTS.some((s) => s.id === sp.sort) ? (sp.sort as DiscoverSort) : "new";
-  const [mine, found, cats] = await Promise.all([
-    myListings(db, actor, shop.id),
-    tab === "discover" ? discover(db, actor, shop.id, { search: sp.q, categorySlug: sp.cat || undefined, sort, inStockOnly: sp.stock === "1" }) : Promise.resolve([]),
-    tab === "discover" ? listCategories(db, { activeOnly: true }) : Promise.resolve([]),
-  ]);
+  const mine = await myListings(db, actor, shop.id);
   const readOnly = shop.status === "suspended" || shop.status === "closed";
 
   return (
@@ -49,80 +37,21 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
       <div className="d-top">
         <div>
           <p className="s-label">{mine.length} in your shop</p>
-          <h1>Products</h1>
-          <p>Every product on Gloma Online, with its photos and company price. Add any of them to your shop at your own price, then share it. You pay the company price; the difference is your margin.</p>
+          <h1>My products</h1>
+          <p>What your shop sells, at your prices. Change a price, share a link, or add more from the catalogue.</p>
         </div>
         <div className="d-actions">
-          <nav className="d-seg" aria-label="Product lists">
-            <Link href="/seller/products" aria-current={tab === "discover" ? "page" : undefined}>All products</Link>
-            <Link href="/seller/products?tab=mine" aria-current={tab === "mine" ? "page" : undefined}>My shop ({mine.length})</Link>
-          </nav>
+          <Link className="s-btn s-btn--ink s-btn--sm" href="/shop"><Icon id="plus" size={16} /> Find products</Link>
         </div>
       </div>
       {readOnly && <p className="s-field__err" role="alert" style={{ marginBottom: "1rem" }}>Your shop is {shop.status}. Products can&apos;t be changed.</p>}
 
-      {tab === "discover" ? (
-        <section className="d-card">
-          <LiveFilter action="/seller/products" label="Filter products">
-            <label className="gx-search"><Icon id="search" size={18} /><span className="sr-only">Search products</span><input name="q" type="search" defaultValue={sp.q ?? ""} placeholder="Search name, brand, category" /></label>
-            <select name="cat" aria-label="Category" defaultValue={sp.cat ?? ""}><option value="">All categories</option>{cats.map((c) => <option key={c.id} value={c.slug}>{c.name}</option>)}</select>
-            <select name="sort" aria-label="Sort by" defaultValue={sort}>{SORTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select>
-            <label className="lp-check"><input type="checkbox" name="stock" value="1" defaultChecked={sp.stock === "1"} /> In stock</label>
-          </LiveFilter>
-          {found.length === 0 ? (
-            <div className="s-empty"><h2>No products found</h2><p>Try another word or category. New products appear here once Gloma Online approves them.</p></div>
-          ) : (
-            <ul className="lp-grid" aria-label="Products you can sell">
-              {found.map((p) => {
-                const dp: DialogProduct = {
-                  id: p.id, name: p.name, thumb: thumbOf(p.images), supplierDescription: p.description,
-                  variants: p.variants.filter((v) => v.smartCents !== null).map((v) => ({
-                    id: v.id, label: v.optionLabel || "Standard", smart: v.smartCents! / 100, lowest: Math.max(v.smartCents!, v.minPriceCents ?? 0) / 100,
-                    recommended: v.recommendedCents === null ? null : v.recommendedCents / 100, stock: v.stock, price: null,
-                  })),
-                };
-                const cover = p.images[0];
-                const url = `${site.url}/s/${shop.handle}/${p.slug}`;
-                return (
-                  <li key={p.id} className="lp-card">
-                    <p className="lp-card__origin" lang="si">{p.origin ? ORIGINS[p.origin].si ?? ORIGINS[p.origin].label : p.categoryName ?? ""}</p>
-                    <h3 className="lp-card__name">{p.name}</h3>
-                    <div className="lp-card__img">
-                      {cover ? <img src={`/media/products/${cover.id}-sm.webp`} alt={p.name} width={cover.width} height={cover.height} loading="lazy" /> : <span className="p-thumb" />}
-                      {p.inShop && <span className="lp-card__tag">In your shop</span>}
-                    </div>
-                    <div className="lp-card__row">
-                      <dl className="lp-card__facts">
-                        {p.originalCents !== null && <div className="lp-card__was"><dt>Original Price:</dt><dd><s>{money(p.originalCents)}</s></dd></div>}
-                        <div><dt>Selling Price:</dt><dd>{money(p.recommendedFromCents)}</dd></div>
-                        <div><dt>Stock:</dt><dd>{p.totalStock}</dd></div>
-                        <div><dt>Warranty:</dt><dd>{p.warranty ?? ""}</dd></div>
-                      </dl>
-                      {p.inShop ? <Link className="lp-cartbtn lp-cartbtn--done" href="/seller/products?tab=mine" aria-label={`${p.name} is in your shop: edit your price`} title="In your shop: edit your price"><Icon id="check" size={22} /></Link>
-                        : readOnly || p.smartFromCents === null ? null
-                          : <ListingDialog mode="add" shopId={shop.id} handle={shop.handle} product={dp} round />}
-                    </div>
-                    <div className="lp-card__pills">
-                      <span className="lp-pill lp-pill--smart">{p.smartFromCents === null ? "Company price: not set" : <>Company price: {money(p.smartFromCents)}</>}</span>
-                      {p.profitCents !== null && <span className="lp-pill lp-pill--profit">Profit: {money(p.profitCents)}</span>}
-                    </div>
-                    {p.inShop && shop.status === "approved" && (
-                      <ShareTools url={url} text={p.name} description={p.description} photos={p.images.map((i) => `/media/products/${i.id}`)} />
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          <p className="lp-foot">Est. margin = suggested retail price − company price, before delivery. You choose your own price when you add a product.</p>
-        </section>
-      ) : (
         <section className="d-card">
           {mine.length === 0 ? (
             <div className="s-empty">
               <h2>Your shop has no products yet</h2>
-              <p>Find products in Discover and set your prices.</p>
-              <Link className="s-btn s-btn--ink s-btn--sm" href="/seller/products?tab=discover" style={{ marginTop: "1.2rem" }}>Open Discover</Link>
+              <p>Pick products from the catalogue and set your prices.</p>
+              <Link className="s-btn s-btn--ink s-btn--sm" href="/shop" style={{ marginTop: "1.2rem" }}>Find products</Link>
             </div>
           ) : (
             <ul className="lp-mine">
@@ -143,7 +72,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                       {p?.images[0] ? <img src={thumbOf(p.images)} alt="" width={64} height={64} loading="lazy" /> : <span className="p-thumb" />}
                       <div className="nm">
                         <b>{m.listing.title || m.productName}</b>
-                        <small>{m.listing.featured && <span className="lp-in">Featured</span>} {m.visible ? (shop.status === "approved" ? "Showing in your shop" : "Ready: shows once your shop is approved") : "Hidden from your shop"}</small>
+                        <small>{p && <>{p.supplierName} · </>}{m.listing.featured && <span className="lp-in">Featured</span>} {m.visible ? (shop.status === "approved" ? "Showing in your shop" : "Ready: shows once your shop is approved") : "Hidden from your shop"}</small>
                       </div>
                       <div className="d-acts">
                         {dp && !readOnly && dp.variants.length > 0 && <ListingDialog mode="edit" shopId={shop.id} handle={shop.handle} product={dp} listing={m.listing} />}
@@ -186,7 +115,6 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
           )}
           <p className="lp-foot">Margin = your price − Company price, before delivery and other fees. If Gloma Online or the supplier changes a price, options below the new lowest price are hidden until you update them.</p>
         </section>
-      )}
     </>
   );
 }

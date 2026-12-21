@@ -94,7 +94,7 @@ describe("RBAC", () => {
     expect(homeFor([g("support_officer")])).toBe("/admin");
     expect(homeFor([supplier("O")])).toBe("/supplier");
     expect(homeFor([seller("A")])).toBe("/seller");
-    expect(homeFor([g("customer")])).toBe("/shop");
+    expect(homeFor([g("customer")])).toBe("/track");
   });
 });
 

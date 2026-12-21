@@ -17,6 +17,7 @@ const ERRORS: Record<string, string> = {
   google_failed: "Google sign-in could not be completed. Please try again.",
   google_unverified: "Your Google email address must be verified to sign in.",
   google_not_configured: "Google sign-in is not configured yet.",
+  no_account: "There is no account with this Google email. Create your own shop or become a supplier first. To buy or track an order, you don't need an account.",
   suspended: "This account is currently unavailable. Contact Gloma Online support.",
   approval_pending: "Your supplier or reseller application is waiting for Gloma Online approval. You can sign in once it is approved.",
   application_rejected: "Gloma Online did not approve this application. Contact support if you think this is a mistake.",

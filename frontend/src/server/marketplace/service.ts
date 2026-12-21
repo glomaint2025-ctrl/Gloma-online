@@ -13,7 +13,7 @@ import {
 } from "../db/schema";
 import { audit, type Ctx } from "../auth/service";
 import { BusinessError, type Actor } from "../auth/actor";
-import { AccessDenied, canAccessShop } from "../auth/rbac";
+import { AccessDenied, canAccessShop, hasPermission } from "../auth/rbac";
 import { checkSellingPrice, lowestSellingPrice } from "../pricing/engine";
 
 // ---------------------------------------------------------------- loading sellable products
@@ -113,11 +113,15 @@ export type DiscoverItem = Sellable & {
   inShop: boolean;
 };
 
-/** The sourcing catalogue for one shop. Products with no Smart Price are shown but can't be added. */
-export async function discover(db: Db, actor: Actor, shopId: string, f: { search?: string; categorySlug?: string; sort?: DiscoverSort; inStockOnly?: boolean } = {}): Promise<DiscoverItem[]> {
-  await shopFor(db, actor, shopId);
+/**
+ * The sourcing catalogue for one shop. Products with no Smart Price are shown but can't be added.
+ * Without a shop it is for staff only, who look at the catalogue but can't add from it.
+ */
+export async function discover(db: Db, actor: Actor, shopId: string | null, f: { search?: string; categorySlug?: string; sort?: DiscoverSort; inStockOnly?: boolean } = {}): Promise<DiscoverItem[]> {
+  if (shopId) await shopFor(db, actor, shopId);
+  else if (!hasPermission(actor.grants, "admin.access")) throw new AccessDenied();
   const items = await loadSellable(db, { search: f.search, categorySlug: f.categorySlug });
-  const mine = await db.select({ productId: shopListings.productId }).from(shopListings).where(and(eq(shopListings.shopId, shopId), isNull(shopListings.removedAt)));
+  const mine = shopId ? await db.select({ productId: shopListings.productId }).from(shopListings).where(and(eq(shopListings.shopId, shopId), isNull(shopListings.removedAt))) : [];
   const inShop = new Set(mine.map((m) => m.productId));
   let out = items.map((p) => {
     const priced = p.variants.filter((v) => v.smartCents !== null);
@@ -314,6 +318,10 @@ export async function shopCatalogue(db: Db, shopId: string, opts: { slug?: strin
   });
 }
 
+const hasRetail = (v: SellableVariant) => v.smartCents !== null && v.recommendedCents !== null && v.recommendedCents >= lowestSellingPrice(v.smartCents, v.minPriceCents);
+/** Whether a product has its own page in the catalogue (/shop/[slug]): see marketplaceCatalogue. */
+export const hasCataloguePage = (p: Sellable) => p.variants.some(hasRetail);
+
 /**
  * Gloma Online's own catalogue (/shop): sellable variants that have a suggested retail price at or above their Smart
  * Price. Products without a suggested retail price are only sold through seller shops.
@@ -321,7 +329,7 @@ export async function shopCatalogue(db: Db, shopId: string, opts: { slug?: strin
 export async function marketplaceCatalogue(db: Db, f: { slug?: string; search?: string; categorySlug?: string; productIds?: string[] } = {}): Promise<Sellable[]> {
   const items = await loadSellable(db, f);
   return items.flatMap((p) => {
-    const variants = p.variants.filter((v) => v.smartCents !== null && v.recommendedCents !== null && v.recommendedCents >= lowestSellingPrice(v.smartCents, v.minPriceCents));
+    const variants = p.variants.filter(hasRetail);
     return variants.length ? [{ ...p, variants }] : [];
   });
 }

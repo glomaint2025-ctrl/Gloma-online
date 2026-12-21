@@ -6,7 +6,7 @@ import { appUrl, encryptionKey, sellerAutoApprove } from "../env";
 import { homeFor } from "./rbac";
 import * as auth from "./service";
 import { clearSessionCookie, getAuth, requestCtx, sessionToken, setSessionCookie } from "./session";
-import { customerSignupSchema, emailSchema, fieldErrors, handleSchema, passwordSchema, sellerSignupSchema, signInSchema } from "./validation";
+import { emailSchema, fieldErrors, handleSchema, passwordSchema, sellerSignupSchema, signInSchema } from "./validation";
 import { changeOwnPassword } from "../admin/accounts";
 import { BusinessError } from "./actor";
 
@@ -28,15 +28,6 @@ export async function signInAction(_: FormState, fd: FormData): Promise<FormStat
   await setSessionCookie(r.value.token, r.value.expiresAt);
   if (r.value.mfa !== "none") redirect("/signin/mfa");
   redirect(safeNext(fd.get("next")) ?? homeFor(r.value.grants));
-}
-
-export async function registerCustomerAction(_: FormState, fd: FormData): Promise<FormState> {
-  const raw = { fullName: String(fd.get("fullName") ?? ""), email: String(fd.get("email") ?? "") };
-  const parsed = customerSignupSchema.safeParse({ ...raw, password: fd.get("password") });
-  if (!parsed.success) return { fields: fieldErrors(parsed.error), values: raw };
-  const r = await auth.registerCustomer(await getDb(), parsed.data, await requestCtx(), { appUrl: appUrl() });
-  if (!r.ok) return { error: r.error, code: r.code, fields: r.field ? { [r.field]: r.error } : undefined, values: raw };
-  redirect(`/verify-email?sent=1&type=customer&email=${encodeURIComponent(parsed.data.email)}`);
 }
 
 export async function signOutAction() {
