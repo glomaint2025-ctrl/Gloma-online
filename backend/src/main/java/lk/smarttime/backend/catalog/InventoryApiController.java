@@ -1,6 +1,7 @@
 package lk.smarttime.backend.catalog;
 
 import lk.smarttime.backend.common.ApiException;
+import lk.smarttime.backend.integrations.ApiKeyService;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
@@ -10,15 +11,17 @@ import java.util.Map;
 
 /**
  * Inventory API (PDF §17): live stock synchronization (available / reserved / on-hand) per SKU
- * for OnlineXco and external storefronts.
+ * for OnlineXco and external storefronts. The company price is returned only with an X-API-Key that has products:read.
  */
 @RestController
 @RequestMapping("/api/v1/inventory")
 public class InventoryApiController {
     private final JdbcTemplate jdbc;
+    private final ApiKeyService apiKeys;
 
-    public InventoryApiController(JdbcTemplate jdbc) {
+    public InventoryApiController(JdbcTemplate jdbc, ApiKeyService apiKeys) {
         this.jdbc = jdbc;
+        this.apiKeys = apiKeys;
     }
 
     @GetMapping
@@ -45,7 +48,8 @@ public class InventoryApiController {
     }
 
     @GetMapping("/{sku}")
-    public Map<String, Object> stockBySku(@PathVariable String sku) {
+    public Map<String, Object> stockBySku(@PathVariable String sku, @RequestHeader(name = "X-API-Key", required = false) String apiKey) {
+        boolean partner = apiKeys.isPartner(apiKey, "products:read");
         List<Map<String, Object>> rows = jdbc.queryForList(
                 """
                 SELECT pv.id AS variant_id, pv.sku, pv.option_label, p.name AS product_name, p.slug,
@@ -65,6 +69,8 @@ public class InventoryApiController {
         if (rows.isEmpty()) {
             throw new ApiException(HttpStatus.NOT_FOUND, "not_found", "SKU not found.");
         }
-        return Map.of("ok", true, "item", rows.getFirst());
+        Map<String, Object> item = rows.getFirst();
+        if (!partner) item.remove("company_price_cents");
+        return Map.of("ok", true, "item", item);
     }
 }

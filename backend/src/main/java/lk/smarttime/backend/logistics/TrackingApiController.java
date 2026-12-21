@@ -3,6 +3,7 @@ package lk.smarttime.backend.logistics;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import lk.smarttime.backend.common.ApiException;
+import lk.smarttime.backend.integrations.ApiKeyService;
 import lk.smarttime.backend.security.PasswordService;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -31,10 +32,12 @@ public class TrackingApiController {
 
     private final JdbcTemplate jdbc;
     private final PasswordService passwords;
+    private final ApiKeyService apiKeys;
 
-    public TrackingApiController(JdbcTemplate jdbc, PasswordService passwords) {
+    public TrackingApiController(JdbcTemplate jdbc, PasswordService passwords, ApiKeyService apiKeys) {
         this.jdbc = jdbc;
         this.passwords = passwords;
+        this.apiKeys = apiKeys;
     }
 
     @GetMapping("/couriers")
@@ -109,14 +112,17 @@ public class TrackingApiController {
 
     /**
      * Universal Courier Webhook endpoint: receives real-time status pushes from connected Sri Lankan couriers
-     * idempotently and updates shipment + order status.
+     * idempotently and updates shipment + order status. Needs that courier's own X-API-Key (Admin > Integrations),
+     * because a "delivered" update marks the order's cash as collected.
      */
     @PostMapping("/webhooks/courier/{courierCode}")
     @Transactional
     public Map<String, Object> courierWebhook(
             @PathVariable String courierCode,
+            @RequestHeader(name = "X-API-Key", required = false) String apiKey,
             @Valid @RequestBody CourierWebhookPayload payload
     ) {
+        apiKeys.authenticate(apiKey, ApiKeyService.courierScope(courierCode));
         String status = payload.status().trim().toLowerCase();
         if (!VALID_STATUSES.contains(status)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "invalid_status", "Unsupported shipment status: " + status);

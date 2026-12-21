@@ -12,22 +12,30 @@ import java.util.Base64;
 import java.util.HexFormat;
 
 /**
- * Supports both BCrypt ($2a$/$2b$) and the legacy Next.js scrypt format
- * (scrypt$N$r$p$saltB64$hashB64), so accounts created by either backend sign in seamlessly.
+ * Passwords are saved in the website's scrypt format (scrypt$N$r$p$saltB64$hashB64, see frontend/src/server/lib/crypto.ts).
+ * Both apps share the users table and the website reads only this format, so never save another one. The parameters must
+ * match the website's. BCrypt hashes this backend saved earlier can still be checked and are replaced at the next sign-in.
  */
 @Service
 public class PasswordService {
     private static final SecureRandom RANDOM = new SecureRandom();
     private final BCryptPasswordEncoder bcrypt = new BCryptPasswordEncoder(12);
-    private final String dummyHash = bcrypt.encode("not-a-real-password");
+    private static final int N = 1 << 17, R = 8, P = 1, KEY_LENGTH = 64;
+    private static final String CURRENT = "scrypt$" + N + "$" + R + "$" + P + "$";
+    private final String dummyHash = hash("not-a-real-password");
 
     public String hash(String rawPassword) {
-        return bcrypt.encode(Normalizer.normalize(rawPassword, Normalizer.Form.NFKC));
+        byte[] salt = new byte[16];
+        RANDOM.nextBytes(salt);
+        byte[] password = Normalizer.normalize(rawPassword, Normalizer.Form.NFKC).getBytes(StandardCharsets.UTF_8);
+        byte[] key = SCrypt.generate(password, salt, N, R, P, KEY_LENGTH);
+        Base64.Encoder b64 = Base64.getEncoder();
+        return CURRENT + b64.encodeToString(salt) + "$" + b64.encodeToString(key);
     }
 
     public boolean verify(String rawPassword, String storedHash) {
         if (rawPassword == null || storedHash == null || storedHash.isBlank()) {
-            bcrypt.matches("dummy", dummyHash);
+            verifyDummy("dummy");
             return false;
         }
         String normalized = Normalizer.normalize(rawPassword, Normalizer.Form.NFKC);
@@ -41,11 +49,11 @@ public class PasswordService {
     }
 
     public boolean verifyDummy(String rawPassword) {
-        return bcrypt.matches(rawPassword == null ? "" : rawPassword, dummyHash);
+        return verify(rawPassword == null ? "" : rawPassword, dummyHash);
     }
 
     public boolean needsRehash(String storedHash) {
-        return storedHash != null && storedHash.startsWith("scrypt$");
+        return storedHash != null && !storedHash.startsWith(CURRENT);
     }
 
     private boolean verifyScrypt(String normalizedPassword, String stored) {

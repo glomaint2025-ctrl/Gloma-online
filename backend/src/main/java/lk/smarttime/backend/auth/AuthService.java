@@ -25,6 +25,9 @@ public class AuthService {
     private static final Duration VERIFY_TTL = Duration.ofHours(48);
     private static final Duration RESET_TTL = Duration.ofHours(1);
     private static final Set<String> STAFF_ROLES = Set.of("super_admin", "platform_admin", "finance_officer", "support_officer");
+    /** Same rule as MFA_REQUIRED_ROLES in the frontend's rbac.ts. */
+    private static final Set<String> MFA_REQUIRED_ROLES = Set.of("super_admin", "platform_admin", "finance_officer");
+    private static final Set<String> WAITING_STATUSES = Set.of("pending_approval", "pending_verification", "under_review", "rejected");
     private static final Set<String> RESERVED_HANDLES = Set.of(
             "admin", "api", "seller", "supplier", "shop", "signin", "signup",
             "create-shop", "checkout", "track", "help", "support", "smarttime", "www", "static", "assets"
@@ -216,6 +219,13 @@ public class AuthService {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "invalid", GENERIC_SIGNIN_ERROR);
         }
 
+        // Resellers and suppliers can sign in only once Gloma Online has approved their shop or business.
+        List<GrantDto> grants = grantsOf(u.id());
+        String waiting = approvalStatus(u.id(), grants);
+        if (waiting != null) {
+            audit(meta, "auth.signin_blocked", u.id(), "user", u.id().toString());
+            throw notApproved(waiting);
+        }
         if ("pending_verification".equals(u.status())) {
             throw new ApiException(HttpStatus.FORBIDDEN, "unverified", "Please confirm your email before signing in.");
         }
@@ -228,7 +238,6 @@ public class AuthService {
                     passwords.hash(req.password()), Timestamp.from(now), u.id());
         }
 
-        List<GrantDto> grants = grantsOf(u.id());
         boolean isStaff = grants.stream().anyMatch(g -> STAFF_ROLES.contains(g.role()));
         Duration ttl = isStaff ? STAFF_SESSION_TTL : SESSION_TTL;
         Instant expiresAt = now.plus(ttl);
@@ -246,7 +255,7 @@ public class AuthService {
                 Timestamp.from(now), Timestamp.from(now), u.id());
         audit(meta, "auth.signin", u.id(), "user", u.id().toString());
 
-        String mfa = u.mfaEnabledAt() != null ? "verify" : (isStaff ? "enroll" : "none");
+        String mfa = u.mfaEnabledAt() != null ? "verify" : (requiresMfa(grants) ? "enroll" : "none");
         UserDto userDto = new UserDto(u.id(), u.email(), u.fullName(), u.phone(), u.status(), u.emailVerifiedAt(), u.mustChangePassword(), grants);
         return new SignInResult(token, expiresAt, mfa, userDto);
     }
@@ -303,9 +312,60 @@ public class AuthService {
         }
 
         boolean mfaVerified = r.mfaVerifiedAt() != null;
-        boolean mfaPending = !mfaVerified && (r.mfaEnabledAt() != null || isStaff);
+        boolean mfaPending = !mfaVerified && (r.mfaEnabledAt() != null || requiresMfa(grants));
         UserDto user = new UserDto(r.userId(), r.email(), r.fullName(), r.phone(), r.status(), r.emailVerifiedAt(), r.mustChangePassword(), grants);
         return new SessionValidation(id, expiresAt, mfaVerified, mfaPending, renewed, user);
+    }
+
+    /**
+     * The session for a private endpoint. Refuses anyone not fully signed in: two-step verification still to do, a
+     * temporary password still to change, or a shop / business Gloma Online has not approved. Every private endpoint
+     * must use this; validateSession alone only says who the cookie belongs to.
+     */
+    public SessionValidation requireSession(String token) {
+        SessionValidation session = validateSession(token);
+        if (session == null) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "unauthorized", "Sign in required.");
+        }
+        if (session.mfaPending()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "mfa_required", "Finish two-step verification on the website first.");
+        }
+        if (session.user().mustChangePassword()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "password_change_required", "Change your temporary password on the website first.");
+        }
+        String waiting = approvalStatus(session.user().id(), session.user().grants());
+        if (waiting != null) throw notApproved(waiting);
+        return session;
+    }
+
+    private static boolean requiresMfa(List<GrantDto> grants) {
+        return grants.stream().anyMatch(g -> MFA_REQUIRED_ROLES.contains(g.role()));
+    }
+
+    /**
+     * "pending_approval" / "rejected" when every shop or business of this account is still waiting or was turned down,
+     * else null. Staff never wait. Same rule as approvalStatusFor in the frontend's auth service.
+     */
+    private String approvalStatus(UUID userId, List<GrantDto> grants) {
+        if (grants.stream().anyMatch(g -> STAFF_ROLES.contains(g.role()))) return null;
+        if (grants.stream().allMatch(g -> g.shopId() == null && g.organizationId() == null)) return null;
+        List<String> statuses = jdbc.query(
+                """
+                SELECT s.status::text AS status FROM user_roles r JOIN shops s ON s.id = r.shop_id WHERE r.user_id = ?
+                UNION ALL
+                SELECT o.status::text AS status FROM user_roles r JOIN organizations o ON o.id = r.organization_id WHERE r.user_id = ?
+                """,
+                (rs, i) -> rs.getString("status"),
+                userId, userId
+        );
+        if (statuses.stream().anyMatch(s -> !WAITING_STATUSES.contains(s))) return null;
+        return statuses.stream().allMatch("rejected"::equals) ? "rejected" : "pending_approval";
+    }
+
+    private static ApiException notApproved(String waiting) {
+        return new ApiException(HttpStatus.FORBIDDEN, waiting, "rejected".equals(waiting)
+                ? "Gloma Online didn't approve this account. Contact Gloma Online support."
+                : "Your account is waiting for Gloma Online to approve it. You can sign in as soon as it is approved.");
     }
 
     public void signOut(String token, RequestMeta meta) {

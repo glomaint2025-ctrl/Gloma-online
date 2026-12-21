@@ -10,6 +10,7 @@ import ShareTools from "@/components/seller/ShareTools";
 import { ActionForm } from "@/components/admin/ActionForm";
 import { rs } from "@/store/item";
 import { ORIGINS } from "@/store/data";
+import LiveFilter from "@/components/admin/LiveFilter";
 import { Icon } from "@/components/ui/Icons";
 
 export const metadata: Metadata = { title: "Products" };
@@ -62,17 +63,12 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
 
       {tab === "discover" ? (
         <section className="d-card">
-          <form className="lp-filters" role="search" action="/seller/products">
-            <input type="hidden" name="tab" value="discover" />
-            <label className="sr-only" htmlFor="dq">Search products</label>
-            <input id="dq" name="q" type="search" defaultValue={sp.q ?? ""} placeholder="Search name, brand, category" />
-            <label className="sr-only" htmlFor="dcat">Category</label>
-            <select id="dcat" name="cat" defaultValue={sp.cat ?? ""}><option value="">All categories</option>{cats.map((c) => <option key={c.id} value={c.slug}>{c.name}</option>)}</select>
-            <label className="sr-only" htmlFor="dsort">Sort by</label>
-            <select id="dsort" name="sort" defaultValue={sort}>{SORTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select>
+          <LiveFilter action="/seller/products" label="Filter products">
+            <label className="gx-search"><Icon id="search" size={18} /><span className="sr-only">Search products</span><input name="q" type="search" defaultValue={sp.q ?? ""} placeholder="Search name, brand, category" /></label>
+            <select name="cat" aria-label="Category" defaultValue={sp.cat ?? ""}><option value="">All categories</option>{cats.map((c) => <option key={c.id} value={c.slug}>{c.name}</option>)}</select>
+            <select name="sort" aria-label="Sort by" defaultValue={sort}>{SORTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select>
             <label className="lp-check"><input type="checkbox" name="stock" value="1" defaultChecked={sp.stock === "1"} /> In stock</label>
-            <button className="s-btn s-btn--sm s-btn--ink" type="submit">Apply</button>
-          </form>
+          </LiveFilter>
           {found.length === 0 ? (
             <div className="s-empty"><h2>No products found</h2><p>Try another word or category. New products appear here once Gloma Online approves them.</p></div>
           ) : (

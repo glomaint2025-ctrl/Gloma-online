@@ -34,7 +34,8 @@ public class IntegrationController {
             String partner,
             UUID shopId,
             UUID organizationId,
-            String webhookUrl
+            String webhookUrl,
+            String courierCode
     ) {}
 
     @GetMapping
@@ -48,7 +49,7 @@ public class IntegrationController {
     public Map<String, Object> create(@Valid @RequestBody CreateKeyRequest req, HttpServletRequest request) {
         SessionValidation session = requireAdmin(request);
         ApiKeyService.CreatedKey created = apiKeyService.createKey(
-                req.name(), req.partner(), req.shopId(), req.organizationId(), req.webhookUrl(), session.user().id()
+                req.name(), req.partner(), req.shopId(), req.organizationId(), req.webhookUrl(), req.courierCode(), session.user().id()
         );
         return Map.of("ok", true, "connection", created);
     }
@@ -61,8 +62,7 @@ public class IntegrationController {
     }
 
     private SessionValidation requireAdmin(HttpServletRequest request) {
-        SessionValidation session = authService.validateSession(cookies.readToken(request));
-        if (session == null) throw new ApiException(HttpStatus.UNAUTHORIZED, "unauthorized", "Sign in required.");
+        SessionValidation session = authService.requireSession(cookies.readToken(request));
         boolean allowed = session.user().grants().stream().anyMatch(g -> ADMIN_ROLES.contains(g.role()));
         if (!allowed) throw new ApiException(HttpStatus.FORBIDDEN, "forbidden", "Admin access required.");
         return session;

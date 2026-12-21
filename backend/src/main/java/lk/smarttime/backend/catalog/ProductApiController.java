@@ -1,6 +1,7 @@
 package lk.smarttime.backend.catalog;
 
 import lk.smarttime.backend.common.ApiException;
+import lk.smarttime.backend.integrations.ApiKeyService;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
@@ -11,15 +12,18 @@ import java.util.UUID;
 
 /**
  * Product API (PDF §17): exposes approved Gloma Online catalogue products, variants, prices and live stock
- * for the Next.js frontend and OnlineXco store synchronization.
+ * for the Next.js frontend and OnlineXco store synchronization. The company price and the lowest allowed price are
+ * confidential: they are returned only to partners with an X-API-Key that has products:read.
  */
 @RestController
 @RequestMapping("/api/v1/products")
 public class ProductApiController {
     private final JdbcTemplate jdbc;
+    private final ApiKeyService apiKeys;
 
-    public ProductApiController(JdbcTemplate jdbc) {
+    public ProductApiController(JdbcTemplate jdbc, ApiKeyService apiKeys) {
         this.jdbc = jdbc;
+        this.apiKeys = apiKeys;
     }
 
     @GetMapping
@@ -27,8 +31,10 @@ public class ProductApiController {
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String origin,
             @RequestParam(defaultValue = "50") int limit,
-            @RequestParam(defaultValue = "0") int offset
+            @RequestParam(defaultValue = "0") int offset,
+            @RequestHeader(name = "X-API-Key", required = false) String apiKey
     ) {
+        boolean partner = apiKeys.isPartner(apiKey, "products:read");
         int safeLimit = Math.min(Math.max(limit, 1), 100);
         int safeOffset = Math.max(offset, 0);
         String search = (q == null || q.isBlank()) ? null : "%" + q.trim() + "%";
@@ -67,11 +73,13 @@ public class ProductApiController {
                 search, search, search, orgFilter, orgFilter, safeLimit, safeOffset
         );
 
+        if (!partner) products.forEach(p -> p.remove("company_price_cents"));
         return Map.of("ok", true, "count", products.size(), "products", products);
     }
 
     @GetMapping("/{slug}")
-    public Map<String, Object> getProduct(@PathVariable String slug) {
+    public Map<String, Object> getProduct(@PathVariable String slug, @RequestHeader(name = "X-API-Key", required = false) String apiKey) {
+        boolean partner = apiKeys.isPartner(apiKey, "products:read");
         List<Map<String, Object>> rows = jdbc.queryForList(
                 """
                 SELECT p.id, p.name, p.slug, p.description, p.brand, p.origin::text AS origin,
@@ -104,6 +112,12 @@ public class ProductApiController {
                 productId
         );
 
+        if (!partner) {
+            variants.forEach(v -> {
+                v.remove("company_price_cents");
+                v.remove("min_price_cents");
+            });
+        }
         return Map.of("ok", true, "product", product, "variants", variants);
     }
 }

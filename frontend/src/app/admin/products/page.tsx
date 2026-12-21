@@ -1,9 +1,9 @@
-import Link from "next/link";
 import { requirePermission } from "@/server/auth/session";
 import { actorOf } from "@/server/auth/guard";
 import { getDb } from "@/server/db/client";
 import { reviewQueue } from "@/server/catalog/service";
-import { Empty, fmtDateTime, PageHead, Status, Tabs } from "@/components/admin/ui";
+import ProductRows from "@/components/admin/ProductRows";
+import { Empty, fmtDateTime, PageHead, Tabs } from "@/components/admin/ui";
 
 export const metadata = { title: "Product review" };
 const FILTERS = [["pending_review", "To review"], ["approved", "Approved"], ["rejected", "Changes requested"]] as const;
@@ -18,12 +18,8 @@ export default async function ProductQueue({ searchParams }: { searchParams: Pro
       <PageHead kicker="Admin" title="Product review" lead="Oldest submissions first. Approving a product needs its company price; it is then listed on Gloma Online and available to resellers." />
       <Tabs current={status} items={FILTERS.map(([k, l]) => ({ key: k, label: l, href: `/admin/products?status=${k}` }))} />
       {rows.length === 0 ? <Empty>Nothing here.</Empty> : (
-        <div className="p-scroll"><table className="p-table">
-          <thead><tr><th>Product</th><th>Supplier</th><th>Status</th><th>{status === "pending_review" ? "Submitted" : "Updated"}</th></tr></thead>
-          <tbody>{rows.map((p) => (
-            <tr key={p.id}><td><Link href={`/admin/products/${p.id}`}>{p.name}</Link></td><td>{p.supplier}</td><td><Status value={p.status} /></td><td style={{ whiteSpace: "nowrap" }}>{fmtDateTime(status === "pending_review" ? p.submittedAt : p.updatedAt)}</td></tr>
-          ))}</tbody>
-        </table></div>
+        <ProductRows rows={rows.map((p) => ({ id: p.id, href: `/admin/products/${p.id}`, name: p.name, status: p.status, cover: p.cover,
+          sub: <>{p.supplier} · {status === "pending_review" ? `submitted ${fmtDateTime(p.submittedAt)}` : `updated ${fmtDateTime(p.updatedAt)}`}</> }))} />
       )}
     </>
   );

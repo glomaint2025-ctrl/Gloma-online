@@ -26,11 +26,11 @@ Server starts on `http://localhost:8080`.
 | **Auth** | `GET /api/v1/auth/me` | Get signed-in user and role grants |
 | **Auth** | `POST /api/v1/auth/forgot-password` | Send password reset email |
 | **Auth** | `POST /api/v1/auth/reset-password` | Reset password and revoke all sessions |
-| **Products** | `GET /api/v1/products`, `GET /api/v1/products/{slug}` | Approved products, variants, prices & live stock (Frontend & OnlineXco) |
-| **Inventory** | `GET /api/v1/inventory`, `GET /api/v1/inventory/{sku}` | Real-time available/reserved stock per SKU |
+| **Products** | `GET /api/v1/products`, `GET /api/v1/products/{slug}` | Approved products, variants, retail prices & live stock. Company price and lowest allowed price only with an `X-API-Key` (`products:read`) |
+| **Inventory** | `GET /api/v1/inventory`, `GET /api/v1/inventory/{sku}` | Real-time available/reserved stock per SKU. Company price only with an `X-API-Key` (`products:read`) |
 | **Orders** | `GET /api/v1/orders` | List orders (Cookie session or OnlineXco `X-API-Key`) |
 | **Tracking** | `GET /api/v1/tracking/{reference}?phone=...` | Order & courier tracking timeline |
 | **Couriers** | `GET /api/v1/couriers` | Active courier list |
-| **Webhooks** | `POST /api/v1/webhooks/courier/{courierCode}` | Universal incoming courier tracking webhook receiver |
+| **Webhooks** | `POST /api/v1/webhooks/courier/{courierCode}` | Incoming courier tracking updates. Needs that courier's own `X-API-Key` (scope `tracking:write:{courierCode}`) |
 | **Finance** | `GET /api/v1/finance/balances`, `GET /api/v1/finance/summary` | 5-bucket earnings balances & platform financial report |
 | **Integrations** | `GET / POST / DELETE /api/v1/integrations/keys` | Manage OnlineXco & partner `X-API-Key` credentials |

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import LiveFilter from "@/components/admin/LiveFilter";
 import { Icon } from "@/components/ui/Icons";
 import { OrderPill } from "@/components/orders/Pills";
 import { sellerContext } from "@/server/auth/current";
@@ -40,12 +41,10 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         ))}
       </nav>
 
-      <form className="o-filters" role="search" action="/seller/orders">
+      <LiveFilter action="/seller/orders" label="Search orders">
         <input type="hidden" name="tab" value={tab} />
-        <label className="sr-only" htmlFor="oq">Search orders</label>
-        <input id="oq" name="q" type="search" defaultValue={sp.q ?? ""} placeholder="Order number, customer name or phone" />
-        <button className="s-btn s-btn--sm s-btn--line" type="submit">Search</button>
-      </form>
+        <label className="gx-search"><Icon id="search" size={18} /><span className="sr-only">Search orders</span><input name="q" type="search" defaultValue={sp.q ?? ""} placeholder="Order number, customer name or phone" /></label>
+      </LiveFilter>
 
       {list.length === 0 ? (
         <div className="d-card"><div className="s-empty">

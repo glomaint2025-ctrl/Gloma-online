@@ -1,9 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "../db/client";
-import { apiConnections } from "../db/schema";
+import { apiConnections, courierProviders } from "../db/schema";
 import { requirePermission, requestCtx } from "../auth/session";
 import { audit } from "../auth/service";
 import { randomToken, sha256 } from "../lib/crypto";
@@ -20,10 +20,19 @@ export async function createApiKeyAction(_: IntegrationActionState, fd: FormData
     return { error: "Webhook URL must start with https://" };
   }
 
+  const db = await getDb();
+  // A courier's key can only send that courier's tracking updates; it reads no orders, prices or balances.
+  let scopes = "products:read,inventory:read,orders:read,orders:write,tracking:read,finance:read";
+  if (partner === "courier") {
+    const [courier] = await db.select({ code: courierProviders.code }).from(courierProviders)
+      .where(and(eq(courierProviders.code, String(fd.get("courierCode") ?? "")), eq(courierProviders.active, true)));
+    if (!courier) return { error: "Choose an active courier for this key. Add couriers in Admin > Couriers." };
+    scopes = `tracking:write:${courier.code}`;
+  }
+
   const plainKey = `gloma_live_${randomToken(24)}`;
   const keyPrefix = plainKey.slice(0, 18);
   const keyHash = sha256(plainKey);
-  const db = await getDb();
   const [created] = await db
     .insert(apiConnections)
     .values({
@@ -32,7 +41,7 @@ export async function createApiKeyAction(_: IntegrationActionState, fd: FormData
       keyPrefix,
       keyHash,
       webhookUrl,
-      scopes: "products:read,inventory:read,orders:read,orders:write,tracking:read,finance:read",
+      scopes,
       createdBy: auth.user.id,
     })
     .returning({ id: apiConnections.id });
@@ -41,7 +50,7 @@ export async function createApiKeyAction(_: IntegrationActionState, fd: FormData
     actor: auth.user.id,
     targetType: "api_connection",
     targetId: created.id,
-    metadata: { name, partner, keyPrefix },
+    metadata: { name, partner, keyPrefix, scopes },
   });
   revalidatePath("/admin/integrations");
   return { ok: true, plainKey, name };

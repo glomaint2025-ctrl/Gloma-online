@@ -7,6 +7,8 @@ import Link from "next/link";
 import { resetMfaAction, temporaryPasswordAction, userStatusAction } from "@/server/admin/actions";
 import SecretResult from "@/components/admin/SecretResult";
 import { ActionForm } from "@/components/admin/ActionForm";
+import LiveFilter from "@/components/admin/LiveFilter";
+import { Icon } from "@/components/ui/Icons";
 import { Empty, fmtDate, fmtDateTime, PageHead, Status } from "@/components/admin/ui";
 
 export const metadata = { title: "Users" };
@@ -35,7 +37,7 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
     <>
       <PageHead kicker="Admin" title="Users" lead="Every account on the platform with its sign-in email. Passwords are never stored readable: for a reseller or supplier who can't sign in, issue a temporary password and send it to them. Changes are recorded in the audit log."
         actions={manage ? <><Link className="p-btn" href="/admin/users/new">New reseller</Link><Link className="p-btn p-btn--line" href="/admin/users/new?kind=supplier">New supplier</Link><Link className="p-btn p-btn--line" href="/admin/users/new?kind=staff">New staff</Link></> : undefined} />
-      <form className="p-search" role="search"><input name="q" defaultValue={q} placeholder="Search name or email" aria-label="Search users" /><button className="p-btn p-btn--line" type="submit">Search</button></form>
+      <LiveFilter action="/admin/users" label="Search users"><label className="gx-search"><Icon id="search" size={18} /><span className="sr-only">Search users</span><input name="q" type="search" defaultValue={q} placeholder="Search name or email" /></label></LiveFilter>
       {rows.length === 0 ? <Empty>No users found.</Empty> : (
         <div className="p-scroll"><table className="p-table">
           <thead><tr><th>User</th><th>Roles</th><th>Status</th><th>Two-step</th><th>Last sign-in</th>{manage && <th>Actions</th>}</tr></thead>

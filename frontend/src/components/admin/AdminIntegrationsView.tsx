@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { createApiKeyAction, revokeApiKeyAction, type IntegrationActionState } from "@/server/integrations/actions";
 
 type ConnectionRow = {
@@ -28,7 +28,8 @@ function RevokeBtn({ id }: { id: string }) {
   );
 }
 
-export default function AdminIntegrationsView({ connections, apiBase }: { connections: ConnectionRow[]; apiBase: string }) {
+export default function AdminIntegrationsView({ connections, apiBase, couriers }: { connections: ConnectionRow[]; apiBase: string; couriers: { code: string; name: string }[] }) {
+  const [partner, setPartner] = useState("onlinexco");
   const [state, action, busy] = useActionState<IntegrationActionState, FormData>(createApiKeyAction, {});
 
   return (
@@ -57,11 +58,17 @@ export default function AdminIntegrationsView({ connections, apiBase }: { connec
           <h2 style={{ fontSize: "1.1rem", fontWeight: 600, margin: ".25rem 0 .8rem" }}>Generate API key</h2>
           <form action={action} style={{ display: "grid", gap: ".75rem" }}>
             <input name="name" placeholder="e.g. OnlineXco Production Sync" required style={{ padding: ".6rem .8rem", borderRadius: 10, border: "1px solid var(--rule-strong)", background: "#fff" }} />
-            <select name="partner" style={{ padding: ".6rem .8rem", borderRadius: 10, border: "1px solid var(--rule-strong)", background: "#fff" }}>
+            <select name="partner" aria-label="Partner type" value={partner} onChange={(e) => setPartner(e.target.value)} style={{ padding: ".6rem .8rem", borderRadius: 10, border: "1px solid var(--rule-strong)", background: "#fff" }}>
               <option value="onlinexco">OnlineXco</option>
               <option value="courier">Courier partner</option>
               <option value="reseller">External reseller store</option>
             </select>
+            {partner === "courier" && (couriers.length ? (
+              <select name="courierCode" aria-label="Courier" required defaultValue="" style={{ padding: ".6rem .8rem", borderRadius: 10, border: "1px solid var(--rule-strong)", background: "#fff" }}>
+                <option value="">Choose the courier…</option>
+                {couriers.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+              </select>
+            ) : <p style={{ color: "var(--muted)", fontSize: ".85rem" }}>Add the courier in Admin &gt; Couriers first. Each key works for one courier only.</p>)}
             <input name="webhookUrl" placeholder="Webhook URL (optional, https://...)" style={{ padding: ".6rem .8rem", borderRadius: 10, border: "1px solid var(--rule-strong)", background: "#fff" }} />
             {state.error && <p style={{ color: "var(--bad)", fontSize: ".85rem" }}>{state.error}</p>}
             <button type="submit" className="s-btn s-btn--blue s-btn--sm" disabled={busy}>
@@ -74,12 +81,12 @@ export default function AdminIntegrationsView({ connections, apiBase }: { connec
           <p className="s-label">Spring Boot REST API reference</p>
           <h2 style={{ fontSize: "1.1rem", fontWeight: 600, margin: ".25rem 0 .8rem" }}>Live endpoints</h2>
           <ul className="mono" style={{ display: "grid", gap: ".45rem", fontSize: ".8rem", color: "var(--text)" }}>
-            <li>GET {apiBase}/api/v1/products</li>
+            <li>GET {apiBase}/api/v1/products <span style={{ color: "var(--muted)" }}>(X-API-Key to see company prices)</span></li>
             <li>GET {apiBase}/api/v1/inventory</li>
             <li>GET {apiBase}/api/v1/orders <span style={{ color: "var(--muted)" }}>(X-API-Key)</span></li>
             <li>GET {apiBase}/api/v1/tracking/&#123;ref&#125;?phone=...</li>
             <li>GET {apiBase}/api/v1/finance/balances <span style={{ color: "var(--muted)" }}>(X-API-Key)</span></li>
-            <li>POST {apiBase}/api/v1/webhooks/courier/&#123;code&#125;</li>
+            <li>POST {apiBase}/api/v1/webhooks/courier/&#123;code&#125; <span style={{ color: "var(--muted)" }}>(that courier&apos;s X-API-Key)</span></li>
           </ul>
         </section>
       </div>

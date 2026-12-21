@@ -55,10 +55,7 @@ public class OrderApiController {
         }
 
         // Option 2: Signed-in browser session
-        SessionValidation session = authService.validateSession(cookies.readToken(request));
-        if (session == null) {
-            throw new ApiException(HttpStatus.UNAUTHORIZED, "unauthorized", "Sign in or provide X-API-Key.");
-        }
+        SessionValidation session = authService.requireSession(cookies.readToken(request));
         boolean isStaff = session.user().grants().stream().anyMatch(g -> STAFF_ROLES.contains(g.role()));
         if (isStaff) {
             List<Map<String, Object>> orders = queryAllOrders(statusFilter, safeLimit);

@@ -3,6 +3,8 @@ import { requirePermission } from "@/server/auth/session";
 import { actorOf } from "@/server/auth/guard";
 import { getDb } from "@/server/db/client";
 import { auditPage } from "@/server/admin/service";
+import LiveFilter from "@/components/admin/LiveFilter";
+import { Icon } from "@/components/ui/Icons";
 import { Empty, fmtDateTime, PageHead } from "@/components/admin/ui";
 
 export const metadata = { title: "Audit log" };
@@ -16,7 +18,7 @@ export default async function AuditLog({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageHead kicker="Admin" title="Audit log" lead="Append-only record of security and business events. Entries cannot be edited or deleted." />
-      <form className="p-search" role="search"><input name="action" defaultValue={action} placeholder="Filter by event, e.g. supplier. or auth.signin" aria-label="Filter events" /><button className="p-btn p-btn--line" type="submit">Filter</button></form>
+      <LiveFilter action="/admin/audit-logs" label="Filter events"><label className="gx-search"><Icon id="search" size={18} /><span className="sr-only">Filter events</span><input name="action" type="search" defaultValue={action} placeholder="Filter by event, e.g. supplier. or auth.signin" /></label></LiveFilter>
       {rows.length === 0 ? <Empty>No events.</Empty> : (
         <div className="p-scroll"><table className="p-table">
           <thead><tr><th>When (Colombo)</th><th>Event</th><th>By</th><th>Target</th><th>Details</th><th>IP</th></tr></thead>

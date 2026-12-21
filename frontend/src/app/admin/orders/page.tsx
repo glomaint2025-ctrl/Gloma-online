@@ -5,6 +5,8 @@ import { getDb } from "@/server/db/client";
 import { adminOrders, type OrderTab } from "@/server/orders/service";
 import { CHANNEL_LABEL, type Channel } from "@/server/orders/machine";
 import { formatLkr } from "@/server/lib/money";
+import LiveFilter from "@/components/admin/LiveFilter";
+import { Icon } from "@/components/ui/Icons";
 import { Empty, fmtDateTime, PageHead, Tabs } from "@/components/admin/ui";
 import { OrderPill } from "@/components/orders/Pills";
 
@@ -25,14 +27,11 @@ export default async function AdminOrders({ searchParams }: { searchParams: Prom
     <>
       <PageHead kicker="Admin" title="Orders" lead="Every order on the platform. Approve new orders here: choose for each parcel whether Gloma Online&apos;s warehouse or the supplier sends it." />
       <Tabs current={tab} items={TABS.map((t) => ({ key: t.key, label: `${t.label} (${counts[t.key]})`, href: href(t.key) }))} />
-      <form className="o-filters" role="search" action="/admin/orders">
+      <LiveFilter action="/admin/orders" label="Search orders">
         <input type="hidden" name="tab" value={tab} />
-        <label className="sr-only" htmlFor="aq">Search</label>
-        <input id="aq" name="q" type="search" defaultValue={sp.q ?? ""} placeholder="Order number, customer name or phone" />
-        <label className="sr-only" htmlFor="ach">Sold by</label>
-        <select id="ach" name="channel" defaultValue={channel ?? ""}><option value="">All sales</option><option value="marketplace">Gloma Online catalogue</option><option value="sellers">Reseller shops</option></select>
-        <button className="p-btn p-btn--line p-btn--sm" type="submit">Search</button>
-      </form>
+        <label className="gx-search"><Icon id="search" size={18} /><span className="sr-only">Search</span><input name="q" type="search" defaultValue={sp.q ?? ""} placeholder="Order number, customer name or phone" /></label>
+        <select name="channel" aria-label="Sold by" defaultValue={channel ?? ""}><option value="">All sales</option><option value="marketplace">Gloma Online catalogue</option><option value="sellers">Reseller shops</option></select>
+      </LiveFilter>
       {list.length === 0 ? <Empty>No orders here.</Empty> : (
         <div className="p-scroll"><table className="p-table">
           <thead><tr><th>Order</th><th>Sold by</th><th>Customer</th><th className="num">Total</th><th className="num">Gloma Online margin</th><th>Status</th></tr></thead>

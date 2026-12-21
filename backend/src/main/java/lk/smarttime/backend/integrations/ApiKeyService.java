@@ -28,7 +28,22 @@ public class ApiKeyService {
         }
     }
 
+    /** The scope a courier's key needs to send tracking updates: one key, one courier. */
+    public static String courierScope(String courierCode) {
+        return "tracking:write:" + courierCode.trim().toLowerCase();
+    }
+
     public record CreatedKey(UUID id, String name, String partner, String keyPrefix, String plainKey, String scopes) {}
+
+    /**
+     * For public endpoints that show partners more: false without a key, true with a valid one that has the scope.
+     * A key that is wrong, revoked or lacks the scope is refused, never treated as "no key".
+     */
+    public boolean isPartner(String rawKey, String requiredScope) {
+        if (rawKey == null || rawKey.isBlank()) return false;
+        authenticate(rawKey, requiredScope);
+        return true;
+    }
 
     public ApiPrincipal authenticate(String rawKey, String requiredScope) {
         if (rawKey == null || rawKey.isBlank()) {
@@ -62,11 +77,22 @@ public class ApiKeyService {
         return p;
     }
 
-    public CreatedKey createKey(String name, String partner, UUID shopId, UUID orgId, String webhookUrl, UUID createdBy) {
+    public CreatedKey createKey(String name, String partner, UUID shopId, UUID orgId, String webhookUrl, String courierCode, UUID createdBy) {
+        boolean courier = partner != null && "courier".equals(partner.trim().toLowerCase());
+        if (courier) {
+            Integer found = courierCode == null || courierCode.isBlank() ? 0 : jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM courier_providers WHERE code = ? AND active = true", Integer.class, courierCode.trim().toLowerCase());
+            if (found == null || found == 0) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "invalid_courier", "Choose an active courier for this key.", "courierCode");
+            }
+        }
         String plain = "gloma_live_" + passwords.randomToken();
         String prefix = plain.substring(0, 18);
         String hash = passwords.sha256Hex(plain);
-        String scopes = "products:read,inventory:read,orders:read,orders:write,tracking:read,finance:read";
+        // A courier's key can only send that courier's tracking updates; it reads no orders, prices or balances.
+        String scopes = courier
+                ? courierScope(courierCode)
+                : "products:read,inventory:read,orders:read,orders:write,tracking:read,finance:read";
         UUID id = jdbc.queryForObject(
                 """
                 INSERT INTO api_connections (name, partner, shop_id, organization_id, key_prefix, key_hash, scopes, webhook_url, created_by)

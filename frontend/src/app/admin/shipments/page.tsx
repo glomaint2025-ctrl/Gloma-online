@@ -8,6 +8,8 @@ import { importTrackingAction } from "@/server/logistics/actions";
 import { SHIPMENT_LABEL, type ShipmentStatus } from "@/server/logistics/shipping";
 import { formatLkr } from "@/server/lib/money";
 import { ActionForm, FieldError, ResultList } from "@/components/admin/ActionForm";
+import LiveFilter from "@/components/admin/LiveFilter";
+import { Icon } from "@/components/ui/Icons";
 import { Empty, fmtDateTime, PageHead, Tabs } from "@/components/admin/ui";
 
 export const metadata = { title: "Shipments" };
@@ -30,14 +32,11 @@ export default async function Shipments({ searchParams }: { searchParams: Promis
       <PageHead kicker="Admin" title="Shipments"
         lead="Parcels booked with couriers and where they are. No courier system is connected: updates are typed in on the order, or imported from a courier's CSV report below." />
       <Tabs current={tab} items={TABS.map((t) => ({ key: t.key, label: `${t.label} (${counts[t.key]})`, href: href(t.key) }))} />
-      <form className="o-filters" role="search" action="/admin/shipments">
+      <LiveFilter action="/admin/shipments" label="Search shipments">
         <input type="hidden" name="tab" value={tab} />
-        <label className="sr-only" htmlFor="sq">Search</label>
-        <input id="sq" name="q" type="search" defaultValue={sp.q ?? ""} placeholder="Waybill or order number" />
-        <label className="sr-only" htmlFor="sc">Courier</label>
-        <select id="sc" name="courier" defaultValue={sp.courier ?? ""}><option value="">All couriers</option>{couriers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
-        <button className="p-btn p-btn--line p-btn--sm" type="submit">Search</button>
-      </form>
+        <label className="gx-search"><Icon id="search" size={18} /><span className="sr-only">Search</span><input name="q" type="search" defaultValue={sp.q ?? ""} placeholder="Waybill or order number" /></label>
+        <select name="courier" aria-label="Courier" defaultValue={sp.courier ?? ""}><option value="">All couriers</option>{couriers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+      </LiveFilter>
       {list.length === 0 ? <Empty>No shipments here.</Empty> : (
         <div className="p-scroll"><table className="p-table">
           <thead><tr><th>Waybill</th><th>Order</th><th>Courier</th><th>Supplier</th><th>To</th><th className="num">Cash to collect</th><th>Status</th><th>Last update</th></tr></thead>

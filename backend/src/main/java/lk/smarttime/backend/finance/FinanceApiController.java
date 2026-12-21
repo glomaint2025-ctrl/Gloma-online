@@ -49,8 +49,7 @@ public class FinanceApiController {
             throw new ApiException(HttpStatus.BAD_REQUEST, "no_owner", "API key is not scoped to a shop or supplier.");
         }
 
-        SessionValidation session = authService.validateSession(cookies.readToken(request));
-        if (session == null) throw new ApiException(HttpStatus.UNAUTHORIZED, "unauthorized", "Sign in required.");
+        SessionValidation session = authService.requireSession(cookies.readToken(request));
 
         UUID shopId = session.user().grants().stream()
                 .filter(g -> "seller".equals(g.role()) && g.shopId() != null)
@@ -71,8 +70,7 @@ public class FinanceApiController {
 
     @GetMapping("/summary")
     public Map<String, Object> platformSummary(HttpServletRequest request) {
-        SessionValidation session = authService.validateSession(cookies.readToken(request));
-        if (session == null) throw new ApiException(HttpStatus.UNAUTHORIZED, "unauthorized", "Sign in required.");
+        SessionValidation session = authService.requireSession(cookies.readToken(request));
         boolean allowed = session.user().grants().stream().anyMatch(g -> FINANCE_ROLES.contains(g.role()));
         if (!allowed) throw new ApiException(HttpStatus.FORBIDDEN, "forbidden", "Finance Officer or Super Admin access required.");
 

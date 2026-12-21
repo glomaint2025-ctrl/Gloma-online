@@ -300,11 +300,12 @@ export async function imageFor(db: Db, actor: Actor | null, imageId: string) {
 
 export async function listOrgProducts(db: Db, actor: Actor, organizationId: string) {
   needOrg(actor, organizationId, "supplier.access");
+  // "products"."id" in full: in a query on one table Drizzle writes just "id", which these subqueries read as their own.
   const rows = await db.select({
     p: products,
-    variants: sql<number>`(select count(*)::int from ${productVariants} v where v.product_id = ${products.id} and v.active)`,
-    minCost: sql<number | null>`(select min(v.cost_cents)::bigint from ${productVariants} v where v.product_id = ${products.id} and v.active)`,
-    cover: sql<string | null>`(select i.id from ${productImages} i where i.product_id = ${products.id} order by i.sort_order limit 1)`,
+    variants: sql<number>`(select count(*)::int from ${productVariants} v where v.product_id = "products"."id" and v.active)`,
+    minCost: sql<number | null>`(select min(v.cost_cents)::bigint from ${productVariants} v where v.product_id = "products"."id" and v.active)`,
+    cover: sql<string | null>`(select i.id from ${productImages} i where i.product_id = "products"."id" order by i.sort_order limit 1)`,
   }).from(products).where(and(eq(products.organizationId, organizationId), ne(products.status, "archived"))).orderBy(desc(products.updatedAt));
   return rows.map((r) => ({ ...r.p, variantCount: r.variants, minCost: r.minCost === null ? null : Number(r.minCost), coverImageId: r.cover }));
 }
@@ -325,7 +326,8 @@ export async function getProduct(db: Db, actor: Actor, productId: string) {
 
 export async function reviewQueue(db: Db, actor: Actor, status: "pending_review" | "approved" | "rejected" = "pending_review") {
   need(actor, "products.review");
-  return db.select({ id: products.id, name: products.name, status: products.status, submittedAt: products.submittedAt, updatedAt: products.updatedAt, supplier: organizations.name })
+  return db.select({ id: products.id, name: products.name, status: products.status, submittedAt: products.submittedAt, updatedAt: products.updatedAt, supplier: organizations.name,
+    cover: sql<string | null>`(select i.id from ${productImages} i where i.product_id = ${products.id} order by i.sort_order limit 1)` })
     .from(products).innerJoin(organizations, eq(organizations.id, products.organizationId))
     .where(eq(products.status, status)).orderBy(status === "pending_review" ? asc(products.submittedAt) : desc(products.updatedAt)).limit(200);
 }
