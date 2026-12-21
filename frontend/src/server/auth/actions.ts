@@ -39,7 +39,7 @@ export async function signOutAction() {
     if (a) await auth.audit(db, await requestCtx(), "auth.signout", { actor: a.user.id, targetType: "user", targetId: a.user.id });
   }
   await clearSessionCookie();
-  redirect("/signin?signedout=1");
+  redirect("/");
 }
 
 export async function checkHandleAction(raw: string): Promise<{ ok: boolean; message: string }> {

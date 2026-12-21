@@ -53,6 +53,7 @@ export function SignIn({ next, notice, initialError, googleEnabled }: { next?: s
   const err = state.error ?? initialError;
   return (
     <div className="s-auth__box">
+      <p style={{ fontSize: ".88rem", marginBottom: ".2rem" }}><Link href="/">← Back to Gloma Online</Link></p>
       <p className="s-label">Welcome back</p>
       <h1 style={{ marginTop: ".4rem" }}>Sign in</h1>
       <p>Resellers, suppliers and Gloma Online staff all sign in here.</p>

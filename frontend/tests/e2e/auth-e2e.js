@@ -133,7 +133,7 @@ async function lastLinkFor(page, email) {
 
     await step("Sign out ends the session", async () => {
       await page.getByRole("button", { name: "Sign out" }).first().click();
-      await page.waitForURL(/signedout=1/, { timeout: 15000 });
+      await page.waitForURL((url) => url.pathname === "/", { timeout: 15000 });
       await page.goto(`${BASE}/seller`); expect(page.url().includes("/signin"), page.url());
     });
 
@@ -150,7 +150,7 @@ async function lastLinkFor(page, email) {
       await page.getByRole("button", { name: /^sign in$/i }).click();
       await page.waitForURL(`${BASE}/seller`, { timeout: 20000 });
       await page.getByRole("button", { name: "Sign out" }).first().click();
-      await page.waitForURL(/signedout=1/);
+      await page.waitForURL((url) => url.pathname === "/");
     });
 
     await step("Super Admin must set up two-step verification", async () => {
@@ -171,7 +171,7 @@ async function lastLinkFor(page, email) {
 
     await step("Supplier owner lands in the supplier portal", async () => {
       await page.getByRole("button", { name: "Sign out" }).first().click();
-      await page.waitForURL(/signedout=1/);
+      await page.waitForURL((url) => url.pathname === "/");
       await page.fill("#si-email", "supplier@dev.smarttime.test"); await page.fill("#si-pw", "Dev-supplier-2026!");
       await page.getByRole("button", { name: /^sign in$/i }).click();
       await page.waitForURL(`${BASE}/supplier`, { timeout: 20000 });
