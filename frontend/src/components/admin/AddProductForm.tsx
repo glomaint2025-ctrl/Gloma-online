@@ -5,6 +5,7 @@ import { Icon } from "@/components/ui/Icons";
 import { staffAddProductAction } from "@/server/catalog/actions";
 import { ActionForm, FieldError } from "./ActionForm";
 import { lkr } from "./money";
+import SupplierPicker from "./SupplierPicker";
 
 type Row = { key: number; sku: string; optionLabel: string; cost: string; company: string; retail: string; original: string; weightGrams: string; stock: string };
 type Category = { id: string; name: string; parentName: string | null };
@@ -103,11 +104,8 @@ export default function AddProductForm({ suppliers, categories, canStock }: { su
 
       <section className="p-card" aria-labelledby="ap-who"><h2 id="ap-who">Whose product is it?</h2>
         <div className="s-field"><label htmlFor="ap-supplier">Supplier</label>
-          <select id="ap-supplier" name="supplier" value={supplier} onChange={(e) => setSupplier(e.target.value)}>
-            <option value="own">Gloma Online (our own stock)</option>
-            {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
-          <span className="s-field__hint">{own ? "Goods Gloma Online bought itself. They ship from our warehouse." : "This supplier sees the product in their own portal and can edit it."}</span>
+          <SupplierPicker choices={[{ id: "own", name: "Gloma Online (our own stock)" }, ...suppliers]} value={supplier} onChange={setSupplier} />
+          {supplier && <span className="s-field__hint">{own ? "Goods Gloma Online bought itself. They ship from our warehouse." : "This supplier sees the product in their own portal and can edit it."}</span>}
           <FieldError name="supplier" />
         </div>
       </section>

@@ -13,7 +13,7 @@ import { parseLkr } from "../lib/money";
 import { newKey, processProductImage, storage, UploadError } from "../lib/files";
 import { hasPermission } from "../auth/rbac";
 import * as svc from "./service";
-import { addProductAsStaff, OWN_STOCK, type StaffVariantInput } from "./staff";
+import { addProductAsStaff, type StaffVariantInput } from "./staff";
 import { importProductsCsv, MAX_IMPORT_BYTES } from "./import";
 
 const variantSchema = z.object({
@@ -220,7 +220,7 @@ export async function staffAddProductAction(_: FormState, fd: FormData): Promise
         images.push({ storageKey: key, contentType: img.contentType, width: img.width, height: img.height, bytes: img.data.length, tint: img.tint });
       }
       id = await addProductAsStaff(db, actor, {
-        supplier: s("supplier") || (OWN_STOCK as string), stockAt: s("stockAt") === "supplier" ? "supplier" : "gloma", images, variants,
+        supplier: s("supplier"), stockAt: s("stockAt") === "supplier" ? "supplier" : "gloma", images, variants,
         name: b.name, description: b.description, brand: b.brand, categoryId: b.categoryId || null, origin: b.origin || null,
         warranty: b.warranty, returnPolicy: b.returnPolicy, dispatchDays: b.dispatchDays === "" ? null : Number(b.dispatchDays),
       }, ctx);

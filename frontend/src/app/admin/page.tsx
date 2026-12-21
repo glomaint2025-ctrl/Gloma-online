@@ -7,11 +7,13 @@ import { hasPermission } from "@/server/auth/rbac";
 import { adminDashboardFor } from "@/server/admin/access";
 import { getAdminFinanceSummary } from "@/server/finance/service";
 import { formatLkr } from "@/server/lib/money";
+import { overviewCharts, RANGES, rangeOf, type Range } from "@/server/admin/overview";
+import { Pie, TimeColumns } from "@/components/admin/OverviewCharts";
 
 export const metadata = { title: "Overview" };
 const fmt = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Colombo" });
 
-export default async function AdminHome() {
+export default async function AdminHome({ searchParams }: { searchParams: Promise<{ range?: string | string[] }> }) {
   const auth = await requirePermission("admin.access", "/admin");
   const db = await getDb();
   const dashboard = adminDashboardFor(auth.grants);
@@ -55,7 +57,9 @@ export default async function AdminHome() {
     );
   }
 
-  const [[u], [s], [pending], [orgs], [orgQueue], [prodQueue]] = await Promise.all([
+  const range = rangeOf((await searchParams).range), period = RANGES[range];
+  const [charts, [u], [s], [pending], [orgs], [orgQueue], [prodQueue]] = await Promise.all([
+    overviewCharts(db, range),
     db.select({ n: count() }).from(users),
     db.select({ n: count() }).from(shops),
     db.select({ n: count() }).from(shops).where(eq(shops.status, "pending_approval")),
@@ -78,6 +82,36 @@ export default async function AdminHome() {
         <Link className="p-stat" href="/admin/suppliers?status=under_review"><span>Suppliers to review →</span><b>{orgQueue.n}</b></Link>
         <Link className="p-stat" href="/admin/products"><span>Products to review →</span><b>{prodQueue.n}</b></Link>
       </div>
+      <section aria-labelledby="ov-h">
+        <div className="ov-head">
+          <h2 id="ov-h">Sales and orders</h2>
+          <nav className="p-tabs" aria-label="Period">
+            {(Object.keys(RANGES) as Range[]).map((k) => <Link key={k} href={`/admin?range=${k}`} scroll={false} aria-current={k === range ? "page" : undefined}>{RANGES[k].label}</Link>)}
+          </nav>
+        </div>
+        <div className="ov-grid">
+          <div className="p-card">
+            <h3>Sales, {period.name}</h3>
+            <b className="ov-total">{formatLkr(charts.salesCents)}</b>
+            <p className="ov-note">Without delivery, cancelled or returned orders.</p>
+            {charts.salesCents > 0 ? <TimeColumns data={charts.sales} unit="lkr" title={`Sales, ${period.name}`} when={period.days === 1 ? "Day" : "Week"} /> : <p className="ov-none">No sales in the {period.name}.</p>}
+          </div>
+          <div className="p-card">
+            <h3>Orders, {period.name}</h3>
+            <b className="ov-total">{charts.orders}</b>
+            <p className="ov-note">Every order placed, including ones cancelled later.</p>
+            {charts.orders > 0 ? <TimeColumns data={charts.placed} unit="orders" title={`Orders, ${period.name}`} when={period.days === 1 ? "Day" : "Week"} /> : <p className="ov-none">No orders in the {period.name}.</p>}
+          </div>
+          <div className="p-card">
+            <h3>Where those orders are now</h3>
+            {charts.orders > 0 ? <Pie rows={charts.stages} what="orders" /> : <p className="ov-none">No orders in the {period.name}.</p>}
+          </div>
+          <div className="p-card">
+            <h3>Products on sale now, by supplier</h3>
+            {charts.suppliers.length > 0 ? <Pie rows={charts.suppliers} what="products" /> : <p className="ov-none">No products on sale yet.</p>}
+          </div>
+        </div>
+      </section>
       {canAudit && (
         <section aria-labelledby="audit-h">
           <h2 id="audit-h" style={{ fontSize: "1.2rem", fontWeight: 600, margin: "1rem 0 .8rem" }}>Recent security events</h2>
