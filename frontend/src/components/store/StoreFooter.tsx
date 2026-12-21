@@ -19,6 +19,7 @@ export default function StoreFooter() {
               <li><Link href="/shop?origin=local">Locally made</Link></li>
               <li><Link href="/checkout">Checkout</Link></li>
               <li><Link href="/track">Track an order</Link></li>
+              <li><Link href="/customer-signup">Create customer account</Link></li>
             </ul>
           </div>
           <div>

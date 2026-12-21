@@ -10,6 +10,7 @@ Legend: **Done** (built and tested) · **Partial** · **Not started** · **Block
 | Database layer (PGlite dev / PostgreSQL prod), migrations, migrate script | Done | PostgreSQL server path untested on this machine (none installed) |
 | Identity schema, 10 roles, append-only audit log | Done | |
 | Seller registration with unique handle, email verification | Done | Emails go to the dev outbox; no provider configured |
+| Customer self-registration and email verification | Done | No Gloma approval required; customers land in `/shop` |
 | Sign in / sign out, database sessions, sliding expiry | Done | |
 | Password reset | Done | |
 | Rate limits, account suspension | Done | Admin screen added in Phase 2 |

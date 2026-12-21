@@ -4,6 +4,7 @@ import { testDb } from "../support/db";
 import type { Db } from "@/server/db/client";
 import { auditLogs, authTokens, emailOutbox, sessions, shops, userRoles, users } from "@/server/db/schema";
 import * as auth from "@/server/auth/service";
+import { homeFor } from "@/server/auth/rbac";
 import { hashPassword } from "@/server/lib/crypto";
 import { totpAt } from "@/server/auth/totp";
 
@@ -57,6 +58,29 @@ describe("seller registration and email verification", () => {
     const after = await auth.signIn(db, "SELLER@example.test ", "letters and 123", ctx());
     expect(after.ok).toBe(true);
     if (after.ok) expect(after.value.mfa).toBe("none");
+  });
+});
+
+describe("customer self-registration", () => {
+  it("requires email confirmation but no admin approval", async () => {
+    const r = await auth.registerCustomer(db, {
+      fullName: "Online Customer",
+      email: "customer@example.test",
+      password: "customer pass 123",
+    }, ctx("10.0.0.20"), { appUrl: APP });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+
+    const [user] = await db.select().from(users).where(eq(users.id, r.value.userId));
+    expect(user.status).toBe("pending_verification");
+    expect((await db.select().from(userRoles).where(eq(userRoles.userId, user.id))).map((role) => role.role)).toEqual(["customer"]);
+    expect((await auth.signIn(db, user.email, "customer pass 123", ctx("10.0.0.21")))).toMatchObject({ ok: false, code: "unverified" });
+
+    const token = await lastLink(user.email);
+    expect((await auth.verifyEmail(db, token, ctx("10.0.0.22"))).ok).toBe(true);
+    const signedIn = await auth.signIn(db, user.email, "customer pass 123", ctx("10.0.0.23"));
+    expect(signedIn.ok).toBe(true);
+    if (signedIn.ok) expect(homeFor(signedIn.value.grants)).toBe("/shop");
   });
 });
 

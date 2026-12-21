@@ -158,6 +158,49 @@ export type SellerSignup = {
   shopName: string; handle: string; district?: string; acceptTerms: boolean;
 };
 
+export type CustomerSignup = { fullName: string; email: string; password: string };
+
+export async function registerCustomer(db: Db, input: CustomerSignup, ctx: Ctx, opts: { appUrl: string }): Promise<Result<{ userId: string }>> {
+  const now = ctx.now ?? new Date();
+  if (!(await rateLimit(db, `register:ip:${ctx.ip ?? "?"}`, 10, 3600_000, now))) {
+    return fail("rate_limited", "Too many sign-ups from this network. Please try again later.");
+  }
+  const email = normalizeEmail(input.email);
+  const [exists] = await db.select({ id: users.id }).from(users).where(eq(users.email, email));
+  if (exists) return fail("email_taken", "An account with this email already exists. Sign in instead, or reset your password.", "email");
+
+  const passwordHash = await hashPassword(input.password);
+  let userId: string;
+  try {
+    const user = await db.transaction(async (tx) => {
+      const [created] = await tx.insert(users).values({
+        email,
+        passwordHash,
+        fullName: input.fullName.trim(),
+        status: "pending_verification",
+      }).returning({ id: users.id });
+      await tx.insert(userRoles).values({ userId: created.id, role: "customer" });
+      return created;
+    });
+    userId = user.id;
+  } catch (e) {
+    if (String((e as { cause?: { message?: string } }).cause?.message ?? e).includes("users_email_uq")) {
+      return fail("email_taken", "An account with this email already exists.", "email");
+    }
+    throw e;
+  }
+
+  const token = await issueToken(db, userId, "email_verification", VERIFY_TTL_MS, now);
+  await queueEmail(db, {
+    to: email,
+    template: "verify_email",
+    subject: "Confirm your Gloma Online account",
+    body: `Hello ${input.fullName.trim()},\n\nConfirm your email to activate your Gloma Online customer account:\n${opts.appUrl}/verify-email?token=${token}\n\nNo admin approval is needed for customer accounts. This link works for 48 hours.`,
+  });
+  await audit(db, ctx, "customer.registered", { actor: userId, targetType: "user", targetId: userId });
+  return ok({ userId });
+}
+
 export const RESERVED_HANDLES = new Set(["admin", "api", "seller", "supplier", "shop", "signin", "signup", "create-shop", "checkout", "track", "help", "support", "smarttime", "www", "static", "assets"]);
 
 export async function handleAvailable(db: Db, handle: string) {

@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Sign in", robots: { index: false } }
 export const dynamic = "force-dynamic";
 
 const NOTICES: Record<string, string> = {
-  verified: "Your email is confirmed. Sign in to open your shop.",
+  verified: "Your email is confirmed. You can now sign in.",
   reset: "Your password is changed. Sign in with the new one.",
   signedout: "You are signed out.",
 };

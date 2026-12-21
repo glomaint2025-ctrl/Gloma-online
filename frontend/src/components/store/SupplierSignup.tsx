@@ -21,7 +21,7 @@ export default function SupplierSignup() {
     <div className="s-auth__box">
       <p className="s-label">Suppliers</p>
       <h1 style={{ marginTop: ".4rem" }}>Supply products to Gloma Online resellers</h1>
-      <p>Create your supplier account. Gloma Online reviews it, and you can sign in once it is approved. You can then add your business documents.</p>
+      <p>Apply to supply products to our resellers. Confirm your email, then Gloma Online will review your business. Supplier accounts need admin approval before sign-in.</p>
       <form className="s-form" action={action} noValidate>
         <h2 className="s-label" style={{ marginTop: ".6rem" }}>Your business</h2>
         <F id="sp-biz" name="businessName" label="Business name" autoComplete="organization" defaultValue={v.businessName} err={f.businessName} />

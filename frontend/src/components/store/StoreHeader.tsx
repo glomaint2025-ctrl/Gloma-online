@@ -54,7 +54,10 @@ export default function StoreHeader() {
         {session?.signedIn ? (
           <Link className="s-head__signin" href={session.home ?? "/admin"}>{session.label ?? "Dashboard"}</Link>
         ) : (
-          <Link className="s-head__signin" href="/signin">Sign in</Link>
+          <>
+            <Link className="s-head__signin" href="/customer-signup">Create account</Link>
+            <Link className="s-head__signin" href="/signin">Sign in</Link>
+          </>
         )}
         <button className="s-iconbtn" type="button" onClick={() => setDrawer(true)} aria-label={`Open cart, ${count} item${count === 1 ? "" : "s"}`}>
           <Icon id="bag" size={20} />

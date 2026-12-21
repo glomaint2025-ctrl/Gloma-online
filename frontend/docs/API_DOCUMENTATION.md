@@ -7,8 +7,9 @@ No public JSON API yet. All writes go through **Next.js server actions** (same-o
 | Action | Input (form fields) | Result |
 |---|---|---|
 | `signInAction` | `email`, `password`, optional `next` | Sets session cookie → redirect to `next` or the role's home (`/admin`, `/supplier`, `/seller`, `/shop`); to `/signin/mfa` when two-step is due. Errors: `invalid`, `unverified`, `suspended`, `disabled`, `rate_limited` |
-| `signOutAction` | — | Deletes the session → `/signin?signedout=1` |
+| `signOutAction` | — | Deletes the session → `/` |
 | `registerSellerAction` | `fullName`, `email`, `phone`, `password`, `shopName`, `handle`, `district`, `acceptTerms` | Creates user, seller profile, shop and shop-scoped seller role in one transaction; emails a verification link → `/verify-email?sent=1`. Field errors: `email_taken`, `handle_taken`, validation messages |
+| `registerCustomerAction` | `fullName`, `email`, `password` | Creates a customer account without admin approval; emails a verification link → `/verify-email?sent=1&type=customer`; after confirmation the customer signs in and lands on `/shop` |
 | `checkHandleAction(handle)` | string | `{ ok, message }` (rate-limited) |
 | `verifyEmailAction` | `token` | Activates the account → `/signin?verified=1` |
 | `resendVerificationAction` | `email` | Always `{ done: true }` |

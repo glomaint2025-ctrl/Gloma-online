@@ -93,7 +93,8 @@ export function SignIn({ next, notice, initialError, googleEnabled }: { next?: s
         <Submit pending={pending}>Sign in</Submit>
         <p style={{ fontSize: ".88rem", textAlign: "center" }}><Link href="/forgot-password">Forgot your password?</Link></p>
       </form>
-      <p className="s-auth__alt">New to Gloma Online? <Link href="/create-shop">Create your own shop</Link></p>
+      <p className="s-auth__alt">Shopping? <Link href="/customer-signup">Create a customer account</Link></p>
+      <p className="s-auth__alt">Want to sell? <Link href="/create-shop">Open a reseller shop</Link> · <Link href="/supplier-signup">Become a supplier</Link></p>
     </div>
   );
 }
@@ -157,7 +158,7 @@ export function CreateShop() {
       <form className="s-form" action={action} noValidate onSubmit={(e) => { if (step < 2) { e.preventDefault(); if (step === 0) next0(); else next1(); } }}>
         <div style={{ display: step === 0 ? "grid" : "none", gap: "1rem" }}>
           <h1 style={{ marginTop: ".4rem" }}>Create your own shop</h1>
-          <p>No stock to buy. Pick products, share them, and keep the profit. Gloma Online approves new accounts before you can sign in.</p>
+          <p>No stock to buy. Pick products, share them, and earn from each sale. Reseller shops need Gloma Online approval before you can sign in.</p>
           <Field id="cs-name" label="Your name" error={errs.fullName}><input id="cs-name" name="fullName" autoComplete="name" value={v.fullName} onChange={set("fullName")} aria-invalid={!!errs.fullName} /></Field>
           <Field id="cs-email" label="Email" error={errs.email} hint="We send a link to confirm it."><input id="cs-email" name="email" type="email" autoComplete="email" value={v.email} onChange={set("email")} aria-invalid={!!errs.email} /></Field>
           <Field id="cs-phone" label="Mobile number" error={errs.phone}><input id="cs-phone" name="phone" inputMode="tel" autoComplete="tel" placeholder="07X XXX XXXX" value={v.phone} onChange={set("phone")} aria-invalid={!!errs.phone} /></Field>
