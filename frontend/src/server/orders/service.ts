@@ -13,7 +13,7 @@ import { and, asc, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from "d
 import type { Db } from "../db/open";
 import {
   courierEvents, courierProviders, fulfilmentGroups, inventoryBalances, orderEvents, orderFinancials, orderItems, orders, organizations, platformSettings, productVariants, products,
-  shipments, shops, stockMovements, stockReservations, userRoles, users, warehouses,
+  shipments, shopListings, shops, stockMovements, stockReservations, userRoles, users, warehouses,
 } from "../db/schema";
 import { audit, queueEmail, type Ctx } from "../auth/service";
 import { BusinessError, need, needOrg, type Actor } from "../auth/actor";
@@ -21,7 +21,7 @@ import { AccessDenied, canAccessOrg, canAccessShop, staffCan } from "../auth/rba
 import { sha256 } from "../lib/crypto";
 import { formatLkr } from "../lib/money";
 import { checkSellingPrice, lowestSellingPrice } from "../pricing/engine";
-import { marketplaceCatalogue, shopCatalogue, type Sellable, type SellableVariant } from "../marketplace/service";
+import { loadSellable, marketplaceCatalogue, shopCatalogue, type Sellable, type SellableVariant } from "../marketplace/service";
 import { orderFigures } from "./figures";
 import { aggregate, anyDispatched, canOrder, GROUP_STEP, type Channel, type GroupAction, type GroupStatus, type OrderStatus } from "./machine";
 import type { CustomerInput } from "./validation";
@@ -133,6 +133,8 @@ type NewOrder = {
   lines: { product: Sellable; variant: SellableVariant; qty: number; priceCents: number; listingId: string | null }[];
   idempotencyKey: string; tokenHash: string; createdBy: string | null;
   delivery: { costCents: number; chargeCents: number };
+  /** For orders sent by a partner store: kept in the order's history. */
+  partner?: { connectionId: string; name: string; externalId: string };
 };
 
 async function insertOrder(tx: Tx, o: NewOrder, now: Date): Promise<Order> {
@@ -165,7 +167,7 @@ async function insertOrder(tx: Tx, o: NewOrder, now: Date): Promise<Order> {
     pricingRuleId: null, // prices are set per variant by an admin; the column stays for orders placed under the old rules
   })));
   await tx.insert(orderFinancials).values({ orderId: order.id, ...figures });
-  await tx.insert(orderEvents).values({ orderId: order.id, type: "placed", toStatus: "pending_confirmation", actorUserId: o.createdBy, metadata: { channel: o.channel } });
+  await tx.insert(orderEvents).values({ orderId: order.id, type: "placed", toStatus: "pending_confirmation", actorUserId: o.createdBy, metadata: { channel: o.channel, ...(o.partner && { partner: o.partner.name, connectionId: o.partner.connectionId, externalId: o.partner.externalId }) } });
   await alertsForOrder(tx, order, o.lines.map((l) => ({ productName: l.product.name, optionLabel: l.variant.optionLabel, qty: l.qty, priceCents: l.priceCents, retailCents: l.variant.recommendedCents })),
     figures.sellerGrossCents, figures.salesCents);
   return order;
@@ -249,6 +251,80 @@ export async function createManualOrder(db: Db, actor: Actor, shopId: string, in
   }, now));
   await audit(db, ctx, "order.created_manual", { actor: actor.userId, targetType: "order", targetId: order.id, metadata: { reference: order.reference, channel: order.channel } });
   return order;
+}
+
+/** Thrown when a partner's own total isn't what Gloma Online's courier would collect. */
+export class TotalMismatch extends BusinessError {
+  constructor(readonly totalCents: number, readonly deliveryChargeCents: number) {
+    super(`The total to collect is ${formatLkr(totalCents)}, including ${formatLkr(deliveryChargeCents)} for delivery.`, "total_mismatch", "expectedTotalCents");
+  }
+}
+
+/**
+ * An order sent by a partner store (OnlineXco) over the API, for the reseller shop its key is linked to. The partner sets
+ * the selling price, never below the lowest allowed price; products don't need to be listed in the shop. Like every order
+ * it waits for Gloma Online to approve it. The partner's own order number makes it safe to send again: the same number
+ * returns the first order.
+ */
+export async function createPartnerOrder(db: Db, partner: { connectionId: string; name: string; shopId: string }, input: {
+  externalId: string; customer: CustomerInput; note: string | null; expectedTotalCents?: number;
+  lines: { sku?: string; variantId?: string; qty: number; unitPriceCents: number }[];
+}, secret: Buffer, ctx: Ctx): Promise<{ order: Order; duplicate: boolean }> {
+  const { shopId } = partner;
+  // Keyed, not plain: partner order numbers are easy to guess, and this value unlocks the customer's order page.
+  const key = "ext-" + createHmac("sha256", secret).update(`partner-order:${shopId}:${input.externalId}`).digest("hex").slice(0, 48);
+  const prior = async () => (await db.select().from(orders).where(and(eq(orders.idempotencyKey, key), eq(orders.shopId, shopId))))[0];
+  const first = await prior();
+  if (first) return { order: first, duplicate: true };
+
+  const [shop] = await db.select().from(shops).where(eq(shops.id, shopId));
+  if (shop?.status !== "approved") throw new BusinessError("The shop linked to this key isn't approved to take orders.", "shop_not_approved");
+  const delivery = await openSettings(db);
+  if (!input.lines.length || input.lines.length > MAX_LINES) throw new BusinessError(`Send 1 to ${MAX_LINES} items.`, "invalid", "items");
+
+  const ids = input.lines.flatMap((l) => l.variantId ?? []), skus = input.lines.flatMap((l) => l.sku?.toUpperCase() ?? []);
+  const wanted = [...(ids.length ? [inArray(productVariants.id, ids)] : []), ...(skus.length ? [inArray(sql`upper(${productVariants.sku})`, skus)] : [])];
+  const found = wanted.length ? await db.select({ productId: productVariants.productId }).from(productVariants).where(or(...wanted)) : [];
+  const sellable = (await loadSellable(db, { productIds: [...new Set(found.map((f) => f.productId))] })).flatMap((product) => product.variants.map((variant) => ({ product, variant })));
+  const listings = await db.select({ id: shopListings.id, productId: shopListings.productId }).from(shopListings).where(and(eq(shopListings.shopId, shopId), isNull(shopListings.removedAt)));
+
+  const seen = new Set<string>();
+  const lines = input.lines.map((l, i) => {
+    const at = `items[${i}]`, label = l.sku ?? l.variantId ?? "";
+    const hits = sellable.filter(({ variant: v }) => (l.variantId ? v.id === l.variantId : v.sku.toUpperCase() === l.sku?.toUpperCase()));
+    if (hits.length > 1) throw new BusinessError(`More than one supplier uses the SKU ${label}. Send variantId instead.`, "ambiguous_sku", at);
+    const hit = hits[0];
+    if (!hit || hit.variant.smartCents === null) throw new BusinessError(`${label} is not available.`, "unavailable", at);
+    const { product, variant } = hit;
+    if (seen.has(variant.id)) throw new BusinessError(`${label} is in the order twice. Send it once with the full quantity.`, "invalid", at);
+    seen.add(variant.id);
+    if (!Number.isInteger(l.qty) || l.qty < 1 || l.qty > MAX_QTY) throw new BusinessError(`Quantities are 1 to ${MAX_QTY}.`, "invalid", at);
+    const c = checkSellingPrice(l.unitPriceCents, hit.variant.smartCents, variant.minPriceCents);
+    if (!c.ok) throw new BusinessError(c.reason === "below_minimum" ? `The lowest price for ${label} is ${formatLkr(c.minimum!)}.` : `Check the price of ${label}.`, "price", at);
+    if (variant.stock < l.qty) throw new BusinessError(`Not enough stock of ${label}: ${Math.max(0, variant.stock)} available.`, "out_of_stock", at);
+    return { product, variant, qty: l.qty, priceCents: l.unitPriceCents, listingId: listings.find((x) => x.productId === product.id)?.id ?? null };
+  });
+
+  const now = ctx.now ?? new Date();
+  let order: Order;
+  try {
+    order = await db.transaction(async (tx) => {
+      const o = await insertOrder(tx, {
+        shopId, channel: "shop", customer: input.customer, sellerNote: [`${partner.name} order ${input.externalId}`, input.note].filter(Boolean).join("\n"), lines,
+        idempotencyKey: key, tokenHash: sha256(orderAccessKey(secret, key)), createdBy: null, delivery,
+        partner: { connectionId: partner.connectionId, name: partner.name, externalId: input.externalId },
+      }, now);
+      if (input.expectedTotalCents !== undefined && input.expectedTotalCents !== o.totalCents) throw new TotalMismatch(o.totalCents, o.deliveryChargeCents); // nothing is kept
+      return o;
+    });
+  } catch (e) {
+    const again = await prior(); // the same order sent twice at the same moment
+    if (again) return { order: again, duplicate: true };
+    throw e;
+  }
+  await audit(db, ctx, "order.placed", { targetType: "order", targetId: order.id, metadata: { reference: order.reference, channel: order.channel, connectionId: partner.connectionId, externalId: input.externalId } });
+  await notifyShop(db, shopId, `New order ${order.reference} from ${partner.name}`, `${partner.name} sent order ${order.reference} (${formatLkr(order.totalCents)}, cash on delivery) for your shop.\nGloma Online checks and approves it, then it is packed and sent.`, "order_new_seller");
+  return { order, duplicate: false };
 }
 
 // ---------------------------------------------------------------- stock

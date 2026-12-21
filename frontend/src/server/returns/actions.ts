@@ -86,6 +86,7 @@ export async function createDisputeAction(_: ReturnActionState, fd: FormData): P
         subject: String(fd.get("subject") ?? ""),
         description: String(fd.get("description") ?? ""),
         holdCents,
+        holdFrom: fd.get("holdFrom") === "supplier" ? "supplier" : "shop",
       },
       await requestCtx(),
     );
@@ -105,8 +106,11 @@ export async function resolveDisputeAction(_: ReturnActionState, fd: FormData): 
       String(fd.get("disputeId") ?? ""),
       String(fd.get("resolution") ?? ""),
       await requestCtx(),
+      fd.get("outcome") === "deduct" ? "deduct" : "release",
     );
     revalidatePath("/admin/returns");
+    revalidatePath("/seller/payouts");
+    revalidatePath("/supplier/payments");
     return { ok: true };
   } catch (e) {
     return fail(e);

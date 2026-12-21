@@ -5,11 +5,13 @@
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import {
-  disputes, inventoryBalances, ledgerEntries, orderEvents, orderItems,
+  disputes, fulfilmentGroups, inventoryBalances, ledgerEntries, orderEvents, orderItems,
   orders, returnCases, stockMovements, stockReservations, users, warehouses,
 } from "../db/schema";
 import { audit, type Ctx } from "../auth/service";
 import { BusinessError, need, type Actor } from "../auth/actor";
+import { lockOwner, type AccountOwnerType } from "../finance/service";
+import { formatLkr } from "../lib/money";
 
 export type ReturnReasonValue = "delivery_failed" | "customer_refused" | "damaged" | "wrong_item" | "other";
 export type InspectionOutcomeValue = "good" | "damaged";
@@ -31,7 +33,7 @@ export async function openReturnCase(
 
   const now = ctx.now ?? new Date();
   return db.transaction(async (tx) => {
-    const [order] = await tx.select().from(orders).where(eq(orders.reference, ref));
+    const [order] = await tx.select().from(orders).where(eq(orders.reference, ref)).for("update"); // not while its cash is being confirmed
     if (!order) throw new BusinessError(`Order ${ref} not found.`, "not_found");
     if (!["dispatched", "in_transit", "out_for_delivery", "delivery_failed", "delivered", "returning", "return_requested"].includes(order.status)) {
       throw new BusinessError(`Order ${ref} is in status "${order.status}" and cannot be returned.`, "invalid_state");
@@ -82,7 +84,7 @@ export async function receiveReturnAtWarehouse(
   need(actor, "returns.manage");
   const now = ctx.now ?? new Date();
   return db.transaction(async (tx) => {
-    const [rc] = await tx.select().from(returnCases).where(eq(returnCases.id, returnCaseId));
+    const [rc] = await tx.select().from(returnCases).where(eq(returnCases.id, returnCaseId)).for("update");
     if (!rc) throw new BusinessError("Return case not found.", "not_found");
     if (rc.status !== "returning") throw new BusinessError("Return parcel is already received or closed.", "invalid_state");
 
@@ -132,7 +134,7 @@ export async function inspectReturn(
   const now = ctx.now ?? new Date();
 
   return db.transaction(async (tx) => {
-    const [rc] = await tx.select().from(returnCases).where(eq(returnCases.id, returnCaseId));
+    const [rc] = await tx.select().from(returnCases).where(eq(returnCases.id, returnCaseId)).for("update");
     if (!rc) throw new BusinessError("Return case not found.", "not_found");
     if (rc.status !== "received_at_warehouse") {
       throw new BusinessError("Parcel must be received at the warehouse before inspection.", "invalid_state");
@@ -211,6 +213,7 @@ export async function inspectReturn(
 
     // Record return delivery charge deduction on the seller's ledger when applicable
     if (rc.returnDeliveryChargeCents > 0 && order?.shopId) {
+      await lockOwner(tx, "shop", order.shopId);
       await tx.insert(ledgerEntries).values({
         ownerType: "shop",
         ownerId: order.shopId,
@@ -244,72 +247,111 @@ export async function inspectReturn(
   });
 }
 
+export type HoldFrom = "shop" | "supplier";
+export type HoldOutcome = "release" | "deduct";
+
+/**
+ * Opens a dispute. With a hold amount, that much moves from the reseller's (or supplier's) available balance to their
+ * hold balance, where it can't be withdrawn. If the order isn't settled yet, their available balance can go below zero:
+ * the order's earnings then fill it first, so the held money can't be withdrawn in the meantime.
+ */
 export async function createDispute(
   db: Db,
   actor: Actor,
-  input: { orderReference?: string; subject: string; description: string; holdCents?: number },
+  input: { orderReference?: string; subject: string; description: string; holdCents?: number; holdFrom?: HoldFrom },
   ctx: Ctx,
 ) {
   need(actor, "returns.manage");
   const subject = input.subject.trim();
   const description = input.description.trim();
+  const holdCents = input.holdCents ?? 0;
   if (subject.length < 3) throw new BusinessError("Enter a dispute subject.", "invalid");
   if (description.length < 5) throw new BusinessError("Describe the issue.", "invalid");
+  if (!Number.isInteger(holdCents) || holdCents < 0) throw new BusinessError("The hold amount must be a positive number.", "invalid");
+  const ref = input.orderReference?.trim().toUpperCase();
+  if (holdCents > 0 && !ref) throw new BusinessError("Enter the order the money is held for.", "invalid");
 
-  let orderId: string | null = null;
-  let shopId: string | null = null;
-  if (input.orderReference?.trim()) {
-    const [o] = await db
-      .select({ id: orders.id, shopId: orders.shopId })
-      .from(orders)
-      .where(eq(orders.reference, input.orderReference.trim().toUpperCase()));
-    if (!o) throw new BusinessError("Order reference not found.", "not_found");
-    orderId = o.id;
-    shopId = o.shopId;
-  }
+  return db.transaction(async (tx) => {
+    const [order] = ref ? await tx.select().from(orders).where(eq(orders.reference, ref)).for("update") : [];
+    if (ref && !order) throw new BusinessError("Order reference not found.", "not_found");
 
-  const holdCents = Math.max(0, Math.round(input.holdCents ?? 0));
-  const [row] = await db
-    .insert(disputes)
-    .values({
-      orderId,
-      shopId,
-      subject,
-      description,
-      holdCents,
-      raisedBy: actor.userId,
-      status: "open",
-    })
-    .returning();
+    let owner: { type: AccountOwnerType; id: string } | null = null;
+    if (order && holdCents > 0) {
+      if (holdCents > order.totalCents) throw new BusinessError(`You can hold at most the order's total, ${formatLkr(order.totalCents)}.`, "invalid");
+      if ((input.holdFrom ?? "shop") === "shop") {
+        if (!order.shopId) throw new BusinessError("This order has no reseller. Hold the money from the supplier instead.", "invalid");
+        owner = { type: "shop", id: order.shopId };
+      } else {
+        const orgs = await tx.selectDistinct({ id: fulfilmentGroups.organizationId }).from(fulfilmentGroups).where(eq(fulfilmentGroups.orderId, order.id));
+        if (orgs.length !== 1) throw new BusinessError("This order has parcels from more than one supplier, so the money can't be held from one of them here.", "invalid");
+        owner = { type: "organization", id: orgs[0].id };
+      }
+    }
 
-  await audit(db, ctx, "disputes.created", {
-    actor: actor.userId,
-    targetType: "dispute",
-    targetId: row.id,
-    metadata: { orderId, subject, holdCents },
+    const [row] = await tx
+      .insert(disputes)
+      .values({
+        orderId: order?.id ?? null,
+        shopId: owner?.type === "organization" ? null : (order?.shopId ?? null),
+        organizationId: owner?.type === "organization" ? owner.id : null,
+        subject, description, holdCents, raisedBy: actor.userId, status: "open",
+      })
+      .returning();
+
+    if (owner && order) {
+      await lockOwner(tx, owner.type, owner.id);
+      const entry = { ownerType: owner.type, ownerId: owner.id, kind: "hold_placed" as const, orderId: order.id, createdBy: actor.userId, note: `Held for a dispute on ${order.reference}` };
+      await tx.insert(ledgerEntries).values([
+        { ...entry, bucket: "available", amountCents: -holdCents },
+        { ...entry, id: row.id, bucket: "hold", amountCents: holdCents }, // same id as the dispute: that is how resolveDispute finds it
+      ]);
+    }
+
+    await audit(tx, ctx, "disputes.created", {
+      actor: actor.userId,
+      targetType: "dispute",
+      targetId: row.id,
+      metadata: { orderId: row.orderId, subject, holdCents, heldFrom: owner?.type ?? null },
+    });
+    return row;
   });
-  return row;
 }
 
-export async function resolveDispute(db: Db, actor: Actor, disputeId: string, resolution: string, ctx: Ctx) {
+/** Closes a dispute. Held money goes back to the owner's available balance, or is taken from them for good. */
+export async function resolveDispute(db: Db, actor: Actor, disputeId: string, resolution: string, ctx: Ctx, outcome: HoldOutcome = "release") {
   need(actor, "returns.manage");
   const clean = resolution.trim();
   if (clean.length < 3) throw new BusinessError("Enter a resolution note.", "invalid");
   const now = ctx.now ?? new Date();
 
-  const [row] = await db.select().from(disputes).where(eq(disputes.id, disputeId));
-  if (!row) throw new BusinessError("Dispute not found.", "not_found");
+  await db.transaction(async (tx) => {
+    const [row] = await tx.select().from(disputes).where(eq(disputes.id, disputeId)).for("update");
+    if (!row) throw new BusinessError("Dispute not found.", "not_found");
+    if (row.status === "resolved" || row.status === "closed") throw new BusinessError("This dispute is already closed.", "invalid_state");
 
-  await db
-    .update(disputes)
-    .set({ status: "resolved", resolution: clean, resolvedBy: actor.userId, resolvedAt: now, updatedAt: now })
-    .where(eq(disputes.id, disputeId));
+    await tx
+      .update(disputes)
+      .set({ status: "resolved", resolution: clean, resolvedBy: actor.userId, resolvedAt: now, updatedAt: now })
+      .where(eq(disputes.id, disputeId));
 
-  await audit(db, ctx, "disputes.resolved", {
-    actor: actor.userId,
-    targetType: "dispute",
-    targetId: disputeId,
-    metadata: { resolution: clean },
+    const [held] = await tx.select().from(ledgerEntries).where(and(eq(ledgerEntries.id, disputeId), eq(ledgerEntries.kind, "hold_placed")));
+    if (held?.ownerId && held.ownerType !== "platform") {
+      await lockOwner(tx, held.ownerType, held.ownerId);
+      const entry = { ownerType: held.ownerType, ownerId: held.ownerId, orderId: held.orderId, createdBy: actor.userId };
+      await tx.insert(ledgerEntries).values(outcome === "release"
+        ? [
+          { ...entry, bucket: "hold" as const, kind: "hold_released" as const, amountCents: -held.amountCents, note: "Dispute resolved" },
+          { ...entry, bucket: "available" as const, kind: "hold_released" as const, amountCents: held.amountCents, note: "Dispute resolved: money released" },
+        ]
+        : [{ ...entry, bucket: "hold" as const, kind: "adjustment" as const, amountCents: -held.amountCents, note: "Dispute resolved: held money deducted" }]);
+    }
+
+    await audit(tx, ctx, "disputes.resolved", {
+      actor: actor.userId,
+      targetType: "dispute",
+      targetId: disputeId,
+      metadata: { resolution: clean, ...(held ? { outcome, heldCents: held.amountCents } : {}) },
+    });
   });
 }
 
@@ -344,6 +386,7 @@ export async function getAdminReturnsAndDisputes(db: Db) {
         description: disputes.description,
         status: disputes.status,
         holdCents: disputes.holdCents,
+        organizationId: disputes.organizationId,
         resolution: disputes.resolution,
         createdAt: disputes.createdAt,
         raisedByName: users.fullName,

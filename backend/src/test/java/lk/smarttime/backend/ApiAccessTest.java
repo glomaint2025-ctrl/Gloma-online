@@ -3,6 +3,7 @@ package lk.smarttime.backend;
 import lk.smarttime.backend.catalog.InventoryApiController;
 import lk.smarttime.backend.catalog.ProductApiController;
 import lk.smarttime.backend.common.ApiExceptionHandler;
+import lk.smarttime.backend.config.AppProperties;
 import lk.smarttime.backend.integrations.ApiKeyService;
 import lk.smarttime.backend.logistics.TrackingApiController;
 import lk.smarttime.backend.security.PasswordService;
@@ -45,7 +46,7 @@ class ApiAccessTest {
 
         ApiKeyService keys = new ApiKeyService(jdbc, passwords);
         mvc = MockMvcBuilders.standaloneSetup(
-                new TrackingApiController(jdbc, passwords, keys), new ProductApiController(jdbc, keys), new InventoryApiController(jdbc, keys)
+                new TrackingApiController(jdbc, passwords, keys), new ProductApiController(jdbc, keys, new AppProperties("https://shop.test/", true, "c", false, "a@shop.test", "t")), new InventoryApiController(jdbc, keys)
         ).setControllerAdvice(new ApiExceptionHandler()).build();
     }
 
@@ -101,5 +102,15 @@ class ApiAccessTest {
                 .andExpect(jsonPath("$.variants[0].company_price_cents").value(4000));
         mvc.perform(get("/api/v1/inventory/LAMP").header("X-API-Key", "partner-key"))
                 .andExpect(jsonPath("$.item.company_price_cents").value(4000));
+    }
+
+    @Test
+    void productPhotosAreFullAddresses() throws Exception {
+        Map<String, Object> product = row();
+        product.put("images", "photo-1,photo-2");
+        when(jdbc.queryForList(contains("FROM products p"), any(Object[].class))).thenAnswer(i -> List.of(product));
+        mvc.perform(get("/api/v1/products")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.products[0].images[0]").value("https://shop.test/media/products/photo-1.webp"))
+                .andExpect(jsonPath("$.products[0].images[1]").value("https://shop.test/media/products/photo-2.webp"));
     }
 }

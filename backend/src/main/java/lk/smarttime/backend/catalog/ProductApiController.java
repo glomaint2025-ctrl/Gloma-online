@@ -1,11 +1,13 @@
 package lk.smarttime.backend.catalog;
 
 import lk.smarttime.backend.common.ApiException;
+import lk.smarttime.backend.config.AppProperties;
 import lk.smarttime.backend.integrations.ApiKeyService;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -20,10 +22,12 @@ import java.util.UUID;
 public class ProductApiController {
     private final JdbcTemplate jdbc;
     private final ApiKeyService apiKeys;
+    private final AppProperties app;
 
-    public ProductApiController(JdbcTemplate jdbc, ApiKeyService apiKeys) {
+    public ProductApiController(JdbcTemplate jdbc, ApiKeyService apiKeys, AppProperties app) {
         this.jdbc = jdbc;
         this.apiKeys = apiKeys;
+        this.app = app;
     }
 
     @GetMapping
@@ -45,6 +49,11 @@ public class ProductApiController {
                 SELECT p.id, p.name, p.slug, p.description, p.brand, p.origin::text AS origin,
                        p.warranty, p.return_policy, p.dispatch_days,
                        c.name AS category_name, c.slug AS category_slug,
+                       (
+                           SELECT string_agg(pi.id::text, ',' ORDER BY pi.sort_order, pi.created_at)
+                           FROM product_images pi
+                           WHERE pi.product_id = p.id
+                       ) AS images,
                        COALESCE((
                            SELECT SUM(GREATEST(ib.on_hand - ib.reserved, 0))
                            FROM product_variants pv
@@ -73,6 +82,7 @@ public class ProductApiController {
                 search, search, search, orgFilter, orgFilter, safeLimit, safeOffset
         );
 
+        products.forEach(this::linkImages);
         if (!partner) products.forEach(p -> p.remove("company_price_cents"));
         return Map.of("ok", true, "count", products.size(), "products", products);
     }
@@ -84,7 +94,12 @@ public class ProductApiController {
                 """
                 SELECT p.id, p.name, p.slug, p.description, p.brand, p.origin::text AS origin,
                        p.warranty, p.return_policy, p.dispatch_days,
-                       c.name AS category_name, c.slug AS category_slug
+                       c.name AS category_name, c.slug AS category_slug,
+                       (
+                           SELECT string_agg(pi.id::text, ',' ORDER BY pi.sort_order, pi.created_at)
+                           FROM product_images pi
+                           WHERE pi.product_id = p.id
+                       ) AS images
                 FROM products p
                 LEFT JOIN categories c ON c.id = p.category_id
                 WHERE p.slug = ? AND p.status = 'approved'
@@ -95,6 +110,7 @@ public class ProductApiController {
             throw new ApiException(HttpStatus.NOT_FOUND, "not_found", "Product not found.");
         }
         Map<String, Object> product = rows.getFirst();
+        linkImages(product);
         UUID productId = (UUID) product.get("id");
 
         List<Map<String, Object>> variants = jdbc.queryForList(
@@ -119,5 +135,12 @@ public class ProductApiController {
             });
         }
         return Map.of("ok", true, "product", product, "variants", variants);
+    }
+
+    /** Photo ids → addresses a partner store can copy the photos from (WebP, 1200 px wide), main photo first. */
+    private void linkImages(Map<String, Object> product) {
+        String ids = (String) product.get("images");
+        product.put("images", ids == null ? List.of()
+                : Arrays.stream(ids.split(",")).map(id -> app.normalizedFrontendUrl() + "/media/products/" + id + ".webp").toList());
     }
 }

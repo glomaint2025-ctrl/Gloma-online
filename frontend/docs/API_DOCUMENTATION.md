@@ -79,6 +79,8 @@ Service layer: `src/server/logistics/service.ts` (`createProvider`, `setProvider
 | Route | Access | Response |
 |---|---|---|
 | `GET /media/products/[imageId]` | Public if the product is approved; otherwise the owning organisation and product reviewers | Original WebP; `[imageId].webp` a 1200 px copy, `[imageId]-sm.webp` a 600 px copy (made once and kept); `?download=1` as an attachment. `Cache-Control` public or private accordingly |
+| `POST /partner/v1/orders`, `GET /partner/v1/orders/[reference]` | `X-API-Key` linked to a reseller shop | Partner store orders; see [PARTNER_API.md](PARTNER_API.md) |
+| `GET /partner/v1/webhooks/run` | `Authorization: Bearer <CRON_SECRET>`; otherwise 404 | Finds changes and sends partner webhooks now. Needed only on hosts without a running server (Vercel) |
 | `GET /media/shops/[shopId]/logo`, `/cover` | Public if the shop is approved; otherwise only its seller | WebP |
 | `GET /sitemap.xml` | Public | Catalogue, approved shops and their products, from the database |
 | `GET /media/documents/[documentId]` | Owning organisation and `suppliers.review`; 401 signed out, 403 otherwise | Original file as an attachment, `nosniff`; each download audited |

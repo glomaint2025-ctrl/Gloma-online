@@ -29,6 +29,7 @@ Server starts on `http://localhost:8080`.
 | **Products** | `GET /api/v1/products`, `GET /api/v1/products/{slug}` | Approved products, variants, retail prices & live stock. Company price and lowest allowed price only with an `X-API-Key` (`products:read`) |
 | **Inventory** | `GET /api/v1/inventory`, `GET /api/v1/inventory/{sku}` | Real-time available/reserved stock per SKU. Company price only with an `X-API-Key` (`products:read`) |
 | **Orders** | `GET /api/v1/orders` | List orders (Cookie session or OnlineXco `X-API-Key`) |
+| **Orders** | `POST /partner/v1/orders` | Served by the frontend app, not this backend: partner stores send orders there. See `frontend/docs/PARTNER_API.md` |
 | **Tracking** | `GET /api/v1/tracking/{reference}?phone=...` | Order & courier tracking timeline |
 | **Couriers** | `GET /api/v1/couriers` | Active courier list |
 | **Webhooks** | `POST /api/v1/webhooks/courier/{courierCode}` | Incoming courier tracking updates. Needs that courier's own `X-API-Key` (scope `tracking:write:{courierCode}`) |

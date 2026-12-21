@@ -12,6 +12,7 @@ import { audit, queueEmail, type Ctx } from "../auth/service";
 import { BusinessError, need, needOrg, type Actor } from "../auth/actor";
 import { assertShopAccess, hasPermission } from "../auth/rbac";
 import { formatLkr } from "../lib/money";
+import { openAccountNumber, sealAccountNumber, UNREADABLE } from "./bank-number";
 
 export type AccountOwnerType = "shop" | "organization";
 
@@ -31,6 +32,18 @@ export function assertOwnerAccess(actor: Actor, ownerType: AccountOwnerType, own
   } else {
     needOrg(actor, ownerId, "supplier.finance.read");
   }
+}
+
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+
+/**
+ * Makes changes to one shop's or supplier's balance wait for each other until the transaction ends. Balances are sums over
+ * the ledger, so anything that checks a balance and then spends it must take this lock first.
+ * Lock order everywhere: the order, return case, dispute or withdrawal first, then the owner.
+ */
+export async function lockOwner(tx: Tx, ownerType: AccountOwnerType, ownerId: string) {
+  const t = ownerType === "shop" ? shops : organizations;
+  await tx.select({ id: t.id }).from(t).where(eq(t.id, ownerId)).for("no key update");
 }
 
 /** Pending (delivered, not yet bank-reconciled) + ledger balances for a reseller shop or supplier organisation. */
@@ -86,7 +99,7 @@ export async function getBankAccount(db: Db, ownerType: AccountOwnerType, ownerI
     .select()
     .from(bankAccounts)
     .where(and(eq(bankAccounts.ownerType, ownerType), eq(bankAccounts.ownerId, ownerId)));
-  return row ?? null;
+  return row ? { ...row, accountNumber: openAccountNumber(row.accountNumber) } : null;
 }
 
 export async function saveBankAccount(
@@ -109,13 +122,14 @@ export async function saveBankAccount(
     throw new BusinessError("Enter a valid bank account number (6–26 characters).", "invalid", "accountNumber");
   }
 
+  const sealed = sealAccountNumber(accountNumber);
   const now = ctx.now ?? new Date();
   const [saved] = await db
     .insert(bankAccounts)
-    .values({ ownerType, ownerId, bankName, branchName, accountName, accountNumber, updatedBy: actor.userId, updatedAt: now })
+    .values({ ownerType, ownerId, bankName, branchName, accountName, accountNumber: sealed, updatedBy: actor.userId, updatedAt: now })
     .onConflictDoUpdate({
       target: [bankAccounts.ownerType, bankAccounts.ownerId],
-      set: { bankName, branchName, accountName, accountNumber, updatedBy: actor.userId, updatedAt: now },
+      set: { bankName, branchName, accountName, accountNumber: sealed, updatedBy: actor.userId, updatedAt: now },
     })
     .returning();
 
@@ -125,7 +139,7 @@ export async function saveBankAccount(
     targetId: ownerId,
     metadata: { bankName, branchName, last4: accountNumber.slice(-4) },
   });
-  return saved;
+  return { ...saved, accountNumber };
 }
 
 /**
@@ -139,7 +153,8 @@ export async function reconcileDeliveredOrder(db: Db, actor: Actor, orderId: str
 
   const now = ctx.now ?? new Date();
   return db.transaction(async (tx) => {
-    const [order] = await tx.select().from(orders).where(eq(orders.id, orderId));
+    // Locked, so confirming the same order twice at once pays the earnings only once: the second waits, then is refused.
+    const [order] = await tx.select().from(orders).where(eq(orders.id, orderId)).for("update");
     if (!order) throw new BusinessError("Order not found.", "not_found");
     if (order.paymentStatus === "cod_reconciled" || order.status === "completed") {
       throw new BusinessError("This order has already been reconciled.", "already_reconciled");
@@ -251,16 +266,21 @@ export async function requestWithdrawal(
   if (!key) throw new BusinessError("Missing request key.", "invalid");
 
   return db.transaction(async (tx) => {
+    await lockOwner(tx, ownerType, ownerId); // two requests at once can't both spend the same balance
     const [existing] = await tx.select().from(withdrawalRequests).where(eq(withdrawalRequests.idempotencyKey, key));
-    if (existing) return existing;
+    if (existing) {
+      if (existing.ownerType !== ownerType || existing.ownerId !== ownerId) throw new BusinessError("Refresh the page and try again.", "invalid");
+      return existing;
+    }
 
     const bank = await getBankAccount(tx, ownerType, ownerId);
     if (!bank) throw new BusinessError("Save your bank account details before requesting a withdrawal.", "no_bank");
+    if (bank.accountNumber === UNREADABLE) throw new BusinessError("Save your bank account details again before requesting a withdrawal.", "no_bank");
 
     const balances = await getAccountBalances(tx, ownerType, ownerId);
     if (balances.availableCents < amountCents) {
       throw new BusinessError(
-        `You can withdraw up to ${formatLkr(balances.availableCents)} right now.`,
+        `You can withdraw up to ${formatLkr(Math.max(0, balances.availableCents))} right now.`,
         "insufficient_balance",
         "amount",
       );
@@ -318,20 +338,22 @@ export async function reviewWithdrawal(db: Db, actor: Actor, withdrawalId: strin
     need(actor, "payouts.approve");
   }
   const now = ctx.now ?? new Date();
-  const [row] = await db.select().from(withdrawalRequests).where(eq(withdrawalRequests.id, withdrawalId));
-  if (!row) throw new BusinessError("Withdrawal request not found.", "not_found");
-  if (row.status !== "pending_review") throw new BusinessError("This withdrawal is not waiting for review.", "invalid_state");
+  await db.transaction(async (tx) => {
+    const [row] = await tx.select().from(withdrawalRequests).where(eq(withdrawalRequests.id, withdrawalId)).for("update");
+    if (!row) throw new BusinessError("Withdrawal request not found.", "not_found");
+    if (row.status !== "pending_review") throw new BusinessError("This withdrawal is not waiting for review.", "invalid_state");
 
-  await db
-    .update(withdrawalRequests)
-    .set({ status: "reviewed", reviewedBy: actor.userId, reviewedAt: now, updatedAt: now })
-    .where(eq(withdrawalRequests.id, withdrawalId));
+    await tx
+      .update(withdrawalRequests)
+      .set({ status: "reviewed", reviewedBy: actor.userId, reviewedAt: now, updatedAt: now })
+      .where(eq(withdrawalRequests.id, withdrawalId));
 
-  await audit(db, ctx, "finance.withdrawal_reviewed", {
-    actor: actor.userId,
-    targetType: "withdrawal",
-    targetId: withdrawalId,
-    metadata: { amountCents: row.amountCents },
+    await audit(tx, ctx, "finance.withdrawal_reviewed", {
+      actor: actor.userId,
+      targetType: "withdrawal",
+      targetId: withdrawalId,
+      metadata: { amountCents: row.amountCents },
+    });
   });
 }
 
@@ -343,10 +365,15 @@ export async function approveAndPayWithdrawal(db: Db, actor: Actor, withdrawalId
 
   const now = ctx.now ?? new Date();
   const result = await db.transaction(async (tx) => {
-    const [row] = await tx.select().from(withdrawalRequests).where(eq(withdrawalRequests.id, withdrawalId));
+    const [row] = await tx.select().from(withdrawalRequests).where(eq(withdrawalRequests.id, withdrawalId)).for("update");
     if (!row) throw new BusinessError("Withdrawal request not found.", "not_found");
     if (row.status !== "reviewed") {
       throw new BusinessError("A Finance Officer must review this withdrawal first.", "invalid_state");
+    }
+
+    const [bank] = await tx.select({ accountNumber: bankAccounts.accountNumber }).from(bankAccounts).where(eq(bankAccounts.id, row.bankAccountId));
+    if (!bank || openAccountNumber(bank.accountNumber) === UNREADABLE) {
+      throw new BusinessError("The bank account number can't be read. Ask the owner to save it again before paying.", "no_bank");
     }
 
     // Enforce dual-approval when more than one active finance/super-admin approver exists.
@@ -429,7 +456,7 @@ export async function rejectWithdrawal(db: Db, actor: Actor, withdrawalId: strin
 
   const now = ctx.now ?? new Date();
   const result = await db.transaction(async (tx) => {
-    const [row] = await tx.select().from(withdrawalRequests).where(eq(withdrawalRequests.id, withdrawalId));
+    const [row] = await tx.select().from(withdrawalRequests).where(eq(withdrawalRequests.id, withdrawalId)).for("update");
     if (!row) throw new BusinessError("Withdrawal request not found.", "not_found");
     if (row.status !== "pending_review" && row.status !== "reviewed") {
       throw new BusinessError("Only pending or reviewed withdrawals can be rejected.", "invalid_state");
@@ -484,7 +511,7 @@ export async function rejectWithdrawal(db: Db, actor: Actor, withdrawalId: strin
 }
 
 export async function listOwnerWithdrawals(db: Db, ownerType: AccountOwnerType, ownerId: string) {
-  return db
+  const rows = await db
     .select({
       id: withdrawalRequests.id,
       amountCents: withdrawalRequests.amountCents,
@@ -501,6 +528,7 @@ export async function listOwnerWithdrawals(db: Db, ownerType: AccountOwnerType, 
     .where(and(eq(withdrawalRequests.ownerType, ownerType), eq(withdrawalRequests.ownerId, ownerId)))
     .orderBy(desc(withdrawalRequests.createdAt))
     .limit(50);
+  return rows.map((r) => ({ ...r, accountNumber: openAccountNumber(r.accountNumber).slice(-4) })); // the last four digits are all the page shows
 }
 
 export async function listOwnerLedger(db: Db, ownerType: AccountOwnerType, ownerId: string) {
@@ -616,6 +644,7 @@ export async function getAdminFinanceData(db: Db) {
     awaitingReconciliation,
     withdrawals: withdrawals.map((w) => ({
       ...w,
+      accountNumber: openAccountNumber(w.accountNumber),
       ownerName: w.ownerType === "shop" ? (shopMap.get(w.ownerId) ?? "Reseller shop") : (orgMap.get(w.ownerId) ?? "Supplier"),
     })),
   };

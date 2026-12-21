@@ -33,6 +33,7 @@ type DisputeRow = {
   description: string;
   status: string;
   holdCents: number;
+  organizationId: string | null;
   resolution: string | null;
   createdAt: string;
   raisedByName: string;
@@ -106,7 +107,7 @@ function ReturnRowActions({ row, warehouses }: { row: ReturnRow; warehouses: War
   );
 }
 
-function ResolveDisputeForm({ disputeId }: { disputeId: string }) {
+function ResolveDisputeForm({ disputeId, holdCents }: { disputeId: string; holdCents: number }) {
   const [state, action, busy] = useActionState<ReturnActionState, FormData>(resolveDisputeAction, {});
   return (
     <form action={action} style={{ display: "flex", gap: ".4rem", flexWrap: "wrap", alignItems: "center" }}>
@@ -117,6 +118,12 @@ function ResolveDisputeForm({ disputeId }: { disputeId: string }) {
         required
         style={{ padding: ".4rem .6rem", borderRadius: 8, border: "1px solid var(--rule-strong)", background: "#fff", fontSize: ".82rem", width: 180 }}
       />
+      {holdCents > 0 && (
+        <select name="outcome" aria-label="What happens to the held money" style={{ padding: ".4rem .6rem", borderRadius: 8, border: "1px solid var(--rule-strong)", background: "#fff", fontSize: ".82rem" }}>
+          <option value="release">Release the held money</option>
+          <option value="deduct">Deduct the held money</option>
+        </select>
+      )}
       <button type="submit" className="s-btn s-btn--blue s-btn--sm" disabled={busy}>
         {busy ? "Saving…" : "Resolve"}
       </button>
@@ -178,7 +185,13 @@ export default function AdminReturnsView({
             <input name="orderReference" placeholder="Order reference (optional)" style={{ padding: ".6rem .8rem", borderRadius: 10, border: "1px solid var(--rule-strong)", background: "#fff" }} />
             <input name="subject" placeholder="Dispute subject" required style={{ padding: ".6rem .8rem", borderRadius: 10, border: "1px solid var(--rule-strong)", background: "#fff" }} />
             <textarea name="description" rows={2} placeholder="Details of the issue" required style={{ padding: ".6rem .8rem", borderRadius: 10, border: "1px solid var(--rule-strong)", background: "#fff", font: "inherit" }} />
-            <input name="holdLkr" type="number" min={0} step="0.01" defaultValue="0" placeholder="Hold amount (LKR, optional)" style={{ padding: ".6rem .8rem", borderRadius: 10, border: "1px solid var(--rule-strong)", background: "#fff" }} />
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: ".7rem" }}>
+              <label style={{ display: "grid", gap: ".3rem", fontSize: ".84rem" }}>Hold amount (Rs, optional)
+                <input name="holdLkr" type="number" min={0} step="0.01" defaultValue="0" style={{ padding: ".6rem .8rem", borderRadius: 10, border: "1px solid var(--rule-strong)", background: "#fff" }} /></label>
+              <label style={{ display: "grid", gap: ".3rem", fontSize: ".84rem" }}>Hold from
+                <select name="holdFrom" style={{ padding: ".6rem .8rem", borderRadius: 10, border: "1px solid var(--rule-strong)", background: "#fff" }}><option value="shop">Reseller</option><option value="supplier">Supplier</option></select></label>
+            </div>
+            <p style={{ fontSize: ".82rem", color: "var(--muted)" }}>Held money can&apos;t be withdrawn until the dispute is resolved. It needs an order reference.</p>
             {dispState.error && <p style={{ color: "var(--bad)", fontSize: ".85rem" }}>{dispState.error}</p>}
             {dispState.ok && <p style={{ color: "var(--good)", fontSize: ".85rem" }}>Dispute logged.</p>}
             <button type="submit" className="s-btn s-btn--blue s-btn--sm" disabled={dispBusy}>
@@ -247,11 +260,11 @@ export default function AdminReturnsView({
                       <div style={{ fontSize: ".82rem", color: "var(--muted)" }}>{d.description}</div>
                     </td>
                     <td className="mono" style={{ padding: ".6rem .5rem", fontSize: ".82rem" }}>{d.status}</td>
-                    <td className="mono" style={{ padding: ".6rem .5rem" }}>{fmt(d.holdCents)}</td>
+                    <td className="mono" style={{ padding: ".6rem .5rem" }}>{fmt(d.holdCents)}{d.holdCents > 0 && <div style={{ fontSize: ".78rem", color: "var(--muted)" }}>from the {d.organizationId ? "supplier" : "reseller"}</div>}</td>
                     <td style={{ padding: ".6rem .5rem" }}>
                       {d.status === "resolved" || d.status === "closed"
                         ? <span style={{ color: "var(--good)", fontSize: ".85rem" }}>{d.resolution}</span>
-                        : <ResolveDisputeForm disputeId={d.id} />}
+                        : <ResolveDisputeForm disputeId={d.id} holdCents={d.holdCents} />}
                     </td>
                   </tr>
                 ))}
