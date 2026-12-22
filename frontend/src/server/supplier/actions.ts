@@ -6,7 +6,7 @@ import { getDb } from "../db/client";
 import { appUrl } from "../env";
 import { requestCtx } from "../auth/session";
 import { attempt, currentActor } from "../auth/guard";
-import { fieldErrors, supplierSignupSchema } from "../auth/validation";
+import { fieldErrors, supplierDetailsSchema, supplierSignupSchema } from "../auth/validation";
 import type { FormState } from "../auth/actions";
 import { BusinessError } from "../auth/actor";
 import { newKey, safeFileName, sniffDocument, storage } from "../lib/files";
@@ -71,4 +71,19 @@ export async function reviewSupplierAction(_: FormState, fd: FormData): Promise<
     revalidatePath(`/admin/suppliers/${id}`);
     revalidatePath("/admin/suppliers");
   });
+}
+
+export async function updateSupplierDetailsAction(_: FormState, fd: FormData): Promise<FormState> {
+  const keys = ["businessName", "legalName", "registrationNo", "district", "address", "fulfilment", "warehouseAddress", "warehouseDistrict"];
+  const raw = Object.fromEntries(keys.map((k) => [k, String(fd.get(k) ?? "")]));
+  if (fd.get("sameAddress") === "on") { raw.warehouseAddress = raw.address; raw.warehouseDistrict = raw.district; }
+  const parsed = supplierDetailsSchema.safeParse(raw);
+  if (!parsed.success) return { fields: fieldErrors(parsed.error), values: raw };
+  const r = await attempt(async () => {
+    const actor = await currentActor("supplier.profile.manage");
+    const { changed } = await svc.updateSupplierDetails(await getDb(), actor, String(fd.get("organizationId") ?? ""), parsed.data, await requestCtx());
+    revalidatePath("/supplier", "layout");
+    return { done: true, code: changed.length ? undefined : "Nothing changed." };
+  });
+  return r;
 }

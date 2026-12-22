@@ -7,6 +7,7 @@ import type { Db } from "../db/client";
 import { auditLogs, authTokens, emailOutbox, organizations, rateLimits, sellerProfiles, sessions, shopHandleAliases, shops, userRoles, users } from "../db/schema";
 import { bankAccounts } from "../db/schema/finance";
 import { sealAccountNumber } from "../finance/bank-number";
+import { need, type Actor } from "./actor";
 import { emailProvider } from "../env";
 import { decrypt, dummyHash, encrypt, hashPassword, needsRehash, randomToken, sha256, verifyPassword } from "../lib/crypto";
 import { sendEmail } from "../lib/email";
@@ -249,6 +250,17 @@ export async function registerSeller(db: Db, input: SellerSignup, ctx: Ctx, opts
     if (msg.includes("users_email_uq")) return fail("email_taken", "An account with this email already exists.", "email");
     throw e;
   }
+}
+
+/** A reseller changes their NIC, address, district and where they sell. */
+export async function updateSellerDetails(db: Db, actor: Actor, d: { nic: string; address: string; district: string; sellChannels: string[] }, ctx: Ctx) {
+  need(actor, "seller.shop.manage");
+  const now = ctx.now ?? new Date();
+  const [before] = await db.select().from(sellerProfiles).where(eq(sellerProfiles.userId, actor.userId));
+  const next = { nic: d.nic, address: d.address.trim(), district: d.district, sellChannels: d.sellChannels };
+  if (before) await db.update(sellerProfiles).set({ ...next, updatedAt: now }).where(eq(sellerProfiles.userId, actor.userId));
+  else await db.insert(sellerProfiles).values({ userId: actor.userId, ...next, termsAcceptedAt: now, termsVersion: TERMS_VERSION });
+  await audit(db, ctx, "seller.details_updated", { actor: actor.userId, targetType: "user", targetId: actor.userId, metadata: { nicChanged: before?.nic !== d.nic, district: d.district } });
 }
 
 export async function verifyEmail(db: Db, token: string, ctx: Ctx): Promise<Result<{ userId: string }>> {

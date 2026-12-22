@@ -13,6 +13,7 @@ const nav = (toConfirm: number) => [
   { href: "/seller/payouts", label: "Payouts", icon: "wallet" },
   { href: "/seller/ai", label: "AI Studio", icon: "sparkle" },
   { href: "/seller/shop", label: "My shop", icon: "store" },
+  { href: "/seller/details", label: "My details", icon: "user" },
 ];
 
 const AccountCtx = createContext<SellerAccount | null>(null);

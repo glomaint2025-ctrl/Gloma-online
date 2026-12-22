@@ -6,7 +6,9 @@ import { appUrl, encryptionKey, sellerAutoApprove } from "../env";
 import { homeFor } from "./rbac";
 import * as auth from "./service";
 import { clearSessionCookie, getAuth, requestCtx, sessionToken, setSessionCookie } from "./session";
-import { emailSchema, fieldErrors, handleSchema, passwordSchema, sellerSignupSchema, signInSchema } from "./validation";
+import { emailSchema, fieldErrors, handleSchema, passwordSchema, sellerDetailsSchema, sellerSignupSchema, signInSchema } from "./validation";
+import { revalidatePath } from "next/cache";
+import { attempt, currentActor } from "./guard";
 import { changeOwnPassword } from "../admin/accounts";
 import { BusinessError } from "./actor";
 
@@ -125,4 +127,16 @@ export async function changePasswordAction(_: FormState, fd: FormData): Promise<
     throw e;
   }
   redirect(homeFor(auth.grants));
+}
+
+export async function updateSellerDetailsAction(_: FormState, fd: FormData): Promise<FormState> {
+  const raw = Object.fromEntries(["nic", "address", "district"].map((k) => [k, String(fd.get(k) ?? "")]));
+  const parsed = sellerDetailsSchema.safeParse({ ...raw, sellChannels: fd.getAll("sellChannels").map(String) });
+  if (!parsed.success) return { fields: fieldErrors(parsed.error), values: raw };
+  return attempt(async () => {
+    const actor = await currentActor("seller.shop.manage");
+    await auth.updateSellerDetails(await getDb(), actor, parsed.data, await requestCtx());
+    revalidatePath("/seller/details");
+    return { done: true };
+  });
 }

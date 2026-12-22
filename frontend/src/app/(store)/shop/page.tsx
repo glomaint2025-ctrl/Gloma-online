@@ -40,8 +40,13 @@ function bySupplier(items: DiscoverItem[]): Group[] {
 
 /** Where resellers find products to sell, supplier by supplier. Staff can look; everyone else is shown how to buy. */
 export default async function ShopPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  if (!(await viewerMayBrowse())) return <CatalogueClosed next="/shop" />;
   const sp = await searchParams;
+  if (!(await viewerMayBrowse())) {
+    // Name what they clicked on the landing page, and bring them back to it after sign-in.
+    const want = new URLSearchParams(Object.entries({ cat: one(sp.cat), origin: one(sp.origin) }).filter(([, v]) => /^[a-z0-9-]{1,40}$/.test(v)));
+    const picked = site.categories.items.find((c) => want.size && c.href === `/shop?${want}`) ?? null;
+    return <CatalogueClosed next={want.size ? `/shop?${want}` : "/shop"} picked={picked} />;
+  }
   const auth = (await getAuth())!;
   const db = await getDb();
   const [shop = null] = await sellerShops(auth);

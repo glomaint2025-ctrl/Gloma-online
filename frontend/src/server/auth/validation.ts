@@ -65,11 +65,8 @@ export function fieldErrors(err: z.ZodError): Record<string, string> {
   return out;
 }
 
-export const supplierSignupSchema = z.object({
-  fullName: z.string().trim().min(2, "Enter your name.").max(120),
-  email: emailSchema,
-  phone: phoneSchema,
-  password: passwordSchema,
+/** The business and warehouse part of a supplier: used at sign-up and when the supplier edits it later. */
+const supplierBusinessFields = {
   businessName: z.string().trim().min(2, "Enter your business name.").max(120),
   legalName: z.string().trim().max(160).optional().default(""),
   registrationNo: z.string().trim().max(60).optional().default(""),
@@ -78,9 +75,29 @@ export const supplierSignupSchema = z.object({
   fulfilment: z.enum(FULFILMENT, { error: "Choose how your orders are shipped." }),
   warehouseAddress: z.string().trim().max(300).optional().default(""),
   warehouseDistrict: z.string().trim().optional().default(""),
-  bank: bankSchema,
-  acceptTerms: z.literal(true, { error: "Please accept the supplier agreement to continue." }),
-}).superRefine((d, c) => {
+};
+const warehouseCheck = (d: { fulfilment: string; warehouseAddress: string; warehouseDistrict: string }, c: z.RefinementCtx) => {
   if (d.fulfilment === "supplier_direct" && d.warehouseAddress.length < 5) c.addIssue({ code: "custom", path: ["warehouseAddress"], message: "Enter the address your orders ship from." });
   if (d.fulfilment === "supplier_direct" && !(DISTRICTS as readonly string[]).includes(d.warehouseDistrict)) c.addIssue({ code: "custom", path: ["warehouseDistrict"], message: "Choose the warehouse district." });
+};
+export const supplierDetailsSchema = z.object(supplierBusinessFields).superRefine(warehouseCheck);
+export type SupplierDetails = z.infer<typeof supplierDetailsSchema>;
+
+export const supplierSignupSchema = z.object({
+  fullName: z.string().trim().min(2, "Enter your name.").max(120),
+  email: emailSchema,
+  phone: phoneSchema,
+  password: passwordSchema,
+  ...supplierBusinessFields,
+  bank: bankSchema,
+  acceptTerms: z.literal(true, { error: "Please accept the supplier agreement to continue." }),
+}).superRefine(warehouseCheck);
+
+/** What a reseller can change about themselves later. */
+export const sellerDetailsSchema = z.object({
+  nic: nicSchema,
+  address: z.string().trim().min(5, "Enter your address.").max(300),
+  district: z.enum(DISTRICTS, { error: "Choose your district." }),
+  sellChannels: z.array(z.enum(SELL_CHANNELS)).min(1, "Pick at least one place you will sell."),
 });
+export type SellerDetails = z.infer<typeof sellerDetailsSchema>;

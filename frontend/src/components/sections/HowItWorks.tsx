@@ -12,6 +12,23 @@ export default function HowItWorks() {
   const { how } = site;
   const [active, setActive] = useState(0);
   const refs = useRef<(HTMLLIElement | null)[]>([]);
+  // Phones: the steps are a swipe deck; the card in view plays its footage.
+  const deck = useRef<HTMLOListElement>(null);
+  const [card, setCard] = useState(0);
+  useEffect(() => {
+    const el = deck.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      (entries) => entries.forEach((e) => { if (e.isIntersecting) setCard(Number((e.target as HTMLElement).dataset.card)); }),
+      { root: el, threshold: 0.6 },
+    );
+    el.querySelectorAll("[data-card]").forEach((c) => io.observe(c));
+    return () => io.disconnect();
+  }, []);
+  const toCard = (n: number) => {
+    const el = deck.current; const c = el?.children[n] as HTMLElement | undefined;
+    if (el && c) el.scrollTo({ left: c.offsetLeft - el.offsetLeft, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  };
 
   useEffect(() => {
     const io = new IntersectionObserver(
@@ -39,6 +56,29 @@ export default function HowItWorks() {
             <div className="how__frame-ui">
               <span className="how__count">{String(active + 1).padStart(2, "0")} <i>/ {String(how.steps.length).padStart(2, "0")}</i></span>
               <span className="how__bar"><span style={{ transform: `scaleX(${(active + 1) / how.steps.length})` }} /></span>
+            </div>
+          </div>
+
+          <div className="how__mobile">
+            <ol className="how__deck" ref={deck} aria-label="Steps">
+              {how.steps.map((s, n) => (
+                <li key={s.title} className="how__card" data-card={n} data-on={n === card} aria-current={n === card ? "step" : undefined}>
+                  <div className="how__media" aria-hidden="true">
+                    <img src={s.video.poster} alt="" loading="lazy" decoding="async" width={1920} height={1080} />
+                    {n === card && <BgVideo clip={s.video} className="how__cardvid" control={false} />}
+                    <span className="how__badge">{String(n + 1).padStart(2, "0")} / {String(how.steps.length).padStart(2, "0")}</span>
+                  </div>
+                  <h3>{s.title}</h3>
+                  <p>{s.copy}</p>
+                </li>
+              ))}
+            </ol>
+            <div className="how__nav">
+              <button type="button" onClick={() => toCard(Math.max(0, card - 1))} disabled={card === 0} aria-label="Previous step">‹</button>
+              <div className="how__dots">
+                {how.steps.map((s, n) => <button key={s.title} type="button" aria-label={`Step ${n + 1}: ${s.title}`} aria-pressed={n === card} onClick={() => toCard(n)} />)}
+              </div>
+              <button type="button" onClick={() => toCard(Math.min(how.steps.length - 1, card + 1))} disabled={card === how.steps.length - 1} aria-label="Next step">›</button>
             </div>
           </div>
 

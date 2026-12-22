@@ -7,7 +7,7 @@ import { bankAccounts } from "@/server/db/schema/finance";
 import * as auth from "@/server/auth/service";
 import * as supplier from "@/server/supplier/service";
 import { openAccountNumber } from "@/server/finance/bank-number";
-import { nicSchema, sellerSignupSchema, supplierSignupSchema } from "@/server/auth/validation";
+import { nicSchema, sellerDetailsSchema, sellerSignupSchema, supplierDetailsSchema, supplierSignupSchema } from "@/server/auth/validation";
 
 let db: Db, close: () => Promise<void>;
 beforeAll(async () => ({ db, close } = await testDb()));
@@ -67,5 +67,29 @@ describe("sign-up details from the developer brief", () => {
     expect(openAccountNumber(b.accountNumber)).toBe("8001234567");
     const [u] = await db.select().from(users).where(eq(users.email, "kamal@sd.test"));
     expect(u).toBeTruthy();
+  });
+
+  it("a supplier owner can change warehouse and delivery later; others can't", async () => {
+    const [o] = await db.select().from(organizations).where(eq(organizations.name, "Silva Traders"));
+    const [u] = await db.select().from(users).where(eq(users.email, "kamal@sd.test"));
+    const owner = { userId: u.id, grants: [{ role: "supplier_owner" as const, organizationId: o.id, shopId: null }] };
+    const d = supplierDetailsSchema.parse({ businessName: "Silva Traders Pvt", district: "Colombo", address: "1 Main St", fulfilment: "gloma_fulfilment" });
+    const r = await supplier.updateSupplierDetails(db, owner, o.id, d, ctx("10.9.0.3"));
+    expect(r.changed).toEqual(expect.arrayContaining(["name", "fulfilment", "warehouseAddress"]));
+    const [after] = await db.select().from(organizations).where(eq(organizations.id, o.id));
+    expect(after).toMatchObject({ name: "Silva Traders Pvt", fulfilment: "gloma_fulfilment", warehouseAddress: null });
+    const stranger = { userId: u.id, grants: [{ role: "supplier_owner" as const, organizationId: "00000000-0000-0000-0000-000000000000", shopId: null }] };
+    await expect(supplier.updateSupplierDetails(db, stranger, o.id, d, ctx("10.9.0.3"))).rejects.toThrow();
+    await db.update(organizations).set({ status: "under_review" }).where(eq(organizations.id, o.id));
+    await expect(supplier.updateSupplierDetails(db, owner, o.id, d, ctx("10.9.0.3"))).rejects.toThrow(/reviewing/);
+  });
+
+  it("a reseller can change NIC, address, district and channels later", async () => {
+    const [u] = await db.select().from(users).where(eq(users.email, "nimal@sd.test"));
+    const d = sellerDetailsSchema.parse({ nic: "199012345678", address: "45 Hill St, Galle", district: "Galle", sellChannels: ["Instagram"] });
+    await auth.updateSellerDetails(db, { userId: u.id, grants: [{ role: "seller", shopId: "x", organizationId: null }] } as never, d, ctx("10.9.0.4"));
+    const [p] = await db.select().from(sellerProfiles).where(eq(sellerProfiles.userId, u.id));
+    expect(p).toMatchObject({ nic: "199012345678", district: "Galle", sellChannels: ["Instagram"] });
+    await expect(auth.updateSellerDetails(db, { userId: u.id, grants: [] }, d, ctx("10.9.0.4"))).rejects.toThrow();
   });
 });

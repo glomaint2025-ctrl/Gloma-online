@@ -8,6 +8,7 @@ import type { Db } from "../db/open";
 import { organizations, supplierDocuments, userRoles, users } from "../db/schema";
 import { audit, issueToken, normalizeEmail, normalizePhone, queueEmail, rateLimit, signupBank, type Ctx } from "../auth/service";
 import { bankAccounts } from "../db/schema/finance";
+import type { SupplierDetails } from "../auth/validation";
 import { hashPassword } from "../lib/crypto";
 import { BusinessError, need, needOrg, type Actor } from "../auth/actor";
 import { hasPermission } from "../auth/rbac";
@@ -92,6 +93,25 @@ export async function submitForReview(db: Db, actor: Actor, organizationId: stri
     .where(and(eq(organizations.id, organizationId), inArray(organizations.status, ["pending_verification", "rejected"]))).returning({ id: organizations.id });
   if (!row) throw new BusinessError("This application has already been submitted.", "state");
   await audit(db, ctx, "supplier.submitted", { actor: actor.userId, targetType: "organization", targetId: organizationId });
+}
+
+/** The owner changes their business, warehouse and delivery details. Each change is in the audit log with the old values. */
+export async function updateSupplierDetails(db: Db, actor: Actor, organizationId: string, d: SupplierDetails, ctx: Ctx) {
+  needOrg(actor, organizationId, "supplier.profile.manage");
+  const [org] = await db.select().from(organizations).where(eq(organizations.id, organizationId));
+  if (!org) throw new BusinessError("Supplier not found.", "not_found");
+  if (org.status === "under_review") throw new BusinessError("Your details can't be changed while Gloma Online is reviewing your application.", "locked");
+  const direct = d.fulfilment === "supplier_direct";
+  const next = {
+    name: d.businessName.trim(), legalName: d.legalName.trim() || null, registrationNo: d.registrationNo.trim() || null,
+    district: d.district, address: d.address.trim(), fulfilment: d.fulfilment,
+    warehouseAddress: direct ? d.warehouseAddress.trim() : null, warehouseDistrict: direct ? d.warehouseDistrict : null,
+  };
+  const changed = (Object.keys(next) as (keyof typeof next)[]).filter((k) => (org[k] ?? null) !== next[k]);
+  if (!changed.length) return { changed };
+  await db.update(organizations).set({ ...next, updatedAt: ctx.now ?? new Date() }).where(eq(organizations.id, organizationId));
+  await audit(db, ctx, "supplier.details_updated", { actor: actor.userId, targetType: "organization", targetId: organizationId, metadata: { changed, before: Object.fromEntries(changed.map((k) => [k, org[k]])) } });
+  return { changed };
 }
 
 const TRANSITIONS = {
