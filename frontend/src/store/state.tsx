@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { smartPricesAction } from "@/server/marketplace/actions";
 
 /**
  * Browser-side store state: the cart and the shopper/seller price view.
@@ -46,6 +47,10 @@ type Store = {
   shop: ShopRef | null; // the reseller's shop the customer came to last
   enterShop: (s: ShopRef) => void;
   seller: boolean; // seller view on: show Smart Price and margin on cards
+  /** Company prices fetched for the Reseller view on public shop pages, by variant id. */
+  smartOf: Record<string, number>;
+  /** Asks for the company prices of these variants (once each) when the Reseller view is on. */
+  wantSmart: (variantIds: string[]) => void;
   setSeller: (v: boolean) => void;
 };
 
@@ -64,6 +69,21 @@ export function StoreProvider({ children, canSeeSmart = false, canBrowse = false
   const [drawer, setDrawer] = useState(false);
   const [seller, setSellerState] = useState(false);
   const [shop, setShop] = useState<ShopRef | null>(null);
+  const [smartOf, setSmartOf] = useState<Record<string, number>>({});
+  const [wanted, setWanted] = useState<string[]>([]);
+  const asked = useRef(new Set<string>());
+  const wantSmart = useCallback((ids: string[]) => {
+    const fresh = ids.filter((id) => !asked.current.has(id));
+    if (fresh.length) setWanted((w) => [...new Set([...w, ...fresh])]);
+  }, []);
+  const on = canSeeSmart && seller;
+  useEffect(() => {
+    if (!on) return;
+    const todo = wanted.filter((id) => !asked.current.has(id));
+    if (!todo.length) return;
+    todo.forEach((id) => asked.current.add(id));
+    smartPricesAction(todo).then((m) => setSmartOf((o) => ({ ...o, ...m }))).catch(() => todo.forEach((id) => asked.current.delete(id)));
+  }, [on, wanted]);
 
   useEffect(() => {
     try {
@@ -107,8 +127,8 @@ export function StoreProvider({ children, canSeeSmart = false, canBrowse = false
 
   const value = useMemo<Store>(() => ({
     ready, cart, add, setQty, remove, clear, drop, refresh, count: cart.reduce((s, l) => s + l.qty, 0),
-    drawer, setDrawer, canSeeSmart, canBrowse, shop, enterShop, seller: canSeeSmart && seller, setSeller,
-  }), [ready, cart, add, setQty, remove, clear, drop, refresh, drawer, canSeeSmart, canBrowse, shop, enterShop, seller, setSeller]);
+    drawer, setDrawer, canSeeSmart, canBrowse, shop, enterShop, seller: canSeeSmart && seller, setSeller, smartOf, wantSmart,
+  }), [ready, cart, add, setQty, remove, clear, drop, refresh, drawer, canSeeSmart, canBrowse, shop, enterShop, seller, setSeller, smartOf, wantSmart]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

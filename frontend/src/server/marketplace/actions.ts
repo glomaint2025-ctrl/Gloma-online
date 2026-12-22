@@ -124,3 +124,18 @@ export async function saveSupplierAction(shopId: string, organizationId: string,
   if (r.error) return { error: r.error };
   return { saved: r.code === "saved" };
 }
+
+/**
+ * The company price ("you pay") of these variants, for the Reseller view on shop pages. Shop pages are public and
+ * never carry it, so the signed-in reseller's browser asks for it here. Anyone else gets nothing.
+ */
+export async function smartPricesAction(variantIds: string[]): Promise<Record<string, number>> {
+  const { viewerSeesSmart } = await import("./viewer");
+  if (!(await viewerSeesSmart())) return {};
+  const ids = [...new Set((Array.isArray(variantIds) ? variantIds : []).map(String))].filter((x) => /^[0-9a-f-]{36}$/.test(x)).slice(0, 400);
+  if (!ids.length) return {};
+  const { productVariants } = await import("../db/schema");
+  const { inArray } = await import("drizzle-orm");
+  const rows = await (await getDb()).select({ id: productVariants.id, smart: productVariants.smartCents }).from(productVariants).where(inArray(productVariants.id, ids));
+  return Object.fromEntries(rows.filter((r) => r.smart !== null).map((r) => [r.id, r.smart! / 100]));
+}

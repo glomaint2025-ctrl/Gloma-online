@@ -3128,3 +3128,18 @@ button.ap-cover, .ap-x { cursor: pointer; }
 .srch__none { justify-content: center; color: var(--muted); font-size: .9rem; cursor: default !important; }
 .p-card:has(.srch[data-open]), .s-field:has(.srch[data-open]) { position: relative; z-index: 15; }
 @media (prefers-reduced-motion: reduce) { .srch__list { animation: none; } }
+/* Earnings chart with no orders yet: a labelled sample that grows in and then gently moves */
+.rv-bars[data-demo] .rv-bar i { background: repeating-linear-gradient(135deg, rgba(240, 202, 125, .55) 0 6px, rgba(217, 162, 67, .38) 6px 12px); box-shadow: inset 0 0 0 1px rgba(217, 162, 67, .45); }
+.rv-bars[data-demo] .rv-bar[data-zero="true"] i { background: var(--paper-2); box-shadow: none; }
+.rv-bars__demo { display: flex; margin: .2rem 0 -.6rem !important; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem; text-align: center; }
+.rv-bars__demo > span:last-child { display: inline-flex; align-items: center; gap: .4rem; padding: .3rem .8rem; border-radius: 99px; background: rgba(255, 255, 255, .92); box-shadow: 0 6px 18px -10px rgba(8, 24, 48, .35); font-size: .82rem; font-weight: 500; color: var(--muted); }
+.rv-bars__demo svg { color: #d9a243; }
+.rv-bars__tag { padding: .22rem .6rem; border-radius: 99px; background: var(--ink); color: #f0ca7d; font-size: .7rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+@keyframes rvWave { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(.82); } }
+@keyframes rvShine { from { background-position: 0 0; } to { background-position: 34px 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .rv-bars[data-demo] .rv-bar i { animation: rvBar .8s var(--ease) both, rvWave 2.8s ease-in-out infinite, rvShine 1.6s linear infinite; animation-delay: calc(.3s + var(--i) * .04s), calc(1.3s + var(--i) * .12s), 0s; }
+  .rv-bars__demo > span:last-child { animation: sfUp .6s var(--ease) both; animation-delay: .9s; }
+}
+@media (max-width: 560px) { .rv-bars__demo > span:last-child { font-size: .74rem; } }
+.rv-hero__top > div:first-child { min-width: 0; max-width: 100%; }

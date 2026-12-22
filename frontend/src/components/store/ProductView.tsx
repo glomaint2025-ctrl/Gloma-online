@@ -51,7 +51,8 @@ export default function ProductView({ p, related, back, reseller = null, supplie
   supplier?: string; // catalogue only: resellers see who supplies it, customers never do
   add?: React.ReactNode; // catalogue only: the "Add to my shop" button
 }) {
-  const { add, setDrawer, seller, canSeeSmart } = useStore();
+  const { add, setDrawer, seller, canSeeSmart, smartOf, wantSmart } = useStore();
+  useEffect(() => { if (seller) wantSmart(p.variants.map((x) => x.id)); }, [seller, p.variants, wantSmart]);
   const router = useRouter();
   const firstInStock = p.variants.find((v) => v.stock > 0) ?? p.variants[0];
   const [vid, setVid] = useState(firstInStock.id);
@@ -80,7 +81,7 @@ export default function ProductView({ p, related, back, reseller = null, supplie
   const onKeyPhoto = (e: React.KeyboardEvent) => { if (n > 1 && e.key === "ArrowRight") go(1); if (n > 1 && e.key === "ArrowLeft") go(-1); };
 
   // Seller calculator: from the Smart Price up to twice the suggested price.
-  const smart = v.smart;
+  const smart = v.smart ?? smartOf[v.id];
   const [sell, setSell] = useState(v.price);
   useEffect(() => setSell(v.price), [v]);
   const prof = smart !== undefined ? Math.round((sell - smart) * 100) / 100 : 0;

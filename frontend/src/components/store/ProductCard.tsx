@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Icon } from "@/components/ui/Icons";
 import { ORIGINS } from "@/store/data";
 import { rs, type StoreItem } from "@/store/item";
@@ -42,8 +42,12 @@ export function lineFor(p: StoreItem, v: StoreItem["variants"][number]): NewLine
  * `wide` is accepted for older callers and ignored: every card has the same layout.
  */
 export default function ProductCard({ p, priority = false }: { p: StoreItem; wide?: boolean; priority?: boolean }) {
-  const { add, seller } = useStore();
+  const { add, seller, smartOf, wantSmart } = useStore();
   const [done, setDone] = useState(false);
+  // On a public shop page the company price isn't in the page: the Reseller view asks for it.
+  const lead = p.variants.reduce((a, v) => (v.price < a.price ? v : a), p.variants[0]);
+  const smart = p.smart ?? (lead ? smartOf[lead.id] : undefined);
+  useEffect(() => { if (seller && p.smart === undefined) wantSmart(p.variants.map((v) => v.id)); }, [seller, p.smart, p.variants, wantSmart]);
   const inStock = p.variants.filter((v) => v.stock > 0);
   const single = p.variants.length === 1;
   const origin = p.origin ? ORIGINS[p.origin].si ?? ORIGINS[p.origin].label : p.categoryLabel;
@@ -73,8 +77,8 @@ export default function ProductCard({ p, priority = false }: { p: StoreItem; wid
           {p.original !== undefined && <s><span className="sr-only">Was </span>{rs(p.original)}</s>}
         </p>
         {p.warranty && <p className="pc2__war"><Icon id="shield" size={15} /> {/warranty/i.test(p.warranty) ? p.warranty : `${p.warranty} warranty`}</p>}
-        {(seller || !p.shop) && p.smart !== undefined && (
-          <dl className="pc2__earn"><div><dt>You pay</dt><dd>{rs(p.smart)}</dd></div><div><dt>You earn</dt><dd>{rs(Math.round((p.price - p.smart) * 100) / 100)}</dd></div></dl>
+        {(seller || !p.shop) && smart !== undefined && (
+          <dl className="pc2__earn"><div><dt>You pay</dt><dd>{rs(smart)}</dd></div><div><dt>You earn</dt><dd>{rs(Math.round((p.price - smart) * 100) / 100)}</dd></div></dl>
         )}
         <div className="pc2__foot">
           {!p.shop ? <Link className="s-btn s-btn--line" href={p.href} aria-label={`Open ${p.name}`}>View product</Link>
