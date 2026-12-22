@@ -13,6 +13,7 @@ import type { AuthScene } from "@/config/site";
 import AuthArt from "./AuthArt";
 import PasswordInput from "./PasswordInput";
 import AgreementLink from "@/components/legal/AgreementLink";
+import AgreementReader from "@/components/legal/AgreementReader";
 
 export function AuthShell({ title, points, scene, children }: { title: string; points: string[]; scene?: AuthScene; children: React.ReactNode }) {
   return (
@@ -283,6 +284,7 @@ export function CreateShop() {
             <div><dt>District</dt><dd>{v.district}</dd></div>
             <div><dt>Bank</dt><dd>{bankLater || !v.accountNumber ? "Add later" : `${v.bankName} ••••${v.accountNumber.replace(/\s+/g, "").slice(-4)}`}</dd></div>
           </dl>
+          <AgreementReader slugs={["reseller-agreement", "terms", "privacy"]} />
           <div className="au-agree" data-on={agreed}>
             <input id="cs-agree" type="checkbox" name="acceptTerms" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} aria-invalid={!!errs.acceptTerms} />
             <span><label htmlFor="cs-agree">I have read and agree to the</label> <AgreementLink slug="reseller-agreement" onAgree={() => setAgreed(true)} />, <AgreementLink slug="terms" onAgree={() => setAgreed(true)} /> and <AgreementLink slug="privacy" onAgree={() => setAgreed(true)} />.</span>

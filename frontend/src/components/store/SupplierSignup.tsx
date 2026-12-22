@@ -9,6 +9,7 @@ import { ArrowRight, Icon } from "@/components/ui/Icons";
 import PasswordInput from "./PasswordInput";
 import { BankFields } from "./AuthForms";
 import AgreementLink from "@/components/legal/AgreementLink";
+import AgreementReader from "@/components/legal/AgreementReader";
 
 const F = ({ id, name, label, err, hint, ...rest }: { id: string; name: string; label: React.ReactNode; err?: string; hint?: string } & React.InputHTMLAttributes<HTMLInputElement>) => (
   <div className="s-field">
@@ -155,6 +156,7 @@ export default function SupplierSignup() {
             <F id="sp-email" name="email" type="email" label="Email" autoComplete="email" placeholder="you@business.lk" defaultValue={v.email} err={f.email} />
           </div>
           <div className="s-field"><label htmlFor="sp-pw">Password</label><PasswordInput meter id="sp-pw" name="password" autoComplete="new-password" aria-invalid={!!f.password} />{f.password ? <span className="s-field__err" role="alert">{f.password}</span> : <span className="s-field__hint">At least 10 characters, with a number or symbol.</span>}</div>
+          <AgreementReader slugs={["supplier-agreement", "terms", "privacy"]} />
           <div className="au-agree" data-on={agreed}>
             <input id="sp-agree" type="checkbox" name="acceptTerms" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} aria-invalid={!!f.acceptTerms} />
             <span><label htmlFor="sp-agree">I confirm these details are correct, and I have read and agree to the</label> <AgreementLink slug="supplier-agreement" onAgree={() => setAgreed(true)} />, <AgreementLink slug="terms" onAgree={() => setAgreed(true)} /> and <AgreementLink slug="privacy" onAgree={() => setAgreed(true)} />.</span>
