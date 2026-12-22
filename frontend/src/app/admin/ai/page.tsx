@@ -76,7 +76,7 @@ export default async function AdminAiPage() {
         )}
       </section>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "1.2rem" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(320px, 100%), 1fr))", gap: "1.2rem" }}>
         {/* Supplier Performance */}
         <section style={{ background: "var(--card)", border: "1px solid var(--rule)", borderRadius: 18, padding: "1.3rem" }}>
           <p className="s-label">Fulfilment quality</p>

@@ -141,7 +141,7 @@ export default function AdminFinanceView({
       </header>
 
       {/* Financial Report KPIs */}
-      <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(195px, 1fr))", gap: "1rem" }}>
+      <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(195px, 100%), 1fr))", gap: "1rem" }}>
         {[
           { label: "Platform fee revenue", value: fmt(summary.platformRevenueCents), sub: `${summary.reconciledCount} settled orders`, accent: true },
           { label: "Awaiting COD bank match", value: fmt(summary.deliveredCodCents), sub: `${summary.deliveredCount} delivered orders` },

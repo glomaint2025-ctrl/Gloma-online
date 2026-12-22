@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/Icons";
 import { rs } from "@/store/item";
 import { useStore } from "@/store/state";
@@ -9,6 +9,12 @@ import { useStore } from "@/store/state";
 export default function CartDrawer() {
   const { cart, shop, drawer, setDrawer, setQty, remove } = useStore();
   const panel = useRef<HTMLElement>(null);
+  // On phones the cart is a bottom sheet: drag the top bar down to close it.
+  const [pull, setPull] = useState(0);
+  const startY = useRef<number | null>(null);
+  const grab = (e: React.TouchEvent) => { startY.current = e.touches[0].clientY; };
+  const drag = (e: React.TouchEvent) => { if (startY.current !== null) setPull(Math.max(0, e.touches[0].clientY - startY.current)); };
+  const letGo = () => { if (pull > 90) setDrawer(false); setPull(0); startY.current = null; };
   const lines = cart;
   const sub = Math.round(lines.reduce((s, l) => s + l.price * l.qty, 0) * 100) / 100;
 
@@ -34,8 +40,9 @@ export default function CartDrawer() {
   return (
     <>
       <div className="s-scrim" data-open={drawer} onClick={() => setDrawer(false)} aria-hidden="true" />
-      <aside ref={panel} className="s-drawer cd" data-open={drawer} role="dialog" aria-modal="true" aria-labelledby="cd-h" tabIndex={-1} inert={!drawer}>
-        <div className="cd-head">
+      <aside ref={panel} className="s-drawer cd" data-open={drawer} data-pull={pull > 0 || undefined} style={pull ? { transform: `translateY(${pull}px)` } : undefined} role="dialog" aria-modal="true" aria-labelledby="cd-h" tabIndex={-1} inert={!drawer}>
+        <div className="cd-head" onTouchStart={grab} onTouchMove={drag} onTouchEnd={letGo} onTouchCancel={letGo}>
+          <i className="cd-grip" aria-hidden="true" />
           <span className="cd-head__icon"><Icon id="bag" size={20} /></span>
           <div>
             <h2 id="cd-h">Your cart</h2>

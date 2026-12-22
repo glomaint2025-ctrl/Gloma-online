@@ -5,7 +5,7 @@ export default function PortalLoading() {
         <div className="sk-bar" style={{ width: 120, height: 14 }} />
         <div className="sk-bar" style={{ width: 280, height: 34 }} />
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "1rem" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(180px, 100%), 1fr))", gap: "1rem" }}>
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className="sk-bar" style={{ height: 108, borderRadius: 18 }} />
         ))}

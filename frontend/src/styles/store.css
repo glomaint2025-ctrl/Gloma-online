@@ -2629,7 +2629,7 @@ button.ap-cover, .ap-x { cursor: pointer; }
 /* Sign-up details: two-up fields, chips, choice cards */
 .au-step { display: grid; } .au-step[hidden] { display: none; }
 .au-nav { display: flex; gap: .6rem; margin-top: .3rem; } .au-nav .s-btn--ink { flex: 1; }
-.au-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0 .8rem; }
+.au-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); gap: 0 .8rem; }
 .au-steps--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .au-steps em { font-style: normal; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 480px) { .au-steps--4 li:not([data-state="now"]) em { display: none; } }
@@ -2643,7 +2643,7 @@ button.ap-cover, .ap-x { cursor: pointer; }
 .au-chips label:active { transform: scale(.96); }
 .au-chips input, .au-cards input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .au-chips label:has(input:focus-visible), .au-cards label:has(input:focus-visible) { outline: 3px solid rgba(217, 162, 67, .6); outline-offset: 2px; }
-.au-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .7rem; }
+.au-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: .7rem; }
 .au-cards legend { grid-column: 1 / -1; }
 .au-cards label { position: relative; display: grid; gap: .3rem; align-content: start; padding: 1rem; border-radius: 16px; border: 1.5px solid var(--rule); background: #fafbfc; cursor: pointer; transition: border-color .2s, box-shadow .2s, transform .2s; }
 .au-cards label svg { color: #0f2950; }
@@ -2670,7 +2670,7 @@ button.ap-cover, .ap-x { cursor: pointer; }
 .dt-card h2 { display: flex; align-items: center; gap: .5rem; margin: 0; font-size: 1.05rem; }
 .dt-card h2 svg { color: #0f2950; }
 .dt-card p { margin: 0; color: var(--muted); font-size: .9rem; }
-.dt-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }
+.dt-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 1rem; }
 .dt-link { grid-template-columns: 1fr auto; align-items: center; }
 .dt-link h2 { grid-column: 1 / -1; }
 .dt-save { display: flex; justify-content: flex-end; }
@@ -2690,7 +2690,7 @@ button.ap-cover, .ap-x { cursor: pointer; }
 .cc-hero h1 { max-width: 18ch; font-size: clamp(2rem, 5vw, 3.4rem); line-height: 1.08; letter-spacing: -.02em; color: #fff; animation: siIn .6s .05s cubic-bezier(.2, .8, .2, 1) both; }
 .cc-hero p { max-width: 52ch; color: rgba(255, 255, 255, .78); animation: siIn .6s .1s cubic-bezier(.2, .8, .2, 1) both; }
 .cc-body { position: relative; z-index: 2; margin-top: clamp(-3rem, -5vw, -2rem); padding-bottom: 4rem; display: grid; gap: 2.4rem; }
-.cc-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.2rem; }
+.cc-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 1.2rem; }
 .cc-card { display: grid; align-content: start; gap: .8rem; padding: clamp(1.4rem, 3vw, 2rem); border-radius: 26px; background: #fff; border: 1px solid var(--rule); box-shadow: 0 30px 60px -36px rgba(8, 24, 48, .45); animation: siIn .6s .15s cubic-bezier(.2, .8, .2, 1) both; transition: transform .4s cubic-bezier(.2, .8, .2, 1); }
 .cc-card + .cc-card { animation-delay: .22s; }
 .cc-card:hover { transform: translateY(-4px); }
@@ -3143,3 +3143,37 @@ button.ap-cover, .ap-x { cursor: pointer; }
 }
 @media (max-width: 560px) { .rv-bars__demo > span:last-child { font-size: .74rem; } }
 .rv-hero__top > div:first-child { min-width: 0; max-width: 100%; }
+/* Phones: grid children may shrink to the screen instead of pushing the page sideways */
+.o-grid > *, .o-card > *, .mo-card > * { min-width: 0; }
+/* Hub pages built with inline grids (payouts, AI Studio, finance): let columns and fields shrink on phones */
+.tn-main [style*="grid"] > *, .d-main [style*="grid"] > * { min-width: 0; }
+.tn-main input:not([type="checkbox"]):not([type="radio"]), .tn-main select, .tn-main textarea { min-width: 0; max-width: 100%; }
+@media (max-width: 560px) { .tn-main [style*="grid-template-columns: 1fr 1fr"], .tn-main [style*="grid-template-columns:1fr 1fr"] { grid-template-columns: minmax(0, 1fr) !important; } }
+/* Sign-in and sign-up on phones: a short banner so the form starts near the top, and lighter effects so scrolling stays smooth */
+@media (max-width: 560px) {
+  .aa { min-height: 168px; padding-top: 1.1rem !important; padding-bottom: 1.2rem !important; gap: .9rem; }
+  .aa__copy h2 { font-size: clamp(1.45rem, 6.4vw, 1.8rem); max-width: 18ch; }
+  .aa__orb, .aa__spot { display: none; }
+  .aa__media { transform: none; transition: none; }
+  .aa__media .bgv { animation: none; }
+  .aa__media .bgv__toggle { width: 36px; height: 36px; }
+  .si-card, .si-back, .aa__copy li { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .si-card { border-radius: 24px; }
+}
+/* Cart on phones: a bottom sheet that fits its contents and can be dragged down to close */
+.cd-grip { display: none; }
+@media (max-width: 560px) {
+  .s-drawer.cd { top: auto; left: 0; right: 0; bottom: 0; width: 100%; max-height: min(88dvh, 100%); border-radius: 26px 26px 0 0; overflow: hidden; transform: translateY(104%); box-shadow: 0 -30px 60px -30px rgba(0, 0, 0, .45); }
+  .s-drawer.cd[data-open="true"] { transform: none; }
+  .s-drawer.cd[data-pull] { transition: none; }
+  .s-drawer.cd:not([data-open="true"]) { transition: transform .45s var(--ease), visibility 0s .45s; }
+  .cd-head { position: relative; padding: 1.35rem 1.1rem .95rem; touch-action: none; cursor: grab; }
+  .cd-grip { display: block; position: absolute; top: .5rem; left: 50%; width: 44px; height: 5px; margin-left: -22px; border-radius: 99px; background: rgba(255, 255, 255, .35); }
+  .cd-body { flex: 0 1 auto; min-height: 0; }
+  .cd-empty { padding: 1.8rem 1rem; }
+  .cd-line { grid-template-columns: 72px minmax(0, 1fr); }
+  .cd-line__img { width: 72px; height: 72px; }
+}
+/* Touch: no grey tap flash, and buttons give a small press when tapped */
+a, button, [role="button"], label { -webkit-tap-highlight-color: transparent; }
+@media (hover: none) { .s-btn:active, .p-btn:active, .rv-btn:active, .mo-card button:active { transform: scale(.97); } }

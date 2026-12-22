@@ -154,7 +154,7 @@ export default function AdminReturnsView({
         </p>
       </header>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(310px, 1fr))", gap: "1.2rem" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(310px, 100%), 1fr))", gap: "1.2rem" }}>
         {/* Open Return Case */}
         <section style={{ background: "var(--card)", border: "1px solid var(--rule)", borderRadius: 18, padding: "1.25rem" }}>
           <p className="s-label">Log return</p>

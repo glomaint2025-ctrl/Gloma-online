@@ -542,3 +542,14 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .footer__legal a { color: rgba(255, 255, 255, .7); }
 .footer__legal a:hover { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 640px) { .footer__base { flex-direction: column; } }
+/* Phone menu: links slide in one after another; a tap gives a short press feedback */
+@keyframes navItem { from { opacity: 0; transform: translateX(-10px); } }
+@media (prefers-reduced-motion: no-preference) {
+  .nav__panel nav a { animation: navItem .38s var(--ease) both; }
+  .nav__panel nav a:nth-child(2) { animation-delay: .04s; } .nav__panel nav a:nth-child(3) { animation-delay: .08s; }
+  .nav__panel nav a:nth-child(4) { animation-delay: .12s; } .nav__panel nav a:nth-child(5) { animation-delay: .16s; } .nav__panel nav a:nth-child(6) { animation-delay: .2s; }
+  .nav__panel-ctas { animation: navItem .38s var(--ease) .22s both; }
+  .nav__panel nav a svg { transition: transform .2s var(--ease); }
+  .nav__panel nav a:hover svg, .nav__panel nav a:active svg { transform: translateX(4px); }
+}
+.nav__panel nav a:active, .nav__panel-ctas .btn:active { transform: scale(.98); }

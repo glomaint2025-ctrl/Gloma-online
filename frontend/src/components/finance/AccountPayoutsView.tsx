@@ -74,7 +74,7 @@ export default function AccountPayoutsView({
       </header>
 
       {/* 5 Balance Buckets (PDF §14) */}
-      <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "1rem" }}>
+      <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(180px, 100%), 1fr))", gap: "1rem" }}>
         {[
           { label: "Available balance", value: balances.availableCents, hint: "Ready to withdraw", accent: true },
           { label: "Pending balance", value: balances.pendingCents, hint: "Delivered, awaiting COD bank settlement" },
@@ -99,7 +99,7 @@ export default function AccountPayoutsView({
         ))}
       </section>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "1.2rem" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(300px, 100%), 1fr))", gap: "1.2rem" }}>
         {/* Request Withdrawal */}
         <section style={{ background: "var(--card)", border: "1px solid var(--rule)", borderRadius: 18, padding: "1.3rem" }}>
           <p className="s-label">Request payout</p>
