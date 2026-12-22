@@ -21,7 +21,7 @@ export default async function SupplierLayout({ children }: { children: React.Rea
   const roles = auth.grants.filter((g) => ORG_ROLES.includes(g.role)).map((g) => g.role.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase()));
   const roleText = [...new Set(roles)].join(" · ");
   return (
-    <TopShell area="Supplier portal" root="/supplier" nav={NAV} place={{ name: "Supplier portal", sub: roleText || undefined }} user={{ name: auth.user.fullName, email: auth.user.email }}>
+    <TopShell area="Supplier portal" root="/supplier" nav={NAV} help="/supplier/help" place={{ name: "Supplier portal", sub: roleText || undefined }} user={{ name: auth.user.fullName, email: auth.user.email }}>
       {children}
     </TopShell>
   );

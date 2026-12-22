@@ -66,6 +66,14 @@ export function emailProvider(): EmailProvider | null {
 
 export const emailProviderConfigured = () => emailProvider() !== null;
 
+/** Gloma Online's inbox for "Get help" messages. SUPPORT_EMAIL can point it elsewhere. */
+export const DEFAULT_SUPPORT_EMAIL = "glomaint2025@gmail.com";
+export function supportEmail(): string | null {
+  const raw = process.env.SUPPORT_EMAIL || DEFAULT_SUPPORT_EMAIL;
+  const addr = (raw.match(/<([^>]+)>/)?.[1] ?? raw).trim();
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr) && !addr.endsWith("@resend.dev") ? addr : null;
+}
+
 export function emailFrom() {
   return process.env.EMAIL_FROM || process.env.SMTP_USER || "Gloma Online <onboarding@resend.dev>";
 }

@@ -6,6 +6,8 @@ export type OutgoingEmail = {
   to: string;
   subject: string;
   body: string;
+  /** Where a reply goes (for example the reseller or supplier who wrote to Gloma Online). */
+  replyTo?: string;
 };
 
 let cachedTransport: Transporter | null = null;
@@ -37,7 +39,7 @@ export async function sendEmail(m: OutgoingEmail): Promise<void> {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ from, to: [m.to], subject: m.subject, text: m.body }),
+      body: JSON.stringify({ from, to: [m.to], subject: m.subject, text: m.body, ...(m.replyTo ? { reply_to: m.replyTo } : {}) }),
     });
     if (!res.ok) {
       const detail = await res.text().catch(() => "");
@@ -47,6 +49,6 @@ export async function sendEmail(m: OutgoingEmail): Promise<void> {
   }
 
   if (provider === "smtp") {
-    await smtpTransport().sendMail({ from, to: m.to, subject: m.subject, text: m.body });
+    await smtpTransport().sendMail({ from, to: m.to, subject: m.subject, text: m.body, ...(m.replyTo ? { replyTo: m.replyTo } : {}) });
   }
 }

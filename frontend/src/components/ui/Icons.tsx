@@ -72,6 +72,8 @@ const ICONS: Record<string, React.ReactNode> = {
   home: <><path d="M3 11 12 4l9 7" /><path d="M5.5 9.5V20h13V9.5" /><path d="M10 20v-6h4v6" /></>,
   kettle: <><path d="M6 20h12l-1.5-10h-9z" /><path d="M8 10a4 4 0 0 1 8 0" /><path d="M16.5 12.5h2a2 2 0 0 1 0 4h-1.4" /><path d="M10 6V4.5h4V6" /></>,
   car: <><path d="M4 16v-4l2-5h12l2 5v4" /><path d="M3 16h18v3H3z" /><circle cx="7.5" cy="19" r="1.5" /><circle cx="16.5" cy="19" r="1.5" /><path d="M4 12h16" /></>,
+  mail: <><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="m4 7 8 6 8-6" /></>,
+  help: <><circle cx="12" cy="12" r="9" /><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4" /><path d="M12 16.8v.2" /></>,
   phone: <><rect x="6.5" y="2.5" width="11" height="19" rx="2.5" /><path d="M11 18.5h2" /></>,
   watch: <><rect x="6" y="6" width="12" height="12" rx="3" /><path d="M9 6 9.5 2.5h5L15 6M9 18l.5 3.5h5L15 18M12 9.5V12l1.8 1.2" /></>,
   camera: <><path d="M3 8h4l1.5-2.5h7L17 8h4v11H3z" /><circle cx="12" cy="13" r="3.5" /></>,

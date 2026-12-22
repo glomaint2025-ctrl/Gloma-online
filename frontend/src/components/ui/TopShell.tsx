@@ -15,9 +15,11 @@ const GROUP_ICON: Record<string, string> = { Catalogue: "box", People: "user", O
  * The reseller hub and supplier portal: a floating bar across the top, like the home page, instead of a side menu.
  * Wide screens show every section in the bar; smaller ones put them under a menu button.
  */
-export default function TopShell({ area, place, user, nav, root, banner, children }: {
+export default function TopShell({ area, place, user, nav, root, banner, help, children }: {
   area: string; place: { name: string; sub?: string }; user: { name: string; email: string; logo?: string | null };
   nav: TopNavItem[]; root: string; banner?: React.ReactNode; children: React.ReactNode;
+  /** "Get help" page, shown in the account menu (not in the bar). */
+  help?: string;
 }) {
   const path = usePathname();
   const [menu, setMenu] = useState(false);
@@ -97,6 +99,7 @@ export default function TopShell({ area, place, user, nav, root, banner, childre
               <div className="tn__pop" role="menu">
                 <div className="tn__who"><span data-logo={user.logo ? true : undefined}>{user.logo ? <img src={user.logo} alt="" width={36} height={36} /> : initial}</span><div><b>{user.name}</b><small>{user.email}</small></div></div>
                 <p className="tn__area">{area}{place.sub ? ` · ${place.sub}` : ""}</p>
+                {help && <Link href={help} role="menuitem" aria-current={path === help ? "page" : undefined} onClick={() => setAcct(false)}><Icon id="help" size={17} /> Help and support</Link>}
                 <Link href="/" role="menuitem"><Icon id="home" size={17} /> Gloma Online home</Link>
                 <form action={signOutAction}><button type="submit" role="menuitem"><Icon id="logout" size={17} /> Sign out</button></form>
               </div>
@@ -122,6 +125,7 @@ export default function TopShell({ area, place, user, nav, root, banner, childre
           </nav>
           <div className="tn__panelfoot">
             <div className="tn__who"><span data-logo={user.logo ? true : undefined}>{user.logo ? <img src={user.logo} alt="" width={36} height={36} /> : initial}</span><div><b>{user.name}</b><small>{user.email}</small></div></div>
+            {help && <Link className="tn__help" href={help} onClick={() => setMenu(false)}><Icon id="help" size={17} /> Help</Link>}
             <form action={signOutAction}><button type="submit"><Icon id="logout" size={17} /> Sign out</button></form>
           </div>
         </div>

@@ -43,14 +43,14 @@ export async function audit(db: Db, ctx: Ctx, action: string, e: { actor?: strin
 }
 
 /** Records every outgoing email in email_outbox and sends it when Resend or SMTP is configured. */
-export async function queueEmail(db: Db, m: { to: string; subject: string; body: string; template: string }) {
+export async function queueEmail(db: Db, m: { to: string; subject: string; body: string; template: string; replyTo?: string }) {
   const provider = emailProvider() ?? "dev-outbox";
   const [row] = await db.insert(emailOutbox)
     .values({ toAddress: m.to, subject: m.subject, bodyText: m.body, template: m.template, provider })
     .returning({ id: emailOutbox.id });
   if (provider === "dev-outbox") return;
   try {
-    await sendEmail({ to: m.to, subject: m.subject, body: m.body });
+    await sendEmail({ to: m.to, subject: m.subject, body: m.body, replyTo: m.replyTo });
     await db.update(emailOutbox).set({ sentAt: new Date(), error: null }).where(eq(emailOutbox.id, row.id));
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

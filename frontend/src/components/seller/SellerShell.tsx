@@ -24,7 +24,7 @@ export default function SellerShell({ account, children }: { account: SellerAcco
   const NAV = nav(account.toConfirm).map((n) => ({ ...n, countLabel: n.count ? `${n.count} awaiting approval` : undefined }));
   return (
     <AccountCtx.Provider value={account}>
-      <TopShell area="Reseller hub" root="/seller" nav={NAV}
+      <TopShell area="Reseller hub" root="/seller" nav={NAV} help="/seller/help"
         place={{ name: account.shop?.name ?? "Reseller hub", sub: account.shop ? `/s/${account.shop.handle}` : undefined }}
         user={{ name: account.name, email: account.email, logo: account.shop?.logo }}
         banner={account.shop?.status === "pending_approval" ? (
