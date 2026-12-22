@@ -77,7 +77,7 @@ export async function updateSupplierDetailsAction(_: FormState, fd: FormData): P
   const keys = ["businessName", "legalName", "registrationNo", "district", "address", "fulfilment", "warehouseAddress", "warehouseDistrict"];
   const raw = Object.fromEntries(keys.map((k) => [k, String(fd.get(k) ?? "")]));
   if (fd.get("sameAddress") === "on") { raw.warehouseAddress = raw.address; raw.warehouseDistrict = raw.district; }
-  const parsed = supplierDetailsSchema.safeParse(raw);
+  const parsed = supplierDetailsSchema.safeParse({ ...raw, fulfilment: raw.fulfilment || undefined });
   if (!parsed.success) return { fields: fieldErrors(parsed.error), values: raw };
   const r = await attempt(async () => {
     const actor = await currentActor("supplier.profile.manage");

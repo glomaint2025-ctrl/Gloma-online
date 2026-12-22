@@ -78,8 +78,6 @@ export function SupplierDetailsForm({ orgId, locked, initial }: {
   orgId: string; locked: boolean;
   initial: { businessName: string; legalName: string | null; registrationNo: string | null; district: string | null; address: string | null; fulfilment: string | null; warehouseAddress: string | null; warehouseDistrict: string | null };
 }) {
-  const [ship, setShip] = useState(initial.fulfilment ?? "");
-  const [same, setSame] = useState(!!initial.warehouseAddress && initial.warehouseAddress === initial.address && initial.warehouseDistrict === initial.district);
   if (locked) return <div className="dt-card"><p>Your details can't be changed while Gloma Online is reviewing your application. You can change them once the review is done.</p></div>;
   return (
     <ActionForm action={updateSupplierDetailsAction} success="Saved." className="p-form dt-form">
@@ -95,32 +93,6 @@ export function SupplierDetailsForm({ orgId, locked, initial }: {
           <District id="bd-district" name="district" value={initial.district} label="District" />
           <Input id="bd-addr" name="address" label="Business address" val={initial.address} autoComplete="street-address" />
         </div>
-      </section>
-      <section className="dt-card">
-        <h2><Icon id="truck" size={18} /> Warehouse and delivery</h2>
-        <fieldset className="au-cards">
-          <legend>How orders reach customers</legend>
-          <label data-on={ship === "supplier_direct"}>
-            <input type="radio" name="fulfilment" value="supplier_direct" checked={ship === "supplier_direct"} onChange={() => setShip("supplier_direct")} />
-            <Icon id="truck" size={20} /><b>I ship from my warehouse</b><small>You pack each order and hand it to the courier.</small>
-          </label>
-          <label data-on={ship === "gloma_fulfilment"}>
-            <input type="radio" name="fulfilment" value="gloma_fulfilment" checked={ship === "gloma_fulfilment"} onChange={() => setShip("gloma_fulfilment")} />
-            <Icon id="box" size={20} /><b>Store at Gloma warehouse</b><small>Gloma Online packs and delivers every order.</small>
-          </label>
-          <FieldError name="fulfilment" />
-        </fieldset>
-        {ship === "supplier_direct" && (
-          <div className="au-reveal">
-            <label className="s-check"><input type="checkbox" name="sameAddress" checked={same} onChange={(e) => setSame(e.target.checked)} /><span>My warehouse is at my business address</span></label>
-            {!same && (
-              <div className="dt-two">
-                <Input id="bd-wh" name="warehouseAddress" label="Warehouse address" val={initial.warehouseAddress} hint="Couriers pick up orders from here." />
-                <District id="bd-whd" name="warehouseDistrict" value={initial.warehouseDistrict} label="Warehouse district" />
-              </div>
-            )}
-          </div>
-        )}
       </section>
       <section className="dt-card dt-link">
         <h2><Icon id="wallet" size={18} /> Bank account</h2>

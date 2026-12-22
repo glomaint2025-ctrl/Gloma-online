@@ -80,7 +80,8 @@ const warehouseCheck = (d: { fulfilment?: string; warehouseAddress: string; ware
   if (d.fulfilment === "supplier_direct" && d.warehouseAddress.length < 5) c.addIssue({ code: "custom", path: ["warehouseAddress"], message: "Enter the address your orders ship from." });
   if (d.fulfilment === "supplier_direct" && !(DISTRICTS as readonly string[]).includes(d.warehouseDistrict)) c.addIssue({ code: "custom", path: ["warehouseDistrict"], message: "Choose the warehouse district." });
 };
-export const supplierDetailsSchema = z.object(supplierBusinessFields).superRefine(warehouseCheck);
+// Delivery is no longer asked of suppliers (sign-up or later); when absent, what is saved stays as it is.
+export const supplierDetailsSchema = z.object({ ...supplierBusinessFields, fulfilment: z.enum(FULFILMENT).optional() }).superRefine(warehouseCheck);
 export type SupplierDetails = z.infer<typeof supplierDetailsSchema>;
 
 export const supplierSignupSchema = z.object({

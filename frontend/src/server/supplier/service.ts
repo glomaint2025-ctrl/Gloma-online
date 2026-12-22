@@ -105,8 +105,9 @@ export async function updateSupplierDetails(db: Db, actor: Actor, organizationId
   const direct = d.fulfilment === "supplier_direct";
   const next = {
     name: d.businessName.trim(), legalName: d.legalName.trim() || null, registrationNo: d.registrationNo.trim() || null,
-    district: d.district, address: d.address.trim(), fulfilment: d.fulfilment,
-    warehouseAddress: direct ? d.warehouseAddress.trim() : null, warehouseDistrict: direct ? d.warehouseDistrict : null,
+    district: d.district, address: d.address.trim(),
+    // Only when the form sent a delivery choice; otherwise the saved one is kept.
+    ...(d.fulfilment ? { fulfilment: d.fulfilment, warehouseAddress: direct ? d.warehouseAddress.trim() : null, warehouseDistrict: direct ? d.warehouseDistrict : null } : {}),
   };
   const changed = (Object.keys(next) as (keyof typeof next)[]).filter((k) => (org[k] ?? null) !== next[k]);
   if (!changed.length) return { changed };

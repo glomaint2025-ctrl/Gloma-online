@@ -82,6 +82,11 @@ describe("sign-up details from the developer brief", () => {
     expect(r.changed).toEqual(expect.arrayContaining(["name", "fulfilment", "warehouseAddress"]));
     const [after] = await db.select().from(organizations).where(eq(organizations.id, o.id));
     expect(after).toMatchObject({ name: "Silva Traders Pvt", fulfilment: "gloma_fulfilment", warehouseAddress: null });
+    // The details page no longer asks about delivery: saving without it keeps what is stored.
+    const plain = supplierDetailsSchema.parse({ businessName: "Silva Traders Lanka", district: "Colombo", address: "1 Main St" });
+    expect((await supplier.updateSupplierDetails(db, owner, o.id, plain, ctx("10.9.0.3"))).changed).toEqual(["name"]);
+    const [kept] = await db.select().from(organizations).where(eq(organizations.id, o.id));
+    expect(kept).toMatchObject({ name: "Silva Traders Lanka", fulfilment: "gloma_fulfilment" });
     const stranger = { userId: u.id, grants: [{ role: "supplier_owner" as const, organizationId: "00000000-0000-0000-0000-000000000000", shopId: null }] };
     await expect(supplier.updateSupplierDetails(db, stranger, o.id, d, ctx("10.9.0.3"))).rejects.toThrow();
     await db.update(organizations).set({ status: "under_review" }).where(eq(organizations.id, o.id));
