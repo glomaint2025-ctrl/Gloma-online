@@ -1,6 +1,7 @@
 import "server-only";
 /** Data for the public store pages, already shaped for the components. */
 import { getDb } from "../db/client";
+import { movedHandle } from "../auth/service";
 import { marketplaceCatalogue, publicShop, shopCatalogue, type PublicShop } from "./service";
 import { toStoreItem } from "./views";
 import { viewerSeesSmart } from "./viewer";
@@ -49,4 +50,9 @@ export async function storefrontItem(handle: string, slug: string) {
   const [item] = shopItems(shop, [entry], withSmart);
   const others = shopItems(shop, (await shopCatalogue(db, shop.id)).filter((e) => e.product.id !== entry.product.id), withSmart);
   return { shop, item: item.item, related: others.slice(0, 4).map((o) => o.item) };
+}
+
+/** For an earlier shop link (the shop was renamed): the link it has now, or null. */
+export async function shopMoved(handle: string) {
+  return movedHandle(await getDb(), handle);
 }

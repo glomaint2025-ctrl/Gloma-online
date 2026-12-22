@@ -7,7 +7,9 @@ import Logo from "@/components/ui/Logo";
 import { Icon } from "@/components/ui/Icons";
 import { signOutAction } from "@/server/auth/actions";
 
-export type TopNavItem = { href: string; label: string; icon: string; count?: number; countLabel?: string };
+export type TopNavItem = { href: string; label: string; icon: string; count?: number; countLabel?: string; group?: string };
+
+const GROUP_ICON: Record<string, string> = { Catalogue: "box", People: "user", Orders: "receipt", More: "grid" };
 
 /**
  * The reseller hub and supplier portal: a floating bar across the top, like the home page, instead of a side menu.
@@ -20,25 +22,38 @@ export default function TopShell({ area, place, user, nav, root, banner, childre
   const path = usePathname();
   const [menu, setMenu] = useState(false);
   const [acct, setAcct] = useState(false);
+  const [drop, setDrop] = useState<string | null>(null);
+  const dropRef = useRef<HTMLElement>(null);
   const [scrolled, setScrolled] = useState(false);
   const acctRef = useRef<HTMLDivElement>(null);
   const isCur = (href: string) => (href === root ? path === href : path.startsWith(href));
   const attention = nav.reduce((n, x) => n + (x.count ?? 0), 0);
+  // Items in the order given; grouped ones gather where their group first appears.
+  type Part = { kind: "item"; n: TopNavItem } | { kind: "group"; name: string; items: TopNavItem[] };
+  const parts = nav.reduce<Part[]>((out, n) => {
+    if (!n.group) return [...out, { kind: "item", n }];
+    const g = out.find((p): p is Extract<Part, { kind: "group" }> => p.kind === "group" && p.name === n.group);
+    if (g) g.items.push(n); else out.push({ kind: "group", name: n.group, items: [n] });
+    return out;
+  }, []);
 
-  useEffect(() => { setMenu(false); setAcct(false); }, [path]);
+  useEffect(() => { setMenu(false); setAcct(false); setDrop(null); }, [path]);
   useEffect(() => {
     const on = () => setScrolled(window.scrollY > 8);
     on(); window.addEventListener("scroll", on, { passive: true });
     return () => window.removeEventListener("scroll", on);
   }, []);
   useEffect(() => {
-    if (!menu && !acct) return;
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { setMenu(false); setAcct(false); } };
-    const click = (e: MouseEvent) => { if (acct && acctRef.current && !acctRef.current.contains(e.target as Node)) setAcct(false); };
+    if (!menu && !acct && !drop) return;
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { setMenu(false); setAcct(false); setDrop(null); } };
+    const click = (e: MouseEvent) => {
+      if (acct && acctRef.current && !acctRef.current.contains(e.target as Node)) setAcct(false);
+      if (drop && dropRef.current && !dropRef.current.contains(e.target as Node)) setDrop(null);
+    };
     document.addEventListener("keydown", key); document.addEventListener("mousedown", click);
     if (menu) document.documentElement.style.overflow = "hidden";
     return () => { document.removeEventListener("keydown", key); document.removeEventListener("mousedown", click); document.documentElement.style.overflow = ""; };
-  }, [menu, acct]);
+  }, [menu, acct, drop]);
   const initial = (user.name || user.email || "?").trim().slice(0, 1).toUpperCase();
 
   return (
@@ -47,12 +62,31 @@ export default function TopShell({ area, place, user, nav, root, banner, childre
         <div className="tn__bar">
           <Link href="/" className="tn__logo" aria-label="Gloma Online home"><Logo /></Link>
           <Link href={root} className="tn__place" title={area}><b>{place.name}</b>{place.sub && <small>{place.sub}</small>}</Link>
-          <nav className="tn__links" aria-label={area}>
-            {nav.map((n) => (
-              <Link key={n.href} href={n.href} aria-current={isCur(n.href) ? "page" : undefined}>
-                <Icon id={n.icon} size={17} />{n.label}
-                {n.count ? <span className="tn__count" aria-label={n.countLabel ?? `${n.count} need you`}>{n.count}</span> : null}
+          <nav className="tn__links" aria-label={area} ref={dropRef}>
+            {parts.map((part) => part.kind === "item" ? (
+              <Link key={part.n.href} href={part.n.href} aria-current={isCur(part.n.href) ? "page" : undefined}>
+                <Icon id={part.n.icon} size={17} />{part.n.label}
+                {part.n.count ? <span className="tn__count" aria-label={part.n.countLabel ?? `${part.n.count} need you`}>{part.n.count}</span> : null}
               </Link>
+            ) : (
+              <div key={part.name} className="tn__grp">
+                <button type="button" className="tn__grpbtn" aria-expanded={drop === part.name} aria-haspopup="true" data-cur={part.items.some((n) => isCur(n.href)) || undefined}
+                  onClick={() => setDrop((d) => (d === part.name ? null : part.name))}>
+                  <Icon id={GROUP_ICON[part.name] ?? "grid"} size={17} />{part.name}
+                  {part.items.some((n) => n.count) ? <span className="tn__count">{part.items.reduce((t, n) => t + (n.count ?? 0), 0)}</span> : null}
+                  <Icon id="chevron" size={14} />
+                </button>
+                {drop === part.name && (
+                  <div className="tn__drop">
+                    {part.items.map((n) => (
+                      <Link key={n.href} href={n.href} aria-current={isCur(n.href) ? "page" : undefined}>
+                        <span className="tn__pi"><Icon id={n.icon} size={17} /></span>{n.label}
+                        {n.count ? <span className="tn__count">{n.count}</span> : null}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
             ))}
           </nav>
           <div className="tn__acct" ref={acctRef}>
@@ -76,12 +110,15 @@ export default function TopShell({ area, place, user, nav, root, banner, childre
         </div>
         <div id="tn-menu" className="tn__panel" hidden={!menu}>
           <nav aria-label={area}>
-            {nav.map((n) => (
-              <Link key={n.href} href={n.href} aria-current={isCur(n.href) ? "page" : undefined}>
-                <span className="tn__pi"><Icon id={n.icon} size={19} /></span>{n.label}
-                {n.count ? <span className="tn__count">{n.count}</span> : <Icon id="arrowLeft" size={16} />}
-              </Link>
-            ))}
+            {parts.map((part) => {
+              const link = (n: TopNavItem) => (
+                <Link key={n.href} href={n.href} aria-current={isCur(n.href) ? "page" : undefined}>
+                  <span className="tn__pi"><Icon id={n.icon} size={19} /></span>{n.label}
+                  {n.count ? <span className="tn__count">{n.count}</span> : <Icon id="arrowLeft" size={16} />}
+                </Link>
+              );
+              return part.kind === "item" ? link(part.n) : <div key={part.name} className="tn__pgrp"><p>{part.name}</p>{part.items.map(link)}</div>;
+            })}
           </nav>
           <div className="tn__panelfoot">
             <div className="tn__who"><span>{initial}</span><div><b>{user.name}</b><small>{user.email}</small></div></div>

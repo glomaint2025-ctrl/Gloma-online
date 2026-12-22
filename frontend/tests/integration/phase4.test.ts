@@ -56,7 +56,7 @@ async function product(owner: Actor, org: string, name: string, sku: string, cos
   return { id, variantId: p!.variants[0].id };
 }
 async function seller(email: string, handle: string, approve = true) {
-  const r = await registerSeller(db, { fullName: "Seller " + handle, email, phone: "0771234567", password: "seller pass 1", shopName: "Shop " + handle, handle, district: "Kandy", acceptTerms: true }, ctx, { autoApprove: false, appUrl: APP });
+  const r = await registerSeller(db, { fullName: "Seller " + handle, email, phone: "0771234567", password: "seller pass 1", shopName: handle.replace(/-/g, " "), handle, /* the link is made from the name */ district: "Kandy", acceptTerms: true }, ctx, { autoApprove: false, appUrl: APP });
   if (!r.ok) throw new Error(r.code);
   if (approve) await admin.reviewShop(db, adminA, r.value.shopId, "approve", null, ctx);
   return { actor: { userId: r.value.userId, grants: await grantsOf(db, r.value.userId) } as Actor, shop: r.value.shopId };

@@ -1,9 +1,9 @@
 /** Storefront settings a seller manages: name, description, logo, cover, colour, contacts, social links, policies. */
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "../db/open";
-import { shops } from "../db/schema";
-import { audit, type Ctx } from "../auth/service";
+import { shopHandleAliases, shops } from "../db/schema";
+import { audit, handleFitsName, makeHandle, type Ctx } from "../auth/service";
 import { BusinessError, type Actor } from "../auth/actor";
 import { AccessDenied, canAccessShop } from "../auth/rbac";
 
@@ -37,16 +37,31 @@ async function ownShop(db: Db, actor: Actor, shopId: string) {
   return s;
 }
 
-export async function updateShopSettings(db: Db, actor: Actor, shopId: string, input: ShopSettings, ctx: Ctx) {
-  await ownShop(db, actor, shopId);
+/**
+ * Saves the shop page. A new name gets a new link made from it; the old link is kept as an alias that still opens the shop
+ * (and can't be taken by anyone else). Returns the link the shop has now.
+ */
+export async function updateShopSettings(db: Db, actor: Actor, shopId: string, input: ShopSettings, ctx: Ctx): Promise<{ handle: string; moved: boolean }> {
+  const s = await ownShop(db, actor, shopId);
   const v = shopSettingsSchema.parse(input);
-  const n = (s: string) => s || null;
-  await db.update(shops).set({
+  const n = (x: string) => x || null;
+  const now = ctx.now ?? new Date();
+  let handle = s.handle;
+  if (v.name !== s.name && !handleFitsName(s.handle, v.name)) handle = await makeHandle(db, v.name, shopId);
+  const moved = handle !== s.handle;
+  await db.transaction(async (tx) => {
+    if (moved) {
+      await tx.insert(shopHandleAliases).values({ handle: s.handle, shopId }).onConflictDoUpdate({ target: shopHandleAliases.handle, set: { shopId } });
+      await tx.delete(shopHandleAliases).where(and(eq(shopHandleAliases.handle, handle), eq(shopHandleAliases.shopId, shopId))); // taking back an earlier link of its own
+    }
+    await tx.update(shops).set({ handle,
     name: v.name, description: n(v.description), brandColor: n(v.brandColor), contactPhone: n(v.contactPhone), whatsapp: n(v.whatsapp),
     contactEmail: n(v.contactEmail), facebookUrl: n(v.facebookUrl), instagramUrl: n(v.instagramUrl), tiktokUrl: n(v.tiktokUrl),
-    returnPolicy: n(v.returnPolicy), deliveryPolicy: n(v.deliveryPolicy), updatedAt: ctx.now ?? new Date(),
+    returnPolicy: n(v.returnPolicy), deliveryPolicy: n(v.deliveryPolicy), updatedAt: now,
   }).where(eq(shops.id, shopId));
-  await audit(db, ctx, "shop.settings_updated", { actor: actor.userId, targetType: "shop", targetId: shopId });
+  });
+  await audit(db, ctx, "shop.settings_updated", { actor: actor.userId, targetType: "shop", targetId: shopId, metadata: moved ? { from: s.handle, to: handle } : undefined });
+  return { handle, moved };
 }
 
 /** Replaces the logo or cover. Returns the old storage key so the caller can delete the file. */

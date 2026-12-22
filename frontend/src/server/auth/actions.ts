@@ -50,6 +50,15 @@ export async function checkHandleAction(raw: string): Promise<{ ok: boolean; mes
   return (await auth.handleAvailable(db, p.data)) ? { ok: true, message: "This link is free." } : { ok: false, message: "That link is taken. Try another." };
 }
 
+/** The link a new shop with this name would get (shown on the sign-up form; the server makes it again when the shop is created). */
+export async function previewHandleAction(name: string): Promise<{ handle: string } | { error: string }> {
+  const n = String(name ?? "").trim().slice(0, 60);
+  if (n.length < 3) return { error: "short" };
+  const db = await getDb();
+  if (!(await auth.rateLimit(db, `handle:ip:${(await requestCtx()).ip ?? "?"}`, 120, 60_000))) return { error: "Too many checks. Wait a minute." };
+  return { handle: await auth.makeHandle(db, n) };
+}
+
 export async function registerSellerAction(_: FormState, fd: FormData): Promise<FormState> {
   const raw = Object.fromEntries(["fullName", "email", "phone", "shopName", "handle", "district"].map((k) => [k, String(fd.get(k) ?? "")]));
   const parsed = sellerSignupSchema.safeParse({ ...raw, password: fd.get("password"), acceptTerms: fd.get("acceptTerms") === "on" });

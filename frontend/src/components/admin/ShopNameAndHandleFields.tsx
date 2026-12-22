@@ -36,7 +36,7 @@ export default function ShopNameAndHandleFields() {
         <FieldError name="shopName" />
       </div>
       <div className="s-field">
-        <label htmlFor="na-handle">Shop link (auto-generated, editable)</label>
+        <label htmlFor="na-handle">Shop link (made from the name; leave empty to make it automatically)</label>
         <input
           id="na-handle"
           name="handle"

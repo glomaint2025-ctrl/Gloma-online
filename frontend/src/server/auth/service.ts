@@ -4,12 +4,13 @@
  */
 import { and, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
-import { auditLogs, authTokens, emailOutbox, organizations, rateLimits, sellerProfiles, sessions, shops, userRoles, users } from "../db/schema";
+import { auditLogs, authTokens, emailOutbox, organizations, rateLimits, sellerProfiles, sessions, shopHandleAliases, shops, userRoles, users } from "../db/schema";
 import { emailProvider } from "../env";
 import { decrypt, dummyHash, encrypt, hashPassword, needsRehash, randomToken, sha256, verifyPassword } from "../lib/crypto";
 import { sendEmail } from "../lib/email";
 import { isRole, isStaff, requiresMfa, type Grant } from "./rbac";
 import { newTotpSecret, otpauthUrl, verifyTotp } from "./totp";
+import { slugifyHandle } from "./validation";
 
 export type Ctx = { ip?: string | null; userAgent?: string | null; now?: Date };
 export type Result<T = void> = { ok: true; value: T } | { ok: false; error: string; code: string; field?: string };
@@ -155,29 +156,67 @@ export async function invalidateAllSessions(db: Db, userId: string) {
 
 export type SellerSignup = {
   fullName: string; email: string; phone: string; password: string;
-  shopName: string; handle: string; district?: string; acceptTerms: boolean;
+  shopName: string; handle?: string; district?: string; acceptTerms: boolean;
 };
 
-export const RESERVED_HANDLES = new Set(["admin", "api", "seller", "supplier", "shop", "signin", "signup", "create-shop", "checkout", "track", "help", "support", "smarttime", "www", "static", "assets"]);
+export const RESERVED_HANDLES = new Set([
+  "admin", "api", "seller", "supplier", "shop", "shops", "signin", "signup", "signout", "create-shop", "checkout", "track", "orders", "order", "help", "support",
+  "smarttime", "gloma", "glomaonline", "gloma-online", "gloma-store", "official", "www", "static", "assets", "media", "verify-email", "reset-password", "terms", "privacy",
+]);
 
-export async function handleAvailable(db: Db, handle: string) {
+/** Free for a new shop: not reserved, not another shop's link, and not an earlier link of another shop (those still open that shop). */
+export async function handleAvailable(db: Db, handle: string, forShopId?: string) {
   if (RESERVED_HANDLES.has(handle)) return false;
   const [row] = await db.select({ id: shops.id }).from(shops).where(eq(shops.handle, handle));
-  return !row;
+  if (row && row.id !== forShopId) return false;
+  const [old] = await db.select({ shopId: shopHandleAliases.shopId }).from(shopHandleAliases).where(eq(shopHandleAliases.handle, handle));
+  return !old || old.shopId === forShopId;
+}
+
+/** The link part made from a shop name, before checking it is free: lower-case letters, numbers and hyphens, 3–34 long. */
+export function handleBase(name: string) {
+  let b = slugifyHandle(name).slice(0, 34).replace(/-+$/, "");
+  if (b.length < 3) b = b ? `${b}-shop` : "my-shop"; // e.g. a name in Sinhala or Tamil letters only
+  return /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/.test(b) ? b : "my-shop";
+}
+
+/**
+ * A shop's link, made on the server from its name (sellers don't type it): the name itself, or with -2 … -9,
+ * or with a random ending when those are taken. Reserved words and other shops' current or earlier links are never given.
+ */
+export async function makeHandle(db: Db, name: string, forShopId?: string): Promise<string> {
+  const base = handleBase(name);
+  const tries = [base, ...Array.from({ length: 8 }, (_, k) => `${base}-${k + 2}`)];
+  for (const h of tries) if (await handleAvailable(db, h, forShopId)) return h;
+  for (let k = 0; k < 5; k++) {
+    const h = `${base}-${randomToken(6).toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5) || "x"}`;
+    if (/^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/.test(h) && (await handleAvailable(db, h, forShopId))) return h;
+  }
+  throw new Error("Could not find a free shop link.");
+}
+
+/** Whether a link already fits this name (the name's own link, or it with an ending we added), so a rename keeps it. */
+export const handleFitsName = (handle: string, name: string) => { const b = handleBase(name); return handle === b || handle.startsWith(`${b}-`) && /^[a-z0-9]{1,5}$/.test(handle.slice(b.length + 1)); };
+
+/** Where an earlier shop link points now, or null. */
+export async function movedHandle(db: Db, handle: string): Promise<string | null> {
+  if (!/^[a-z0-9-]{3,40}$/.test(handle)) return null;
+  const [r] = await db.select({ handle: shops.handle }).from(shopHandleAliases).innerJoin(shops, eq(shops.id, shopHandleAliases.shopId)).where(eq(shopHandleAliases.handle, handle));
+  return r && r.handle !== handle ? r.handle : null;
 }
 
 export async function registerSeller(db: Db, input: SellerSignup, ctx: Ctx, opts: { autoApprove: boolean; appUrl: string }): Promise<Result<{ userId: string; shopId: string }>> {
   const now = ctx.now ?? new Date();
   if (!(await rateLimit(db, `register:ip:${ctx.ip ?? "?"}`, 10, 3600_000, now))) return fail("rate_limited", "Too many sign-ups from this network. Please try again later.");
   const email = normalizeEmail(input.email);
-  const handle = input.handle.trim().toLowerCase();
   if (!input.acceptTerms) return fail("terms", "Please accept the reseller terms to continue.", "acceptTerms");
-  if (!(await handleAvailable(db, handle))) return fail("handle_taken", "That shop link is taken. Try another.", "handle");
+  // The link is made here from the shop name; anything sent as "handle" is ignored.
+  let handle = await makeHandle(db, input.shopName);
   const [exists] = await db.select({ id: users.id }).from(users).where(eq(users.email, email));
   if (exists) return fail("email_taken", "An account with this email already exists. Sign in instead, or reset your password.", "email");
 
   const passwordHash = await hashPassword(input.password);
-  try {
+  for (let attempt = 0; ; attempt++) try {
     const out = await db.transaction(async (tx) => {
       const [u] = await tx.insert(users).values({ email, passwordHash, fullName: input.fullName.trim(), phone: normalizePhone(input.phone), status: "pending_verification" }).returning({ id: users.id });
       await tx.insert(sellerProfiles).values({ userId: u.id, district: input.district ?? null, termsAcceptedAt: now, termsVersion: TERMS_VERSION });
@@ -195,7 +234,8 @@ export async function registerSeller(db: Db, input: SellerSignup, ctx: Ctx, opts
   } catch (e) {
     // Unique violations from a concurrent sign-up with the same email or handle.
     const msg = String((e as { cause?: { message?: string } }).cause?.message ?? (e as Error).message);
-    if (msg.includes("shops_handle_uq")) return fail("handle_taken", "That shop link is taken. Try another.", "handle");
+    if (msg.includes("shops_handle_uq") && attempt < 2) { handle = await makeHandle(db, `${input.shopName} ${randomToken(4)}`); continue; } // taken a moment ago
+    if (msg.includes("shops_handle_uq")) return fail("handle_taken", "We couldn't make a link for that shop name. Try a slightly different name.", "shopName");
     if (msg.includes("users_email_uq")) return fail("email_taken", "An account with this email already exists.", "email");
     throw e;
   }

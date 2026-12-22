@@ -31,7 +31,7 @@ function SaveBar({ dirty, onSaved }: { dirty: boolean; onSaved: () => void }) {
   }, [s]);
   return (
     <div className="ms-save" ref={ref} data-dirty={dirty}>
-      <p role={s.error ? "alert" : "status"} data-bad={!!s.error}>{s.error ? s.error : dirty ? "You have changes to save." : s.done ? "Saved. Your shop page is updated." : "Everything is saved."}</p>
+      <p role={s.error ? "alert" : "status"} data-bad={!!s.error}>{s.error ? s.error : dirty ? "You have changes to save." : s.done ? (s.code?.startsWith("moved:") ? `Saved. Your shop link is now /s/${s.code.slice(6)}. Old links still open your shop.` : "Saved. Your shop page is updated.") : "Everything is saved."}</p>
       <button className="s-btn s-btn--ink" type="submit"><Icon id="check" size={16} /> Save shop details</button>
     </div>
   );

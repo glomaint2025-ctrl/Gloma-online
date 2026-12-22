@@ -89,7 +89,7 @@ beforeAll(async () => {
   ({ owner: ownerC, org: orgC } = await supplierOrg("c@p5.test", "Supplier C"));
   watch = await product(ownerA, orgA, "Smart Watch", "SW-1", LKR(2000), 100, LKR(3900));
   lamp = await product(ownerC, orgC, "Desk Lamp", "DL-1", LKR(1000), 10, LKR(1800));
-  const r = await registerSeller(db, { fullName: "Seller B", email: "b@p5.test", phone: "0771234567", password: "seller pass 1", shopName: "Shop B", handle: "seller-b", district: "Kandy", acceptTerms: true }, ctx, { autoApprove: false, appUrl: APP });
+  const r = await registerSeller(db, { fullName: "Seller B", email: "b@p5.test", phone: "0771234567", password: "seller pass 1", shopName: "Seller B", handle: "seller-b", district: "Kandy", acceptTerms: true }, ctx, { autoApprove: false, appUrl: APP });
   if (!r.ok) throw new Error(r.code);
   await admin.reviewShop(db, adminA, r.value.shopId, "approve", null, ctx);
   sellerB = { userId: r.value.userId, grants: await grantsOf(db, r.value.userId) }; shopB = r.value.shopId;

@@ -12,7 +12,7 @@ import { createHmac, randomInt } from "node:crypto";
 import { and, asc, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import type { Db } from "../db/open";
 import {
-  courierEvents, courierProviders, fulfilmentGroups, inventoryBalances, orderEvents, orderFinancials, orderItems, orders, organizations, platformSettings, productVariants, products,
+  shopHandleAliases, courierEvents, courierProviders, fulfilmentGroups, inventoryBalances, orderEvents, orderFinancials, orderItems, orders, organizations, platformSettings, productVariants, products,
   shipments, shopListings, shops, stockMovements, stockReservations, userRoles, users, warehouses,
 } from "../db/schema";
 import { audit, queueEmail, type Ctx } from "../auth/service";
@@ -95,7 +95,12 @@ export async function priceLines(db: Db, lines: readonly CartLineInput[], opts: 
   }
   const handles = [...new Set(lines.map((l) => l.shop).filter((h): h is string => !!h))];
   const shopRows = handles.length ? await db.select().from(shops).where(and(inArray(shops.handle, handles), eq(shops.status, "approved"))) : [];
-  const catalogues = new Map(await Promise.all(shopRows.map(async (s) => [s.handle, { shop: s, entries: await shopCatalogue(db, s.id) }] as const)));
+  // A cart from before a shop was renamed carries its old link: find the shop through its earlier links.
+  const missing = handles.filter((h) => !shopRows.some((s) => s.handle === h));
+  const aliasRows = missing.length ? await db.select({ handle: shopHandleAliases.handle, shop: shops }).from(shopHandleAliases)
+    .innerJoin(shops, eq(shops.id, shopHandleAliases.shopId)).where(and(inArray(shopHandleAliases.handle, missing), eq(shops.status, "approved"))) : [];
+  const catalogues = new Map(await Promise.all([...shopRows.map((s) => [s.handle, s] as const), ...aliasRows.map((a) => [a.handle, a.shop] as const)]
+    .map(async ([h, s]) => [h, { shop: s, entries: await shopCatalogue(db, s.id) }] as const)));
   const ownVariants = lines.filter((l) => opts.direct && l.shop === null).map((l) => l.variantId);
   const ownProducts = ownVariants.length ? await db.select({ productId: productVariants.productId }).from(productVariants).where(inArray(productVariants.id, ownVariants)) : [];
   const own = ownProducts.length ? await marketplaceCatalogue(db, { productIds: [...new Set(ownProducts.map((p) => p.productId))] }) : [];

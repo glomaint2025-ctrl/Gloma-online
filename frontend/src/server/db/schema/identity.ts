@@ -105,6 +105,13 @@ export const shops = pgTable("shops", {
   check("shops_handle_format", sql`${t.handle} ~ '^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$'`),
 ]);
 
+/** A shop's earlier links. Kept so shared links still open the shop after a rename, and so nobody else can take them. */
+export const shopHandleAliases = pgTable("shop_handle_aliases", {
+  handle: text("handle").primaryKey(),
+  shopId: uuid("shop_id").notNull().references(() => shops.id, { onDelete: "cascade" }),
+  createdAt: created(),
+}, (t) => [index("shop_handle_aliases_shop_idx").on(t.shopId)]);
+
 /** A role granted to a user, optionally scoped to one organisation or one shop. */
 export const userRoles = pgTable("user_roles", {
   id: uuid("id").primaryKey().defaultRandom(),

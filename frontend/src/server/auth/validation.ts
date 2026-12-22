@@ -23,7 +23,7 @@ export const sellerSignupSchema = z.object({
   phone: phoneSchema,
   password: passwordSchema,
   shopName: z.string().trim().min(3, "Shop names need at least 3 characters.").max(60),
-  handle: handleSchema,
+  handle: z.string().optional(), // made by the server from the shop name
   district: z.enum(DISTRICTS, { error: "Choose your district." }),
   acceptTerms: z.literal(true, { error: "Please accept the reseller terms to continue." }),
 });

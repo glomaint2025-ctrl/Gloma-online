@@ -56,7 +56,7 @@ export function TimeColumns({ data, unit, title, when }: { data: Bar[]; unit: Un
           </g>
           {data.map((d, i) => (
             <g key={i}>
-              {d.v > 0 && <path className={`bar${hi === i ? " is-on" : ""}`} d={path(i, d.v)} />}
+              {d.v > 0 && <path className={`bar${hi === i ? " is-on" : ""}`} d={path(i, d.v)} style={{ ["--i" as string]: i }} />}
               <rect className="hit" x={L + band * i} y={T} width={band} height={H - T - B} onMouseEnter={() => setHi(i)} onClick={() => setHi(i)} />
             </g>
           ))}
@@ -96,17 +96,17 @@ export function Pie({ rows, what }: { rows: { label: string; v: number }[]; what
     <div className="ov-pie" onMouseLeave={() => setHi(null)}>
       <svg viewBox="0 0 200 200" role="img" aria-label={`Pie chart of ${total} ${what}. ${rows.map((r) => `${r.label}: ${r.v}`).join(", ")}.`}>
         {parts.map((p, i) => p.v === 0 ? null : p.part === 1
-          ? <circle key={i} cx={100} cy={100} r={R} fill={p.color} onMouseEnter={() => setHi(i)} />
-          : <path key={i} className={dim(i)} fill={p.color} onMouseEnter={() => setHi(i)} d={`M100,100L${at(p.start, R)}A${R},${R} 0 ${p.part > 0.5 ? 1 : 0} 1 ${at(p.start + p.part, R)}Z`} />)}
+          ? <circle key={i} cx={100} cy={100} r={R} fill={p.color} onMouseEnter={() => setHi(i)} style={{ ["--i" as string]: i }} />
+          : <path key={i} className={dim(i)} fill={p.color} onMouseEnter={() => setHi(i)} style={{ ["--i" as string]: i }} d={`M100,100L${at(p.start, R)}A${R},${R} 0 ${p.part > 0.5 ? 1 : 0} 1 ${at(p.start + p.part, R)}Z`} />)}
         {parts.map((p, i) => {
           if (p.part < 0.08) return null; // no room inside; the list has it
           const [x, y] = p.part === 1 ? ["100", "100"] : at(p.start + p.part / 2, R * 0.66).split(",");
-          return <text key={i} x={x} y={y} fill="#081830">{share(p.v)}</text>;
+          return <text key={i} x={x} y={y} fill="#081830" style={{ ["--i" as string]: i }}>{share(p.v)}</text>;
         })}
       </svg>
       <ul>
         {parts.map((p, i) => (
-          <li key={i} className={hi === i ? "is-on" : undefined} onMouseEnter={() => setHi(i)}>
+          <li key={i} className={hi === i ? "is-on" : undefined} onMouseEnter={() => setHi(i)} style={{ ["--i" as string]: i }}>
             <i style={{ background: p.color }} aria-hidden="true" /><span>{p.label}</span><b>{p.v}</b><small>{share(p.v)}</small>
           </li>
         ))}

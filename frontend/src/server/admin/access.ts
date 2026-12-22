@@ -7,26 +7,28 @@ export type AdminNavItem = {
   label: string;
   icon: string;
   count?: number;
+  /** The top bar groups sections under a few menus; items without a group sit in the bar itself. */
+  group?: string;
 };
 
 const NAV_ITEMS: readonly (AdminNavItem & { permission: Permission; roles?: readonly Role[] })[] = [
   { href: "/admin", label: "Overview", icon: "dash", permission: "admin.access" },
   { href: "/admin/alerts", label: "Alerts", icon: "badge", permission: "orders.support" },
-  { href: "/admin/suppliers", label: "Suppliers", icon: "truck", permission: "suppliers.review" },
-  { href: "/admin/products", label: "Products", icon: "box", permission: "products.review" },
-  { href: "/admin/catalogue", label: "Catalogue", icon: "grid", permission: "products.review" },
-  { href: "/admin/categories", label: "Categories", icon: "tag", permission: "categories.manage" },
-  { href: "/admin/sellers", label: "Resellers", icon: "store", permission: "sellers.review" },
-  { href: "/admin/users", label: "Users", icon: "user", permission: "users.read" },
-  { href: "/admin/audit-logs", label: "Audit log", icon: "shield", permission: "audit.read" },
-  { href: "/admin/orders", label: "Orders", icon: "receipt", permission: "orders.support" },
-  { href: "/admin/warehouse", label: "Warehouse", icon: "home", permission: "orders.support" },
-  { href: "/admin/shipments", label: "Shipments", icon: "plane", permission: "orders.support" },
-  { href: "/admin/couriers", label: "Couriers", icon: "phone", permission: "couriers.manage" },
-  { href: "/admin/returns", label: "Returns", icon: "box", permission: "returns.manage" },
-  { href: "/admin/payouts", label: "Payouts", icon: "wallet", permission: "finance.read" },
-  { href: "/admin/integrations", label: "Integrations", icon: "grid", permission: "settings.manage" },
-  { href: "/admin/ai", label: "AI Insights", icon: "sparkle", permission: "admin.access", roles: ["super_admin", "platform_admin"] },
+  { group: "Catalogue", href: "/admin/suppliers", label: "Suppliers", icon: "truck", permission: "suppliers.review" },
+  { group: "Catalogue", href: "/admin/products", label: "Products", icon: "box", permission: "products.review" },
+  { group: "Catalogue", href: "/admin/catalogue", label: "Catalogue", icon: "grid", permission: "products.review" },
+  { group: "Catalogue", href: "/admin/categories", label: "Categories", icon: "tag", permission: "categories.manage" },
+  { group: "People", href: "/admin/sellers", label: "Resellers", icon: "store", permission: "sellers.review" },
+  { group: "People", href: "/admin/users", label: "Users", icon: "user", permission: "users.read" },
+  { group: "People", href: "/admin/audit-logs", label: "Audit log", icon: "shield", permission: "audit.read" },
+  { group: "Orders", href: "/admin/orders", label: "Orders", icon: "receipt", permission: "orders.support" },
+  { group: "Orders", href: "/admin/warehouse", label: "Warehouse", icon: "home", permission: "orders.support" },
+  { group: "Orders", href: "/admin/shipments", label: "Shipments", icon: "plane", permission: "orders.support" },
+  { group: "Orders", href: "/admin/couriers", label: "Couriers", icon: "phone", permission: "couriers.manage" },
+  { group: "Orders", href: "/admin/returns", label: "Returns", icon: "box", permission: "returns.manage" },
+  { group: "More", href: "/admin/payouts", label: "Payouts", icon: "wallet", permission: "finance.read" },
+  { group: "More", href: "/admin/integrations", label: "Integrations", icon: "grid", permission: "settings.manage" },
+  { group: "More", href: "/admin/ai", label: "AI Insights", icon: "sparkle", permission: "admin.access", roles: ["super_admin", "platform_admin"] },
 ];
 
 export function adminDashboardFor(grants: readonly Grant[]): AdminDashboard {

@@ -11,7 +11,7 @@ import { randomBytes, randomInt } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "../db/open";
 import { organizations, sellerProfiles, sessions, shops, userRoles, users, warehouses } from "../db/schema";
-import { audit, handleAvailable, invalidateAllSessions, TERMS_VERSION, type Ctx } from "../auth/service";
+import { audit, handleAvailable, invalidateAllSessions, makeHandle, TERMS_VERSION, type Ctx } from "../auth/service";
 import { BusinessError, need, type Actor } from "../auth/actor";
 import { hashPassword } from "../lib/crypto";
 import { isRole, STAFF_ROLES, type Role } from "../auth/rbac";
@@ -77,7 +77,8 @@ export async function changeUserRole(db: Db, actor: Actor, input: UserRoleChange
   if (creatingShop) {
     shopName = input.shopName?.trim() ?? "";
     if (shopName.length < 3 || shopName.length > 60) throw new BusinessError("Shop names need 3–60 characters.", "invalid", "shopName");
-    const parsedHandle = handleSchema.safeParse(input.handle);
+    // Left empty, the link is made from the shop name like a reseller's own sign-up.
+    const parsedHandle = input.handle?.trim() ? handleSchema.safeParse(input.handle) : { success: true as const, data: await makeHandle(db, shopName) };
     if (!parsedHandle.success) throw new BusinessError(parsedHandle.error.issues[0]?.message ?? "Choose a valid shop link.", "invalid", "handle");
     handle = parsedHandle.data;
     district = input.district?.trim() ?? "";
@@ -219,7 +220,7 @@ export async function createAccount(db: Db, actor: Actor, input: NewAccount, ctx
     }
   } else if (input.kind === "reseller") {
     if (input.shopName.trim().length < 3) throw new BusinessError("Shop names need at least 3 characters.", "invalid", "shopName");
-    const h = handleSchema.safeParse(input.handle);
+    const h = input.handle?.trim() ? handleSchema.safeParse(input.handle) : { success: true as const, data: await makeHandle(db, input.shopName) };
     if (!h.success) throw new BusinessError("Shop link: 3–40 letters, numbers or hyphens.", "invalid", "handle");
     if (!(await handleAvailable(db, h.data))) throw new BusinessError("That shop link is taken. Try another.", "handle_taken", "handle");
     handle = h.data;

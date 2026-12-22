@@ -2139,3 +2139,45 @@ button.ap-cover, .ap-x { cursor: pointer; }
 @keyframes rvSweep { from { --a: 0deg; } to { --a: 360deg; } }
 @media (max-width: 1000px) { .rv-grid--wide { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: no-preference) { .rv-donut__ring::before { animation: rvSweep 1.1s var(--ease) .3s both; } .rv-donut li { animation: sfFade .4s ease both; animation-delay: .5s; } }
+.cs-link { display: flex; align-items: center; gap: .7rem; }
+.cs-link > span { display: grid; min-width: 0; }
+.cs-link small { font-size: .74rem; color: var(--muted); font-family: inherit; }
+.cs-link b { font-family: var(--mono); font-size: .9rem; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.cs-link__busy { margin-left: auto; flex: none; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--rule-strong); border-top-color: var(--blue-700); animation: csSpin .7s linear infinite; }
+@keyframes csSpin { to { transform: rotate(360deg); } }
+.cs-link__note { display: flex; gap: .45rem; align-items: flex-start; font-size: .8rem; line-height: 1.45; color: var(--muted); }
+.cs-link__note svg { flex: none; margin-top: 2px; color: var(--good); }
+/* Grouped sections in the top bar (admin): a menu per group */
+.tn__grp { position: relative; }
+.tn__grpbtn { display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; padding: 0 .7rem; border: 0; border-radius: 13px; background: none; font: inherit; font-size: .88rem; font-weight: 500; color: var(--muted); white-space: nowrap; cursor: pointer; transition: color .2s, background-color .2s; }
+.tn__grpbtn svg { opacity: .75; }
+.tn__grpbtn svg:last-child { transition: transform .2s; }
+.tn__grpbtn:hover, .tn__grpbtn[aria-expanded="true"] { color: var(--ink); background: var(--paper-2); }
+.tn__grpbtn[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
+.tn__grpbtn[data-cur] { color: #fff; background: var(--ink); }
+.tn__grpbtn[data-cur] svg { opacity: 1; color: #f0ca7d; }
+.tn__drop { position: absolute; top: calc(100% + 10px); left: 50%; translate: -50% 0; z-index: 5; min-width: 230px; display: grid; gap: 2px; padding: .45rem; border-radius: 18px; background: #fff; border: 1px solid var(--rule); box-shadow: 0 26px 60px -24px rgba(8, 24, 48, .5); animation: tnDrop .18s ease-out; }
+.tn__drop a { display: flex; align-items: center; gap: .65rem; min-height: 44px; padding: 0 .7rem; border-radius: 12px; font-size: .9rem; font-weight: 500; color: var(--ink); }
+.tn__drop a:hover { background: var(--paper-2); }
+.tn__drop a[aria-current="page"] { background: rgba(240, 202, 125, .22); }
+.tn__drop .tn__count { margin-left: auto; }
+@keyframes tnDrop { from { opacity: 0; transform: translateY(-6px); } }
+.tn__pgrp { display: grid; gap: inherit; }
+.tn__pgrp > p { margin: .8rem .4rem .2rem; font-size: .7rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .tn__drop { animation: none; } }
+/* Admin overview: charts in dashboard cards, with motion */
+.ad-sales .ov-head { margin-top: .4rem; }
+.ad-sales .rv-grid { margin-bottom: 0; }
+.ad-total { font-size: clamp(1.5rem, 3vw, 1.9rem) !important; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.rv .ov-chart .bar { fill: #0f2950; transform-box: fill-box; transform-origin: 50% 100%; animation: ovGrow .8s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i, 0) * 22ms); }
+.rv .ov-chart .bar.is-on { fill: #d9a243; }
+@keyframes ovGrow { from { transform: scaleY(0); } }
+.rv .ov-pie path, .rv .ov-pie circle { transform-box: view-box; transform-origin: 100px 100px; animation: ovSlice .7s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i, 0) * 110ms); }
+.rv .ov-pie svg { animation: ovTurn 1.1s cubic-bezier(.2, .8, .2, 1) both; }
+.rv .ov-pie text { animation: ovFade .4s ease-out both; animation-delay: calc(.55s + var(--i, 0) * 110ms); }
+.rv .ov-pie li { animation: ovRise .45s ease-out both; animation-delay: calc(.2s + var(--i, 0) * 70ms); }
+@keyframes ovSlice { from { transform: scale(.4); opacity: 0; } }
+@keyframes ovTurn { from { transform: rotate(-80deg); } }
+@keyframes ovFade { from { opacity: 0; } }
+@keyframes ovRise { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .rv .ov-chart .bar, .rv .ov-pie path, .rv .ov-pie circle, .rv .ov-pie svg, .rv .ov-pie text, .rv .ov-pie li { animation: none; } }

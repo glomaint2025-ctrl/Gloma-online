@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import "@/styles/store.css";
-import PortalShell from "@/components/admin/PortalShell";
+import TopShell from "@/components/ui/TopShell";
 import { requirePermission } from "@/server/auth/session";
 import { STAFF_ROLES, hasPermission } from "@/server/auth/rbac";
 import { getDb } from "@/server/db/client";
@@ -13,12 +13,17 @@ export const metadata: Metadata = { title: { default: "Admin", template: "%s · 
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const auth = await requirePermission("admin.access", "/admin");
-  const roles = auth.grants.filter((g) => STAFF_ROLES.includes(g.role)).map((g) => g.role.replace(/_/g, " "));
+  const roles = [...new Set(auth.grants.filter((g) => STAFF_ROLES.includes(g.role)).map((g) => g.role.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase())))];
   const orderStaff = hasPermission(auth.grants, "orders.support");
   const db = await getDb();
   const [alerts, [pending]] = orderStaff ? await Promise.all([
     unreadAlertCount(db),
     db.select({ n: sql<number>`count(*)::int` }).from(orders).where(inArray(orders.status, ["pending_confirmation", "out_of_stock"])),
   ]) : [0, [{ n: 0 }]];
-  return <PortalShell area="Gloma Online admin" user={{ name: auth.user.fullName, email: auth.user.email }} roles={roles} nav={adminNavigationFor(auth.grants, { alerts, toApprove: pending.n })}>{children}</PortalShell>;
+  return (
+    <TopShell area="Gloma Online admin" root="/admin" place={{ name: "Admin", sub: roles.join(" · ") || undefined }}
+      user={{ name: auth.user.fullName, email: auth.user.email }} nav={adminNavigationFor(auth.grants, { alerts, toApprove: pending.n })}>
+      {children}
+    </TopShell>
+  );
 }

@@ -2,7 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, sql } from "drizzle-orm";
 import { testDb } from "../support/db";
 import type { Db } from "@/server/db/client";
-import { auditLogs, authTokens, emailOutbox, sessions, shops, userRoles, users } from "@/server/db/schema";
+import { auditLogs, authTokens, emailOutbox, sessions, shopHandleAliases, shops, userRoles, users } from "@/server/db/schema";
+import * as shopSvc from "@/server/marketplace/shop";
 import * as auth from "@/server/auth/service";
 import { homeFor } from "@/server/auth/rbac";
 import { hashPassword } from "@/server/lib/crypto";
@@ -38,12 +39,32 @@ describe("seller registration and email verification", () => {
     expect(roles).toEqual([expect.objectContaining({ role: "seller", shopId: s.id, organizationId: null })]);
   });
 
-  it("rejects a duplicate email and a taken or reserved handle", async () => {
-    const dupEmail = await auth.registerSeller(db, signup({ handle: "other-shop" }), ctx(), { autoApprove: false, appUrl: APP });
+  it("rejects a duplicate email; makes the shop link itself from the name, never a taken or reserved one", async () => {
+    const dupEmail = await auth.registerSeller(db, signup({ shopName: "Other Shop" }), ctx(), { autoApprove: false, appUrl: APP });
     expect(dupEmail.ok || dupEmail.code).toBe("email_taken");
-    const dupHandle = await auth.registerSeller(db, signup({ email: "x@example.test" }), ctx(), { autoApprove: false, appUrl: APP });
-    expect(dupHandle.ok || dupHandle.code).toBe("handle_taken");
+    // Same shop name: the next number. A typed link is ignored.
+    const same = await auth.registerSeller(db, signup({ email: "x@example.test", handle: "admin" }), ctx(), { autoApprove: false, appUrl: APP });
+    if (!same.ok) throw new Error(same.code);
+    const [s2] = await db.select().from(shops).where(eq(shops.id, same.value.shopId));
+    expect(s2.handle).toBe("test-shop-2");
     expect(await auth.handleAvailable(db, "admin")).toBe(false);
+    expect(await auth.makeHandle(db, "Admin")).not.toBe("admin");
+    expect(await auth.makeHandle(db, "  Nadee's Online Mart!! ")).toBe("nadee-s-online-mart");
+    expect(await auth.makeHandle(db, "මගේ කඩේ")).toBe("my-shop"); // no Latin letters: a plain link
+  });
+
+  it("a renamed shop gets a new link; the old one points to it and can't be taken by another shop", async () => {
+    const [s] = await db.select().from(shops).where(eq(shops.handle, "test-shop-2"));
+    const actor = { userId: s.ownerUserId, grants: await auth.grantsOf(db, s.ownerUserId) };
+    const base = { description: "", brandColor: "", contactPhone: "", whatsapp: "", contactEmail: "", facebookUrl: "", instagramUrl: "", tiktokUrl: "", returnPolicy: "", deliveryPolicy: "" };
+    expect(await shopSvc.updateShopSettings(db, actor, s.id, { ...base, name: "Test Shop" }, ctx())).toEqual({ handle: "test-shop-2", moved: false }); // same name: same link
+    expect(await shopSvc.updateShopSettings(db, actor, s.id, { ...base, name: "Lanka Gift Box" }, ctx())).toEqual({ handle: "lanka-gift-box", moved: true });
+    expect(await auth.movedHandle(db, "test-shop-2")).toBe("lanka-gift-box");
+    expect(await auth.handleAvailable(db, "test-shop-2")).toBe(false); // nobody else can take the old link
+    expect(await auth.handleAvailable(db, "test-shop-2", s.id)).toBe(true); // but the shop itself may go back to it
+    expect(await shopSvc.updateShopSettings(db, actor, s.id, { ...base, name: "Test Shop" }, ctx())).toEqual({ handle: "test-shop-2", moved: true });
+    expect(await auth.movedHandle(db, "lanka-gift-box")).toBe("test-shop-2");
+    expect(await db.select().from(shopHandleAliases).where(eq(shopHandleAliases.handle, "test-shop-2"))).toEqual([]);
   });
 
   it("blocks sign-in until Smarttime approves the shop and the email is verified; the link works once", async () => {

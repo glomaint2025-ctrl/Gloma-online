@@ -68,10 +68,11 @@ export async function saveShopSettingsAction(_: FormState, fd: FormData): Promis
     const keys = Object.keys(shop.shopSettingsSchema.shape) as (keyof shop.ShopSettings)[];
     const parsed = shop.shopSettingsSchema.safeParse(Object.fromEntries(keys.map((k) => [k, String(fd.get(k) ?? "")])));
     if (!parsed.success) return { error: "Check the highlighted fields.", fields: fieldErrors(parsed.error) };
-    await shop.updateShopSettings(await getDb(), actor, String(fd.get("shopId")), parsed.data, await requestCtx());
-    revalidatePath("/seller/shop");
+    const r = await shop.updateShopSettings(await getDb(), actor, String(fd.get("shopId")), parsed.data, await requestCtx());
+    revalidatePath("/seller", "layout");
     refresh(String(fd.get("handle") ?? ""));
-    return { done: true };
+    if (r.moved) refresh(r.handle);
+    return r.moved ? { done: true, code: `moved:${r.handle}` } : { done: true };
   });
 }
 

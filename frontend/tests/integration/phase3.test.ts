@@ -4,7 +4,7 @@ import { testDb } from "../support/db";
 import { approveAt } from "../support/approve";
 import type { Db } from "@/server/db/open";
 import { auditLogs, inventoryBalances, productImages, userRoles, users, warehouses } from "@/server/db/schema";
-import { grantsOf, registerSeller, type Ctx } from "@/server/auth/service";
+import { grantsOf, movedHandle, registerSeller, type Ctx } from "@/server/auth/service";
 import { AccessDenied, type Role } from "@/server/auth/rbac";
 import type { Actor } from "@/server/auth/actor";
 import * as supplier from "@/server/supplier/service";
@@ -29,7 +29,7 @@ async function staff(email: string, role: Role): Promise<Actor> {
   return { userId: u.id, grants: await grantsOf(db, u.id) };
 }
 async function seller(email: string, handle: string) {
-  const r = await registerSeller(db, { fullName: "Seller " + handle, email, phone: "0771234567", password: "seller pass 1", shopName: "Shop " + handle, handle, district: "Kandy", acceptTerms: true }, ctx, { autoApprove: false, appUrl: APP });
+  const r = await registerSeller(db, { fullName: "Seller " + handle, email, phone: "0771234567", password: "seller pass 1", shopName: handle.replace(/-/g, " "), handle, /* the link is made from the name */ district: "Kandy", acceptTerms: true }, ctx, { autoApprove: false, appUrl: APP });
   if (!r.ok) throw new Error(r.code);
   return { actor: { userId: r.value.userId, grants: await grantsOf(db, r.value.userId) } as Actor, shop: r.value.shopId };
 }
@@ -268,8 +268,11 @@ describe("shop settings", () => {
   const base: shopSvc.ShopSettings = { name: "Seller B Store", description: "Watches and more.", brandColor: "#123abc", contactPhone: "0771234567", whatsapp: "+94771234567", contactEmail: "hi@b.test", facebookUrl: "https://www.facebook.com/sellerb", instagramUrl: "", tiktokUrl: "", returnPolicy: "7 days, unused.", deliveryPolicy: "" };
 
   it("saves valid settings and records them", async () => {
-    await shopSvc.updateShopSettings(db, sellerB, shopB, base, ctx);
-    const shop = await market.publicShop(db, "seller-b");
+    // The new name moves the link; the old one is kept and points to it.
+    expect(await shopSvc.updateShopSettings(db, sellerB, shopB, base, ctx)).toEqual({ handle: "seller-b-store", moved: true });
+    expect(await market.publicShop(db, "seller-b")).toBeNull();
+    expect(await movedHandle(db, "seller-b")).toBe("seller-b-store");
+    const shop = await market.publicShop(db, "seller-b-store");
     expect(shop).toMatchObject({ name: "Seller B Store", brandColor: "#123abc", whatsapp: "+94771234567", facebookUrl: "https://www.facebook.com/sellerb", instagramUrl: null });
   });
 

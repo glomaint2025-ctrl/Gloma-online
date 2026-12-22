@@ -5,10 +5,11 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import Logo from "@/components/ui/Logo";
 import { ArrowRight, Icon } from "@/components/ui/Icons";
 import {
-  changePasswordAction, checkHandleAction, forgotPasswordAction, verifyEmailAction, registerSellerAction, resendVerificationAction, resetPasswordAction, signInAction, verifyMfaAction,
+  changePasswordAction, previewHandleAction, forgotPasswordAction, verifyEmailAction, registerSellerAction, resendVerificationAction, resetPasswordAction, signInAction, verifyMfaAction,
   type FormState,
 } from "@/server/auth/actions";
-import { DISTRICTS, emailSchema, handleSchema, passwordSchema, phoneSchema, slugifyHandle } from "@/server/auth/validation";
+import { DISTRICTS, emailSchema, passwordSchema, phoneSchema, slugifyHandle } from "@/server/auth/validation";
+import { site } from "@/config/site";
 
 export function AuthShell({ title, points, children }: { title: string; points: string[]; children: React.ReactNode }) {
   return (
@@ -105,9 +106,8 @@ export function CreateShop() {
   const [state, action, pending] = useActionState(registerSellerAction, empty);
   const [step, setStep] = useState(0);
   const [v, setV] = useState({ fullName: "", email: "", phone: "", password: "", shopName: "", handle: "", district: "" });
-  const [handleEdited, setHandleEdited] = useState(false);
   const [local, setLocal] = useState<Record<string, string>>({});
-  const [avail, setAvail] = useState<{ ok: boolean; message: string } | null>(null);
+  const [linkBusy, setLinkBusy] = useState(false);
   const errs = { ...(state.fields ?? {}), ...local };
   const top = useRef<HTMLDivElement>(null);
 
@@ -120,17 +120,21 @@ export function CreateShop() {
 
   const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const val = e.target.value;
-    setV((o) => ({ ...o, [k]: val, ...(k === "shopName" && !handleEdited ? { handle: slugifyHandle(val) } : {}) }));
-    setLocal((o) => { const n = { ...o }; delete n[k]; if (k === "shopName") delete n.handle; return n; });
-    if (k === "handle" || k === "shopName") setAvail(null);
+    setV((o) => ({ ...o, [k]: val }));
+    setLocal((o) => { const n = { ...o }; delete n[k]; return n; });
   };
 
-  // Live availability check for the shop link (debounced).
+  // The shop link is made from the name on the server; show the one it would give (debounced).
   useEffect(() => {
-    if (step !== 1 || !v.handle) return;
-    const t = setTimeout(() => { checkHandleAction(v.handle).then(setAvail).catch(() => setAvail(null)); }, 400);
+    if (step !== 1) return;
+    const name = v.shopName.trim();
+    if (name.length < 3) { setV((o) => ({ ...o, handle: "" })); return; }
+    setLinkBusy(true);
+    const t = setTimeout(() => {
+      previewHandleAction(name).then((r) => setV((o) => ({ ...o, handle: "handle" in r ? r.handle : slugifyHandle(name) }))).catch(() => {}).finally(() => setLinkBusy(false));
+    }, 350);
     return () => clearTimeout(t);
-  }, [v.handle, step]);
+  }, [v.shopName, step]);
 
   const go = (n: number) => { setStep(n); top.current?.scrollIntoView({ block: "start" }); };
 
@@ -145,8 +149,6 @@ export function CreateShop() {
   const next1 = () => {
     const e: Record<string, string> = {};
     if (v.shopName.trim().length < 3) e.shopName = "Shop names need at least 3 characters.";
-    const h = handleSchema.safeParse(v.handle); if (!h.success) e.handle = h.error.issues[0].message;
-    else if (avail && !avail.ok) e.handle = avail.message;
     if (!v.district) e.district = "Choose your district.";
     setLocal(e); if (!Object.keys(e).length) go(2);
   };
@@ -168,12 +170,14 @@ export function CreateShop() {
 
         <div style={{ display: step === 1 ? "grid" : "none", gap: "1rem" }}>
           <h1 style={{ marginTop: ".4rem" }}>Name your shop</h1>
-          <p>Customers see this name. The link is how they find you.</p>
+          <p>Customers see this name. We make your shop link from it.</p>
           <Field id="cs-shop" label="Shop name" error={errs.shopName}><input id="cs-shop" name="shopName" value={v.shopName} onChange={set("shopName")} placeholder="e.g. Nadee Online Mart" aria-invalid={!!errs.shopName} /></Field>
-          <Field id="cs-handle" label="Shop link" error={errs.handle} hint={avail ? <span style={{ color: avail.ok ? "var(--good)" : "var(--bad)" }}>{avail.message}</span> : "Letters, numbers and hyphens."}>
-            <input id="cs-handle" name="handle" value={v.handle} onChange={(e) => { setHandleEdited(true); set("handle")(e); }} aria-invalid={!!errs.handle} autoCapitalize="none" spellCheck={false} />
-          </Field>
-          <div className="s-linkprev"><Icon id="link" size={16} /> glomaonline.lk/s/{v.handle || "your-shop"}</div>
+          <div className="s-linkprev cs-link" aria-live="polite">
+            <Icon id="link" size={16} />
+            <span><small>Your shop link</small><b>{site.url.replace(/^https?:\/\//, "")}/s/{v.handle || "your-shop-name"}</b></span>
+            {linkBusy && <i className="cs-link__busy" aria-hidden="true" />}
+          </div>
+          <p className="cs-link__note"><Icon id="shield" size={14} /> Made from your shop name, so it is always clean and safe. If the name is taken we add a number. If you rename your shop later, the link follows and old links still work.</p>
           <div className="s-field">
             <label htmlFor="cs-district">District</label>
             <select id="cs-district" name="district" value={v.district} onChange={set("district")} aria-invalid={!!errs.district}>

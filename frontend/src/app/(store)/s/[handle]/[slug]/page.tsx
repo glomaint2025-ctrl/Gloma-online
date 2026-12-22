@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import EnterShop from "@/components/store/EnterShop";
 import ProductView from "@/components/store/ProductView";
-import { storefrontItem } from "@/server/marketplace/pages";
+import { shopMoved, storefrontItem } from "@/server/marketplace/pages";
 import { resellerShare } from "@/server/marketplace/viewer";
 import { site } from "@/config/site";
 
@@ -23,7 +23,11 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
 export default async function ShopProductPage({ params }: P) {
   const { handle, slug } = await params;
   const data = await storefrontItem(handle, slug);
-  if (!data) notFound();
+  if (!data) {
+    const to = await shopMoved(handle); // renamed shop: old product links keep working
+    if (to) permanentRedirect(`/s/${to}/${encodeURIComponent(slug)}`);
+    notFound();
+  }
   return (
     <>
       <EnterShop handle={data.shop.handle} name={data.shop.name} />
