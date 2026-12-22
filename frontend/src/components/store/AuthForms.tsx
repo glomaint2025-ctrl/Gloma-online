@@ -9,20 +9,13 @@ import {
   type FormState,
 } from "@/server/auth/actions";
 import { DISTRICTS, emailSchema, passwordSchema, phoneSchema, slugifyHandle } from "@/server/auth/validation";
-import { site } from "@/config/site";
+import { site, type AuthScene } from "@/config/site";
+import AuthArt from "./AuthArt";
 
-export function AuthShell({ title, points, children }: { title: string; points: string[]; children: React.ReactNode }) {
+export function AuthShell({ title, points, scene, children }: { title: string; points: string[]; scene?: AuthScene; children: React.ReactNode }) {
   return (
     <div className="s-auth">
-      <div className="s-auth__art">
-        <img src="/posters/seller.webp?v=2" alt="" />
-        <Link href="/" aria-label="Gloma Online home"><Logo tone="light" /></Link>
-        <div>
-          <h2>{title}</h2>
-          <ul>{points.map((p) => <li key={p}><Icon id="check" size={18} /> {p}</li>)}</ul>
-        </div>
-        <span className="s-label" style={{ color: "rgba(255,255,255,.6)" }}>Gloma Online · Shop for everyone</span>
-      </div>
+      <AuthArt title={title} points={points} scene={scene} />
       <main id="main" className="s-auth__panel">{children}</main>
     </div>
   );

@@ -16,7 +16,7 @@ export default async function MfaPage() {
   if (!auth.mfaPending) redirect(homeFor(auth.grants));
   const enroll = auth.user.mfaEnabledAt ? undefined : (await beginMfaEnrollment(await getDb(), auth.user.id, encryptionKey())) ?? undefined;
   return (
-    <AuthShell title="Staff accounts use two-step verification." points={["Protects payouts and customer data", "Works with any authenticator app", "Codes change every 30 seconds"]}>
+    <AuthShell scene="warehouse" title="Staff accounts use two-step verification." points={["Protects payouts and customer data", "Works with any authenticator app", "Codes change every 30 seconds"]}>
       <div className="s-auth__box">
         <p className="s-label">Two-step verification</p>
         <h1 style={{ marginTop: ".4rem" }}>{enroll ? "Set up your authenticator" : "Enter your code"}</h1>

@@ -5,7 +5,7 @@ export const metadata: Metadata = { title: "Create your own shop", description: 
 
 export default function CreateShopPage() {
   return (
-    <AuthShell title="Start selling online without the stock." points={["Your own shop link", "Products from 11 categories", "One-tap Facebook & WhatsApp sharing", "Cash on delivery for your customers"]}>
+    <AuthShell scene="seller" title="Start selling online without the stock." points={["Your own shop link", "Products from 11 categories", "One-tap Facebook & WhatsApp sharing", "Cash on delivery for your customers"]}>
       <CreateShop />
     </AuthShell>
   );

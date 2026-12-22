@@ -10,7 +10,7 @@ export default async function ChangePasswordPage() {
   if (!auth) redirect("/signin");
   if (auth.mfaPending) redirect("/signin/mfa");
   return (
-    <AuthShell title="One more step." points={["Only you know your password", "Gloma Online can never see it", "Signs out other devices"]}>
+    <AuthShell scene="deals" title="One more step." points={["Only you know your password", "Gloma Online can never see it", "Signs out other devices"]}>
       <ChangePassword forced={auth.user.mustChangePassword} />
     </AuthShell>
   );

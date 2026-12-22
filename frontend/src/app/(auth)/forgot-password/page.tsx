@@ -5,7 +5,7 @@ export const metadata: Metadata = { title: "Reset your password", robots: { inde
 
 export default function ForgotPasswordPage() {
   return (
-    <AuthShell title="Back into your shop in a minute." points={["Reset link by email", "Works for one hour", "Signs out other devices"]}>
+    <AuthShell scene="delivery" title="Back into your shop in a minute." points={["Reset link by email", "Works for one hour", "Signs out other devices"]}>
       <ForgotPassword />
     </AuthShell>
   );

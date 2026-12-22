@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Confirm your email", robots: { index
 export default async function VerifyEmailPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const { token, sent, email } = await searchParams;
   return (
-    <AuthShell title="One more step to open your account." points={["Confirm your email", "Wait for Gloma Online approval", "Sign in when approved"]}>
+    <AuthShell scene="dispatch" title="One more step to open your account." points={["Confirm your email", "Wait for Gloma Online approval", "Sign in when approved"]}>
       <div className="s-auth__box">
         <p className="s-label">Confirm your email</p>
         {token ? (

@@ -44,6 +44,16 @@ const clip = (name: string, heights: number[], opts: { portrait?: boolean; mp4Ma
   };
 };
 
+/** Footage behind the sign-in and sign-up pages, one scene per page. */
+export const authScenes = {
+  seller: clip("seller", [1440, 1080]),
+  warehouse: clip("warehouse", [1440, 1080]),
+  dispatch: clip("dispatch", [1440, 1080]),
+  delivery: clip("delivery", [1440, 1080]),
+  deals: clip("deals", [1440, 1080]),
+};
+export type AuthScene = keyof typeof authScenes;
+
 export const site = {
   name: "Gloma Online",
   url: (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3100").replace(/\/+$/, ""), // set to the final domain when you deploy
