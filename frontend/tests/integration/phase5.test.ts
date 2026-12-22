@@ -51,7 +51,7 @@ async function supplierOrg(email: string, name: string) {
 }
 async function product(owner: Actor, org: string, name: string, sku: string, cost: number, stock: number, recommended: number | null = null) {
   const id = (await catalog.createProduct(db, owner, org, { name, description: `${name} for the shipping tests, with enough words.`, categoryId: cat, dispatchDays: 2, variants: [{ sku, optionLabel: "", costCents: cost, recommendedCents: recommended }] }, ctx))!;
-  await db.insert(productImages).values({ productId: id, storageKey: `products/${sku}.webp`, contentType: "image/webp", width: 800, height: 800, bytes: 1000 });
+  await db.insert(productImages).values([0, 1, 2].map((k) => ({ productId: id, storageKey: `products/${sku}-${k}.webp`, contentType: "image/webp", width: 800, height: 800, bytes: 1000 , sortOrder: k })));
   await catalog.submitProduct(db, owner, id, ctx);
   await approveAt(db, adminA, id, ctx);
   const p = await catalog.getProduct(db, owner, id);

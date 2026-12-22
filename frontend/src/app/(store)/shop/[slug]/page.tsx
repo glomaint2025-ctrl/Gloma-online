@@ -9,6 +9,7 @@ import { getAuth } from "@/server/auth/session";
 import { getDb } from "@/server/db/client";
 import { loadSellable } from "@/server/marketplace/service";
 import { catalogueItem } from "@/server/marketplace/pages";
+import { productReviewSummary } from "@/server/reviews/service";
 import { resellerShare, viewerMayBrowse } from "@/server/marketplace/viewer";
 
 type P = { params: Promise<{ slug: string }> };
@@ -23,10 +24,11 @@ export default async function ProductPage({ params }: P) {
   if (!(await viewerMayBrowse())) return <CatalogueClosed next={/^[a-z0-9-]{1,80}$/.test(slug) ? `/shop/${slug}` : "/shop"} />;
   const data = await catalogueItem(slug);
   if (!data) notFound();
-  const [auth, reseller, [full]] = await Promise.all([getAuth(), resellerShare(slug), loadSellable(await getDb(), { slug })]);
+  const db = await getDb();
+  const [auth, reseller, [full], reviews] = await Promise.all([getAuth(), resellerShare(slug), loadSellable(db, { slug }), productReviewSummary(db, data.item.id)]);
   const [shop] = await sellerShops(auth!);
   return (
-    <ProductView p={data.item} related={data.related} back={{ href: "/shop", label: "Catalogue" }} supplier={data.supplier} reseller={reseller}
+    <ProductView p={data.item} related={data.related} back={{ href: "/shop", label: "Catalogue" }} supplier={data.supplier} reseller={reseller} reviews={reviews}
       add={shop && full ? <ListingDialog mode="add" shopId={shop.id} handle={shop.handle} product={dialogProduct(full)} label="Add to my shop" /> : null} />
   );
 }

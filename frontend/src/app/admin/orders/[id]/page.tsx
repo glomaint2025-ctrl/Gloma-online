@@ -10,6 +10,7 @@ import { formatLkr } from "@/server/lib/money";
 import { fmtDateTime, PageHead } from "@/components/admin/ui";
 import { GroupPill, OrderPill, paymentLabel } from "@/components/orders/Pills";
 import OrderActions from "@/components/orders/OrderActions";
+import PaymentPanel from "@/components/orders/PaymentPanel";
 import Events from "@/components/orders/Events";
 import ShipmentPanel, { ShipmentSummary, TrackingHistory } from "@/components/orders/Shipment";
 import { activeProviders } from "@/server/logistics/service";
@@ -49,6 +50,7 @@ export default async function AdminOrder({ params }: { params: Promise<{ id: str
       {status === "cancelled" && <div className="o-warn" style={{ marginBottom: "1rem" }}>Cancelled: {o.cancelReason}</div>}
       <div className="o-grid">
         <div style={{ display: "grid", gap: "1.2rem" }}>
+          <PaymentPanel o={o} staff={support} />
           <section className="o-card" aria-labelledby="i-h">
             <h2 id="i-h">Products</h2>
             <div className="p-scroll" style={{ border: 0 }}><table className="p-table">

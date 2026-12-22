@@ -4,7 +4,7 @@
  * changes to products, listings or pricing rules never change an existing order.
  */
 import { sql } from "drizzle-orm";
-import { bigint, bigserial, check, index, integer, jsonb, pgEnum, pgTable, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { bigint, bigserial, boolean, check, index, integer, jsonb, pgEnum, pgTable, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { organizations, shops, users } from "./identity";
 import { productVariants, products, warehouses } from "./catalog";
 import { pricingRules, shopListings } from "./marketplace";
@@ -24,8 +24,11 @@ export const orderStatus = pgEnum("order_status", [
 export const paymentStatus = pgEnum("payment_status", [
   "pending_payment", "authorized", "paid", "failed", "refunded", "partially_refunded", "cod_awaiting_collection", "cod_collected", "cod_reconciled",
 ]);
-/** Only cash on delivery is offered; other methods need a provider decision and credentials. */
-export const paymentMethod = pgEnum("payment_method", ["cod"]);
+/**
+ * Shoppers pay cash on delivery. A reseller ordering for themselves may instead pay up front from their earnings
+ * ("balance") or by bank transfer with a slip Gloma Online checks ("bank_transfer"); the courier then collects nothing.
+ */
+export const paymentMethod = pgEnum("payment_method", ["cod", "balance", "bank_transfer"]);
 export const salesChannel = pgEnum("sales_channel", ["marketplace", "shop", "facebook", "whatsapp", "instagram", "tiktok", "phone", "offline"]);
 export const fulfilmentStatus = pgEnum("fulfilment_status", [
   "pending", "stock_reserved", "processing", "packed", "ready_for_dispatch", "dispatched", "cancelled",
@@ -63,6 +66,12 @@ export const orders = pgTable("orders", {
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "restrict" }), // seller for manual orders
   cancelReason: text("cancel_reason"),
   holdReason: text("hold_reason"),
+  // Bank transfer by the reseller: the slip (private file), their reference, and who at Gloma Online checked it.
+  paymentSlipKey: text("payment_slip_key"),
+  paymentSlipType: text("payment_slip_type"),
+  paymentReference: text("payment_reference"),
+  paymentCheckedBy: uuid("payment_checked_by").references(() => users.id, { onDelete: "set null" }),
+  paymentCheckedAt: ts("payment_checked_at"),
   placedAt: created(),
   confirmedAt: ts("confirmed_at"),
   cancelledAt: ts("cancelled_at"),
@@ -204,4 +213,27 @@ export const adminAlerts = pgTable("admin_alerts", {
 }, (t) => [
   index("admin_alerts_created_idx").on(t.createdAt),
   index("admin_alerts_unread_idx").on(t.readAt),
+]);
+
+/**
+ * Product reviews by customers whose order was delivered: one per item bought. The track-order link is the proof of
+ * purchase. Staff can hide a review; hidden ones are never shown.
+ */
+export const productReviews = pgTable("product_reviews", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  productId: uuid("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+  orderId: uuid("order_id").notNull().references(() => orders.id, { onDelete: "cascade" }),
+  orderItemId: uuid("order_item_id").notNull().references(() => orderItems.id, { onDelete: "cascade" }),
+  shopId: uuid("shop_id").references(() => shops.id, { onDelete: "set null" }),
+  rating: integer("rating").notNull(),
+  body: text("body").notNull().default(""),
+  author: text("author").notNull(), // first name and initial, from the order
+  hidden: boolean("hidden").notNull().default(false),
+  hiddenBy: uuid("hidden_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: created(),
+}, (t) => [
+  uniqueIndex("product_reviews_item_uq").on(t.orderItemId),
+  index("product_reviews_product_idx").on(t.productId, t.createdAt),
+  check("product_reviews_rating", sql`${t.rating} BETWEEN 1 AND 5`),
+  check("product_reviews_body", sql`char_length(${t.body}) <= 1000`),
 ]);

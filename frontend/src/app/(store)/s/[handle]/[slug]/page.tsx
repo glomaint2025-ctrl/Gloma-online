@@ -5,6 +5,8 @@ import ProductView from "@/components/store/ProductView";
 import { shopMoved, storefrontItem } from "@/server/marketplace/pages";
 import { resellerShare } from "@/server/marketplace/viewer";
 import { site } from "@/config/site";
+import { getDb } from "@/server/db/client";
+import { productReviewSummary } from "@/server/reviews/service";
 
 type P = { params: Promise<{ handle: string; slug: string }> };
 
@@ -31,7 +33,7 @@ export default async function ShopProductPage({ params }: P) {
   return (
     <>
       <EnterShop handle={data.shop.handle} name={data.shop.name} />
-      <ProductView reseller={await resellerShare(data.item.slug)} p={data.item} related={data.related} back={{ href: `/s/${handle}`, label: data.shop.name }} />
+      <ProductView reseller={await resellerShare(data.item.slug)} reviews={await productReviewSummary(await getDb(), data.item.id)} p={data.item} related={data.related} back={{ href: `/s/${handle}`, label: data.shop.name }} />
     </>
   );
 }

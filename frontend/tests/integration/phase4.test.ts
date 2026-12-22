@@ -3,7 +3,7 @@ import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { testDb } from "../support/db";
 import { approveAt } from "../support/approve";
 import type { Db } from "@/server/db/open";
-import { adminAlerts, emailOutbox, inventoryBalances, orderEvents, orderFinancials, orders, productImages, stockMovements, stockReservations, userRoles, users, warehouses } from "@/server/db/schema";
+import { ledgerEntries, platformSettings, productReviews, orderItems, adminAlerts, emailOutbox, inventoryBalances, orderEvents, orderFinancials, orders, productImages, stockMovements, stockReservations, userRoles, users, warehouses } from "@/server/db/schema";
 import { grantsOf, registerSeller, type Ctx } from "@/server/auth/service";
 import { AccessDenied, type Role } from "@/server/auth/rbac";
 import type { Actor } from "@/server/auth/actor";
@@ -47,7 +47,7 @@ async function supplierOrg(email: string, name: string) {
 }
 async function product(owner: Actor, org: string, name: string, sku: string, cost: number, stock: number, recommended: number | null = null) {
   const id = (await catalog.createProduct(db, owner, org, { name, description: `${name} for the order tests, with enough words.`, categoryId: cat, dispatchDays: 2, variants: [{ sku, optionLabel: "", costCents: cost, recommendedCents: recommended }] }, ctx))!;
-  await db.insert(productImages).values({ productId: id, storageKey: `products/${sku}.webp`, contentType: "image/webp", width: 800, height: 800, bytes: 1000 });
+  await db.insert(productImages).values([0, 1, 2].map((k) => ({ productId: id, storageKey: `products/${sku}-${k}.webp`, contentType: "image/webp", width: 800, height: 800, bytes: 1000 , sortOrder: k })));
   await catalog.submitProduct(db, owner, id, ctx);
   await approveAt(db, adminA, id, ctx);
   const p = await catalog.getProduct(db, owner, id);
@@ -417,5 +417,84 @@ describe("Smarttime's own warehouse", () => {
     await svc.confirmOrder(db, supportA, id, ctx, { [g.id]: "supplier" });
     expect(await balance(item.variantId)).toMatchObject({ onHand: 5, reserved: 3 });
     await svc.cancelOrder(db, adminA, id, "test cleanup", ctx);
+  });
+});
+
+describe("resellers paying for their own orders, stock limits and reviews", () => {
+  const base = { channel: "phone" as const, customer, sellerNote: null };
+  const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64, 1)]);
+  const avail = async () => Number((await db.select({ n: sql<number>`coalesce(sum(${ledgerEntries.amountCents}),0)::bigint` }).from(ledgerEntries)
+    .where(and(eq(ledgerEntries.ownerType, "shop"), eq(ledgerEntries.ownerId, shopB), eq(ledgerEntries.bucket, "available"))))[0].n);
+
+  it("paying from earnings needs enough balance, takes it once, collects nothing at the door, and gives it back on cancel", async () => {
+    const line = [{ variantId: watch.variantId, qty: 1, priceCents: LKR(2200) }];
+    const start = await avail();
+    await expect(svc.createManualOrder(db, sellerB, shopB, { ...base, idempotencyKey: key(), lines: line, payment: { method: "balance" } }, SECRET, ctx)).rejects.toThrow(/earnings balance is/);
+    await db.insert(ledgerEntries).values({ ownerType: "shop", ownerId: shopB, bucket: "available", kind: "adjustment", amountCents: LKR(10000) });
+    const k = key();
+    const o = await svc.createManualOrder(db, sellerB, shopB, { ...base, idempotencyKey: k, lines: line, payment: { method: "balance" } }, SECRET, ctx);
+    expect(o).toMatchObject({ paymentMethod: "balance", paymentStatus: "paid", codAmountCents: 0, totalCents: LKR(2200) });
+    // the same submission again doesn't charge twice
+    await svc.createManualOrder(db, sellerB, shopB, { ...base, idempotencyKey: k, lines: line, payment: { method: "balance" } }, SECRET, ctx);
+    expect(await avail()).toBe(start + LKR(10000) - LKR(2200));
+    await svc.confirmOrder(db, adminA, o.id, ctx);
+    expect((await orderById(o.id)).paymentStatus).toBe("paid");
+    await svc.cancelOrder(db, adminA, o.id, "Customer changed mind", ctx);
+    expect(await avail()).toBe(start + LKR(10000));
+    expect((await orderById(o.id)).paymentStatus).toBe("refunded");
+  });
+
+  it("a bank slip must be a real file; the order waits for staff to accept it; turning it down cancels", async () => {
+    const line = [{ variantId: watch.variantId, qty: 1, priceCents: LKR(2200) }];
+    await expect(svc.createManualOrder(db, sellerB, shopB, { ...base, idempotencyKey: key(), lines: line, payment: { method: "bank_transfer", slip: Buffer.from("<html>"), reference: null } }, SECRET, ctx)).rejects.toThrow(/PDF, JPG or PNG/);
+    const a = await svc.createManualOrder(db, sellerB, shopB, { ...base, idempotencyKey: key(), lines: line, payment: { method: "bank_transfer", slip: PNG, reference: "TRX-1" } }, SECRET, ctx);
+    expect(a).toMatchObject({ paymentMethod: "bank_transfer", paymentStatus: "pending_payment", codAmountCents: 0, paymentReference: "TRX-1" });
+    await expect(svc.confirmOrder(db, adminA, a.id, ctx)).rejects.toThrow(/bank slip first/);
+    await expect(svc.checkPayment(db, sellerB, a.id, "accept", "", ctx)).rejects.toBeInstanceOf(AccessDenied);
+    expect(await svc.paymentSlip(db, sellerC, a.id).catch((e) => e)).toBeInstanceOf(AccessDenied);
+    expect((await svc.paymentSlip(db, sellerB, a.id))?.key).toBeTruthy();
+    await svc.checkPayment(db, supportA, a.id, "accept", "", ctx);
+    await expect(svc.checkPayment(db, supportA, a.id, "accept", "", ctx)).rejects.toThrow(/already been checked/);
+    await svc.confirmOrder(db, adminA, a.id, ctx);
+    const b = await svc.createManualOrder(db, sellerB, shopB, { ...base, idempotencyKey: key(), lines: line, payment: { method: "bank_transfer", slip: PNG, reference: null } }, SECRET, ctx);
+    await expect(svc.checkPayment(db, supportA, b.id, "reject", "", ctx)).rejects.toThrow(/Say why/);
+    await svc.checkPayment(db, supportA, b.id, "reject", "No money in the account", ctx);
+    expect(await orderById(b.id)).toMatchObject({ status: "cancelled", paymentStatus: "failed" });
+    expect(await db.select().from(platformSettings).where(eq(platformSettings.key, "payment.bank_details"))).toHaveLength(0);
+    await expect(svc.setBankDetails(db, supportA, { bank: "BOC", branch: "", name: "Gloma", number: "1234" }, ctx)).rejects.toBeInstanceOf(AccessDenied);
+    await svc.setBankDetails(db, adminA, { bank: "BOC", branch: "Kandy", name: "Gloma Online", number: "1234 5678" }, ctx);
+    expect(await svc.bankDetails(db)).toMatchObject({ bank: "BOC", number: "1234 5678" });
+  });
+
+  it("a shop can show less stock than the supplier has; orders over the limit are refused", async () => {
+    const l = (await market.myListings(db, sellerB, shopB)).find((x) => x.listing.productId === watch.id)!;
+    await market.updateListing(db, sellerB, l.listing.id, { prices: [{ variantId: watch.variantId, priceCents: LKR(4000) }], stockLimit: 2 }, ctx);
+    const opt = (await svc.manualOrderOptions(db, sellerB, shopB)).find((o) => o.variantId === watch.variantId)!;
+    expect(opt.stock).toBe(2);
+    await expect(svc.createManualOrder(db, sellerB, shopB, { ...base, idempotencyKey: key(), lines: [{ variantId: watch.variantId, qty: 3, priceCents: LKR(4000) }] }, SECRET, ctx)).rejects.toThrow(/Not enough stock/);
+    await market.updateListing(db, sellerB, l.listing.id, { prices: [{ variantId: watch.variantId, priceCents: LKR(4000) }], stockLimit: null }, ctx);
+    expect((await svc.manualOrderOptions(db, sellerB, shopB)).find((o) => o.variantId === watch.variantId)!.stock).toBeGreaterThan(2);
+  });
+
+  it("only a customer with a delivered order reviews it; staff can hide reviews", async () => {
+    const reviews = await import("@/server/reviews/service");
+    const r = await checkout([{ shop: "seller-b", variantId: watch.variantId, qty: 1, shownCents: LKR(4000) }]);
+    const [item] = await db.select().from(orderItems).where(eq(orderItems.orderId, r.orderIds[0]));
+    await expect(reviews.submitReview(db, r.key, { itemId: item.id, rating: 5, body: "great" }, ctx)).rejects.toThrow(/once your order is delivered/);
+    expect(await reviews.reviewableItems(db, r.key)).toHaveLength(0);
+    await db.update(orders).set({ status: "delivered" }).where(eq(orders.id, r.orderIds[0]));
+    await expect(reviews.submitReview(db, "x".repeat(32), { itemId: item.id, rating: 5, body: "" }, ctx)).rejects.toThrow(/isn't valid/);
+    await expect(reviews.submitReview(db, r.key, { itemId: item.id, rating: 6, body: "" }, ctx)).rejects.toThrow(/1 to 5/);
+    await reviews.submitReview(db, r.key, { itemId: item.id, rating: 4, body: "  Nice\u0000 watch  " }, ctx);
+    await reviews.submitReview(db, r.key, { itemId: item.id, rating: 5, body: "Love it" }, ctx); // changes, not a second review
+    let sum = await reviews.productReviewSummary(db, watch.id);
+    expect(sum).toMatchObject({ count: 1, average: 5 });
+    expect(sum.list[0]).toMatchObject({ author: "Kamal P.", body: "Love it" });
+    const [rv] = await db.select().from(productReviews).where(eq(productReviews.orderItemId, item.id));
+    await expect(reviews.setReviewHidden(db, sellerB, rv.id, true, ctx)).rejects.toBeInstanceOf(AccessDenied);
+    await reviews.setReviewHidden(db, adminA, rv.id, true, ctx);
+    sum = await reviews.productReviewSummary(db, watch.id);
+    expect(sum.count).toBe(0);
+    await expect(reviews.submitReview(db, r.key, { itemId: item.id, rating: 1, body: "x" }, ctx)).rejects.toThrow(/removed/);
   });
 });

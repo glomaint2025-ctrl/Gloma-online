@@ -38,7 +38,7 @@ async function approvedProduct(name: string, sku: string, cost: number, opts: { 
     name, description: `${name} for the acceptance test, with enough words.`, categoryId: opts.categoryId ?? kettles,
     variants: [{ sku, optionLabel: "", costCents: cost, recommendedCents: opts.recommended ?? null, minPriceCents: opts.min ?? null }],
   }, ctx))!;
-  await db.insert(productImages).values({ productId: id, storageKey: `products/${sku.toLowerCase()}.webp`, contentType: "image/webp", width: 800, height: 800, bytes: 1000 });
+  await db.insert(productImages).values([0, 1, 2].map((k) => ({ productId: id, storageKey: `products/${sku.toLowerCase()}-${k}.webp`, contentType: "image/webp", width: 800, height: 800, bytes: 1000 , sortOrder: k })));
   await catalog.submitProduct(db, owner, id, ctx);
   await approveAt(db, adminA, id, ctx);
   const p = await catalog.getProduct(db, owner, id);
@@ -77,7 +77,7 @@ describe("company prices set when approving", () => {
       name: "Glass Kettle", description: "Glass kettle for the acceptance test, with enough words.", categoryId: kettles,
       variants: [{ sku: "GK-1", optionLabel: "", costCents: LKR(3000), recommendedCents: LKR(5000) }],
     }, ctx))!;
-    await db.insert(productImages).values({ productId: id, storageKey: "products/gk-1.webp", contentType: "image/webp", width: 800, height: 800, bytes: 1000 });
+    await db.insert(productImages).values([0, 1, 2].map((k) => ({ productId: id, storageKey: `products/gk-${k}.webp`, contentType: "image/webp" as const, width: 800, height: 800, bytes: 1000, sortOrder: k })));
     await catalog.submitProduct(db, owner, id, ctx);
     const [v] = (await catalog.getProduct(db, owner, id))!.variants;
     await expect(catalog.reviewProduct(db, adminA, id, "approve", null, ctx)).rejects.toThrow(/company price/);

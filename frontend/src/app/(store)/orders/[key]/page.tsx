@@ -8,6 +8,8 @@ import { customerOrders } from "@/server/orders/service";
 import { customerStep, ORDER_LABEL } from "@/server/orders/machine";
 import { formatLkr } from "@/server/lib/money";
 import { SHIPMENT_LABEL } from "@/server/logistics/shipping";
+import { reviewableItems } from "@/server/reviews/service";
+import ReviewItems from "@/components/store/ReviewItems";
 
 // The address holds the customer's private key: never indexed, never sent to other sites as a referrer.
 export const metadata: Metadata = { title: "Your order", robots: { index: false, follow: false }, referrer: "no-referrer" };
@@ -21,9 +23,11 @@ const wa = (n: string) => (n.startsWith("+") ? n.slice(1) : `94${n.slice(1)}`);
 
 export default async function CustomerOrder({ params }: { params: Promise<{ key: string }> }) {
   const { key } = await params;
-  const list = await customerOrders(await getDb(), key);
+  const db = await getDb();
+  const list = await customerOrders(db, key);
   if (!list.length) notFound();
-  const total = list.reduce((s, o) => s + o.totalCents, 0);
+  const toReview = list.some((o) => o.status === "delivered" || o.status === "completed") ? await reviewableItems(db, key) : [];
+  const total = list.reduce((s, o) => s + o.codCents, 0);
 
   const off = list.every((o) => CLOSED.includes(o.status));
   const now = Math.min(...list.map((o) => customerStep(o.status)));
@@ -39,12 +43,15 @@ export default async function CustomerOrder({ params }: { params: Promise<{ key:
           {list.every((o) => o.status === "cancelled") ? "This order was cancelled. You have nothing to pay."
             : off ? "This order is closed. Contact the seller if you have a question about it."
             : list.every((o) => o.status === "delivered" || o.status === "completed")
-            ? <>Delivered. You paid <b>{formatLkr(total)}</b> in cash on delivery.</>
-            : <>Pay <b>{formatLkr(total)}</b> in cash when it arrives. Keep this page: bookmark it to check on your order.</>}
+            ? (total > 0 ? <>Delivered. You paid <b>{formatLkr(total)}</b> in cash on delivery.</> : <>Delivered. It was already paid for.</>)
+            : total > 0 ? <>Pay <b>{formatLkr(total)}</b> in cash when it arrives. Keep this page: bookmark it to check on your order.</>
+            : <>It&apos;s already paid: nothing to pay at the door. Keep this page: bookmark it to check on your order.</>}
           {list.some((o) => o.status === "pending_confirmation") && " The reseller may call you on the number ending " + list[0].phoneEnd + " to confirm."}
         </p>
         <OrderTools reference={list.length === 1 ? list[0].reference : null} />
         </header>
+
+        {toReview.length > 0 && <ReviewItems access={key} items={toReview} />}
 
         {list.map((o) => {
           const step = customerStep(o.status);
@@ -68,7 +75,7 @@ export default async function CustomerOrder({ params }: { params: Promise<{ key:
                   <li key={n}><span>{i.qty} × {i.name}{i.option && ` · ${i.option}`}</span><span className="mono">{formatLkr(i.unitPriceCents * i.qty)}</span></li>
                 ))}
                 <li><span>Delivery</span><span className="mono">{o.deliveryChargeCents ? formatLkr(o.deliveryChargeCents) : "No charge"}</span></li>
-                <li className="total"><span>Cash on delivery</span><span className="mono">{formatLkr(o.totalCents)}</span></li>
+                <li className="total"><span>{o.codCents > 0 ? "Cash on delivery" : "Already paid"}</span><span className="mono">{formatLkr(o.codCents > 0 ? o.codCents : o.totalCents)}</span></li>
               </ul>
               {o.shipments.filter((s) => s.trackingNumber).map((s, i) => (
                 <div key={i} className="s-trk">

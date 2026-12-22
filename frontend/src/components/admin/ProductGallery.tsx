@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useDeferredValue, useMemo, useState } from "react";
 import { Icon } from "@/components/ui/Icons";
 import { lkr } from "./money";
+import SupplierStrip, { GroupHead, groupBy } from "./SupplierStrip";
 
 export type GalleryItem = {
   id: string; name: string; supplier: string; category: string | null; text: string; when: string | null;
@@ -25,20 +26,7 @@ export default function ProductGallery({ items }: { items: GalleryItem[] }) {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = items.filter((p) => (!supplier || p.supplier === supplier) && (!category || p.category === category) && words.every((w) => p.text.includes(w)));
   const filtered = !!(q || supplier || category);
-
-  return (
-    <>
-      <div className="gx-filters" role="search" aria-label="Filter products">
-        <label className="gx-search"><Icon id="search" size={18} /><span className="sr-only">Search products</span>
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, supplier, SKU" /></label>
-        {suppliers.length > 1 && <select aria-label="Supplier" value={supplier} onChange={(e) => setSupplier(e.target.value)}><option value="">All suppliers</option>{suppliers.map((s) => <option key={s}>{s}</option>)}</select>}
-        {categories.length > 1 && <select aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value)}><option value="">All categories</option>{categories.map((c) => <option key={c}>{c}</option>)}</select>}
-      </div>
-      <p className="gx-count" role="status">{filtered ? `${shown.length} of ${items.length}` : items.length} product{items.length === 1 ? "" : "s"}
-        {filtered && <button type="button" onClick={() => { setQ(""); setSupplier(""); setCategory(""); }}>Clear filters</button>}</p>
-      {shown.length === 0 ? <div className="p-empty">No products match these filters.</div> : (
-        <ul className="pg-grid">
-          {shown.map((p, i) => (
+  const card = (p: GalleryItem, i: number) => (
             <li key={p.id} className="sc">
               <div className="sc__img" style={{ background: p.cover?.tint ?? undefined }}>
                 {p.cover ? <img src={`/media/products/${p.cover.id}-sm.webp`} alt="" width={p.cover.width} height={p.cover.height} loading={i < 8 ? "eager" : "lazy"} decoding="async" /> : <Icon id="camera" size={30} />}
@@ -55,9 +43,27 @@ export default function ProductGallery({ items }: { items: GalleryItem[] }) {
                 </dl>
               </div>
             </li>
-          ))}
-        </ul>
-      )}
+  );
+
+  return (
+    <>
+      {suppliers.length > 1 && <SupplierStrip total={items.length} value={supplier} onChange={setSupplier}
+        suppliers={suppliers.map((n) => ({ key: n, name: n, count: items.filter((p) => p.supplier === n).length })).sort((a, b) => b.count - a.count)} />}
+      <div className="gx-filters" role="search" aria-label="Filter products">
+        <label className="gx-search"><Icon id="search" size={18} /><span className="sr-only">Search products</span>
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, supplier, SKU" /></label>
+        {categories.length > 1 && <select aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value)}><option value="">All categories</option>{categories.map((c) => <option key={c}>{c}</option>)}</select>}
+      </div>
+      <p className="gx-count" role="status">{filtered ? `${shown.length} of ${items.length}` : items.length} product{items.length === 1 ? "" : "s"}
+        {filtered && <button type="button" onClick={() => { setQ(""); setSupplier(""); setCategory(""); }}>Clear filters</button>}</p>
+      {shown.length === 0 ? <div className="p-empty">No products match these filters.</div> : supplier ? (
+        <ul className="pg-grid">{shown.map(card)}</ul>
+      ) : groupBy(shown, (p) => p.supplier, (p) => p.supplier).map((g) => (
+        <section key={g.key} className="ss2-sec">
+          <GroupHead name={g.name} count={g.items.length} onOnly={() => { setSupplier(g.key); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
+          <ul className="pg-grid">{g.items.map(card)}</ul>
+        </section>
+      ))}
     </>
   );
 }

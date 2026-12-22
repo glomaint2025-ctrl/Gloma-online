@@ -6,6 +6,7 @@ import { Icon } from "@/components/ui/Icons";
 import { smarttimeStockAction } from "@/server/admin/actions";
 import { ActionForm, FieldError } from "./ActionForm";
 import { lkr } from "./money";
+import SupplierStrip, { GroupHead, groupBy } from "./SupplierStrip";
 
 export type CatalogueItem = {
   id: string; name: string; supplierId: string; supplier: string; category: string | null; text: string;
@@ -90,16 +91,41 @@ export default function CatalogueBrowser({ items, suppliers, canStock, low, init
   if (sort === "price") shown.sort((a, b) => (a.retail ?? last) - (b.retail ?? last));
   if (sort === "stock") shown.sort((a, b) => total(a) - total(b));
   const filtered = !!(q || supplier || category || stock !== "all");
+  const card = (p: CatalogueItem) => {
+    const m = margin(p);
+    return (
+      <li key={p.id} className="gx-card">
+        <div className="gx-card__img" style={{ background: p.cover?.tint ?? undefined }}>
+          {p.cover ? <img src={`/media/products/${p.cover.id}-sm.webp`} alt="" width={p.cover.width} height={p.cover.height} loading="lazy" /> : <Icon id="camera" size={28} />}
+          <StockTag p={p} low={low} />
+        </div>
+        <div className="gx-card__body">
+          <p className="gx-card__meta">{p.category ?? "No category"} · {p.supplier}</p>
+          <h2 className="gx-card__name"><Link href={`/admin/products/${p.id}`}>{p.name}</Link></h2>
+          <p className="gx-card__price"><b>{price(p.retail)}</b>{m !== null && <span className="gx-gain">{lkr(m)} margin</span>}</p>
+          <dl className="gx-card__cells">
+            <div><dt>Supplier price</dt><dd>{lkr(p.cost)}</dd></div>
+            <div><dt>Company price</dt><dd>{price(p.company)}</dd></div>
+            <div><dt>Supplier stock</dt><dd>{p.supplierStock}</dd></div>
+            <div><dt>Our warehouse</dt><dd>{p.ourStock}</dd></div>
+          </dl>
+          {p.variants.length > 1 && <p className="gx-card__note">{p.variants.length} options; prices are for the cheapest.</p>}
+        </div>
+        {canStock && <StockForm p={p} />}
+      </li>
+    );
+  };
   const clear = () => { setQ(""); setSupplier(""); setCategory(""); setStock("all"); };
 
   return (
     <>
+      {suppliers.length > 1 && <SupplierStrip total={items.length} value={supplier} onChange={setSupplier}
+        suppliers={suppliers.map((x) => ({ key: x.id, name: x.name, count: items.filter((p) => p.supplierId === x.id).length })).filter((x) => x.count > 0 || x.key === supplier).sort((a, b) => b.count - a.count)} />}
       <div className="gx-bar">
         <div className="gx-filters" role="search" aria-label="Filter products">
           <label className="gx-search"><Icon id="search" size={18} /><span className="sr-only">Search products</span>
             <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, brand, category" /></label>
           <select aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value)}><option value="">All categories</option>{categories.map((c) => <option key={c}>{c}</option>)}</select>
-          <select aria-label="Supplier" value={supplier} onChange={(e) => setSupplier(e.target.value)}><option value="">All suppliers</option>{suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
           <select aria-label="Sort by" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>{SORTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
         </div>
         <div className="gx-chips">
@@ -114,34 +140,14 @@ export default function CatalogueBrowser({ items, suppliers, canStock, low, init
       </div>
       <p className="gx-count" role="status">{shown.length} of {items.length} product{items.length === 1 ? "" : "s"}{filtered && <button type="button" onClick={clear}>Clear filters</button>}</p>
 
-      {shown.length === 0 ? <div className="p-empty">{items.length ? "No products match these filters." : "No approved products yet."}</div> : view === "cards" ? (
-        <ul className="gx-grid">
-          {shown.map((p) => {
-            const m = margin(p);
-            return (
-              <li key={p.id} className="gx-card">
-                <div className="gx-card__img" style={{ background: p.cover?.tint ?? undefined }}>
-                  {p.cover ? <img src={`/media/products/${p.cover.id}-sm.webp`} alt="" width={p.cover.width} height={p.cover.height} loading="lazy" /> : <Icon id="camera" size={28} />}
-                  <StockTag p={p} low={low} />
-                </div>
-                <div className="gx-card__body">
-                  <p className="gx-card__meta">{p.category ?? "No category"} · {p.supplier}</p>
-                  <h2 className="gx-card__name"><Link href={`/admin/products/${p.id}`}>{p.name}</Link></h2>
-                  <p className="gx-card__price"><b>{price(p.retail)}</b>{m !== null && <span className="gx-gain">{lkr(m)} margin</span>}</p>
-                  <dl className="gx-card__cells">
-                    <div><dt>Supplier price</dt><dd>{lkr(p.cost)}</dd></div>
-                    <div><dt>Company price</dt><dd>{price(p.company)}</dd></div>
-                    <div><dt>Supplier stock</dt><dd>{p.supplierStock}</dd></div>
-                    <div><dt>Our warehouse</dt><dd>{p.ourStock}</dd></div>
-                  </dl>
-                  {p.variants.length > 1 && <p className="gx-card__note">{p.variants.length} options; prices are for the cheapest.</p>}
-                </div>
-                {canStock && <StockForm p={p} />}
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
+      {shown.length === 0 ? <div className="p-empty">{items.length ? "No products match these filters." : "No approved products yet."}</div> : view === "cards" ? (supplier ? (
+        <ul className="gx-grid">{shown.map(card)}</ul>
+      ) : groupBy(shown, (p) => p.supplierId, (p) => p.supplier).map((g) => (
+        <section key={g.key} className="ss2-sec">
+          <GroupHead name={g.name} count={g.items.length} onOnly={() => { setSupplier(g.key); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
+          <ul className="gx-grid">{g.items.map(card)}</ul>
+        </section>
+      ))) : (
         <div className="p-scroll"><table className="p-table">
           <thead><tr><th>Product</th><th>Supplier</th><th className="num">Retail</th><th className="num">Company</th><th className="num">Supplier price</th><th className="num">Margin</th><th>Stock</th></tr></thead>
           <tbody>{shown.map((p) => {

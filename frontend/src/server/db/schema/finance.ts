@@ -17,6 +17,7 @@ export const ledgerBucket = pgEnum("ledger_bucket", ["pending", "available", "ho
 export const ledgerKind = pgEnum("ledger_kind", [
   "cod_reconciled", "hold_placed", "hold_released", "return_deduction",
   "withdrawal_request", "withdrawal_paid", "withdrawal_rejected", "adjustment",
+  "order_payment", "order_refund", // a reseller paying for an order from their earnings, and getting it back if it's cancelled
 ]);
 export const withdrawalStatus = pgEnum("withdrawal_status", ["pending_review", "reviewed", "paid", "rejected"]);
 

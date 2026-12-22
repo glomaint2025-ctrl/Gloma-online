@@ -134,6 +134,20 @@
       "when": 1797585300000,
       "tag": "0018_shop_handle_aliases",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797585400000,
+      "tag": "0019_categories_reviews_limits",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797585500000,
+      "tag": "0020_reseller_payments",
+      "breakpoints": true
     }
   ]
 }

@@ -1,4 +1,4 @@
-import { MAX_IMAGES } from "@/server/catalog/service";
+import { MAX_IMAGES, MIN_IMAGES } from "@/server/catalog/service";
 import { removeProductImageAction, setCoverAction, uploadProductImagesAction } from "@/server/catalog/actions";
 import { ActionForm } from "./ActionForm";
 import { Empty } from "./ui";
@@ -8,7 +8,8 @@ export default function ProductPhotos({ product: p, images, canAdd }: { product:
   return (
     <section className="p-card" aria-labelledby="ph-h">
       <h2 id="ph-h">Photos ({images.length} of {MAX_IMAGES})</h2>
-      {images.length === 0 ? <Empty>No photos yet. Products need at least one before review.</Empty> : (
+      <p className="ph-need" data-ok={images.length >= MIN_IMAGES}>{images.length >= MIN_IMAGES ? `Good: at least ${MIN_IMAGES} photos.` : `Add at least ${MIN_IMAGES} photos: the front, the back or side, and one in use. ${MIN_IMAGES - images.length} more needed.`}</p>
+      {images.length === 0 ? <Empty>No photos yet.</Empty> : (
         <ul className="p-photos" style={{ listStyle: "none", padding: 0 }}>
           {images.map((img, i) => (
             <li key={img.id} className="p-photo">

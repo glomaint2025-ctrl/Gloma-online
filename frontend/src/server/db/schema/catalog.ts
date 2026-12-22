@@ -40,6 +40,9 @@ export const categories = pgTable("categories", {
   slug: text("slug").notNull(),
   active: boolean("active").notNull().default(true),
   sortOrder: integer("sort_order").notNull().default(0),
+  /** A supplier's suggestion, waiting for Gloma Online: hidden from shops, usable only by that supplier until approved. */
+  pending: boolean("pending").notNull().default(false),
+  suggestedBy: uuid("suggested_by").references(() => organizations.id, { onDelete: "set null" }),
   createdAt: created(),
   updatedAt: updated(),
 }, (t) => [

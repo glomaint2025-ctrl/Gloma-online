@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import PaymentPanel from "@/components/orders/PaymentPanel";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Icon } from "@/components/ui/Icons";
@@ -24,7 +25,7 @@ export default async function SellerOrder({ params, searchParams }: { params: Pr
   const o = d.order;
   const status = o.status as OrderStatus;
   const link = `${appUrl()}/orders/${orderAccessKey(encryptionKey(), o.idempotencyKey)}`;
-  const message = `Hello ${o.customerName.split(" ")[0]}, thank you for your order ${o.reference} from ${d.shop?.name ?? "our shop"}. Total ${formatLkr(o.totalCents)}, cash on delivery. You can see your order here: ${link}`;
+  const message = `Hello ${o.customerName.split(" ")[0]}, thank you for your order ${o.reference} from ${d.shop?.name ?? "our shop"}. ${o.paymentMethod === "cod" ? `Total ${formatLkr(o.totalCents)}, cash on delivery.` : "It is already paid, so there is nothing to pay at the door."} You can see your order here: ${link}`;
 
   return (
     <>
@@ -45,6 +46,7 @@ export default async function SellerOrder({ params, searchParams }: { params: Pr
 
       <div className="o-grid">
         <div style={{ display: "grid", gap: "1.2rem" }}>
+          <PaymentPanel o={o} staff={false} />
           <section className="o-card" aria-labelledby="items-h">
             <h2 id="items-h">Products</h2>
             <div className="p-scroll" style={{ border: 0 }}>

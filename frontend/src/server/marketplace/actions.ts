@@ -41,6 +41,14 @@ export async function addListingAction(_: FormState, fd: FormData): Promise<Form
   });
 }
 
+/** "" = no limit; otherwise a whole number 0–100000. */
+function limitOf(raw: string): number | null {
+  const t = raw.trim();
+  if (!t) return null;
+  if (!/^\d{1,6}$/.test(t) || Number(t) > 100000) throw new BusinessError("Stock to show is a whole number, or leave it empty.", "invalid", "stockLimit");
+  return Number(t);
+}
+
 export async function updateListingAction(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const actor = await currentActor("seller.products.manage");
@@ -49,6 +57,7 @@ export async function updateListingAction(_: FormState, fd: FormData): Promise<F
       title: String(fd.get("title") ?? "").slice(0, 160),
       description: String(fd.get("description") ?? "").slice(0, 5000),
       featured: fd.get("featured") === "on",
+      stockLimit: fd.has("stockLimit") ? limitOf(String(fd.get("stockLimit") ?? "")) : undefined,
     }, await requestCtx());
     refresh(String(fd.get("handle") ?? ""));
     return { done: true, code: "Saved." };

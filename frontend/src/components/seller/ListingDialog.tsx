@@ -22,7 +22,7 @@ function CloseOnDone({ close }: { close: () => void }) {
  */
 export default function ListingDialog({ mode, shopId, handle, product, listing, label, round }: {
   mode: "add" | "edit"; shopId: string; handle: string; product: DialogProduct;
-  listing?: { id: string; title: string | null; description: string | null; featured: boolean };
+  listing?: { id: string; title: string | null; description: string | null; featured: boolean; stockLimit?: number | null };
   label?: string;
   round?: boolean; // a round cart button (reseller product cards)
 }) {
@@ -97,6 +97,12 @@ export default function ListingDialog({ mode, shopId, handle, product, listing, 
                 <div className="s-field">
                   <label htmlFor={`ld-${listing.id}`}>Your description <span style={{ fontWeight: 400, color: "var(--muted)" }}>(optional; empty uses the supplier&apos;s)</span></label>
                   <textarea id={`ld-${listing.id}`} name="description" rows={6} defaultValue={listing.description ?? ""} maxLength={5000} placeholder={product.supplierDescription.slice(0, 300)} />
+                </div>
+                <div className="s-field">
+                  <label htmlFor={`ls-${listing.id}`}>Stock to show <span style={{ fontWeight: 400, color: "var(--muted)" }}>(optional)</span></label>
+                  <input id={`ls-${listing.id}`} name="stockLimit" inputMode="numeric" pattern="[0-9]*" defaultValue={listing.stockLimit ?? ""} maxLength={6} placeholder="All the supplier has" />
+                  <span className="s-field__hint">Your shop shows at most this many of each option, even if the supplier has more. Leave empty to show all.</span>
+                  <FieldError name="stockLimit" />
                 </div>
                 <label className="lp-check"><input type="checkbox" name="featured" defaultChecked={listing.featured} /> Feature at the top of my shop</label>
               </>

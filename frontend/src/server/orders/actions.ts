@@ -83,7 +83,16 @@ export async function manualOrderAction(_: FormState, fd: FormData): Promise<For
       return { variantId: String(x?.variantId ?? ""), qty: Number(x?.qty), priceCents };
     });
     const { idempotencyKey: key, channel, sellerNote, ...customer } = parsed.data;
-    const o = await svc.createManualOrder(await getDb(), actor, String(fd.get("shopId")), { channel, customer, sellerNote, idempotencyKey: key, lines }, encryptionKey(), await requestCtx());
+    const method = String(fd.get("paymentMethod") ?? "cod");
+    let payment: Parameters<typeof svc.createManualOrder>[3]["payment"] = { method: "cod" };
+    if (method === "balance") payment = { method: "balance" };
+    else if (method === "bank_transfer") {
+      const f = fd.get("slip");
+      if (!(f instanceof File) || f.size === 0) throw new BusinessError("Upload the bank slip.", "invalid", "slip");
+      if (f.size > 10 * 1024 * 1024) throw new BusinessError("The slip can be up to 10 MB.", "invalid", "slip");
+      payment = { method: "bank_transfer", slip: Buffer.from(await f.arrayBuffer()), reference: String(fd.get("paymentReference") ?? "").slice(0, 60) || null };
+    } else if (method !== "cod") throw new BusinessError("Choose who pays.", "invalid", "payment");
+    const o = await svc.createManualOrder(await getDb(), actor, String(fd.get("shopId")), { channel, customer, sellerNote, idempotencyKey: key, lines, payment }, encryptionKey(), await requestCtx());
     sellerPaths(o.id);
     return { done: true, next: `/seller/orders/${o.id}?created=1` };
   });
@@ -140,5 +149,25 @@ export async function deliverySettingsAction(_: FormState, fd: FormData): Promis
     await svc.setDeliverySettings(await getDb(), actor, { costCents: cost, chargeCents: charge }, await requestCtx());
     revalidatePath("/admin/couriers");
     return { done: true, code: "saved" };
+  });
+}
+
+export async function checkPaymentAction(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const id = String(fd.get("orderId") ?? "");
+    const decision = fd.get("decision") === "accept" ? "accept" : "reject";
+    await svc.checkPayment(await getDb(), await currentActor("orders.support"), id, decision, String(fd.get("reason") ?? ""), await requestCtx());
+    revalidatePath(`/admin/orders/${id}`);
+    revalidatePath("/admin/orders");
+    return { done: true, code: decision === "accept" ? "Payment accepted. You can approve the order now." : "Payment turned down; the order is cancelled." };
+  });
+}
+
+export async function bankDetailsAction(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const g = (k: string) => String(fd.get(k) ?? "");
+    await svc.setBankDetails(await getDb(), await currentActor("settings.manage"), { bank: g("bank"), branch: g("branch"), name: g("name"), number: g("number") }, await requestCtx());
+    revalidatePath("/admin/finance");
+    return { done: true, code: "Saved." };
   });
 }

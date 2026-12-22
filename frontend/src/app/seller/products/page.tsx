@@ -110,6 +110,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                         </table>
                       </details>
                     )}
+                    {m.listing.stockLimit !== null && <p className="lp-limit"><Icon id="box" size={14} /> Your shop shows at most {m.listing.stockLimit} of each option</p>}
                     <div className="lp-item__acts">
                       {p && m.visible && shop.status === "approved" && (
                         <ShareTools name={name} url={url} price={lead.priceCents === null ? undefined : r(lead.priceCents)} text={`${name}: ${r(lead.priceCents)}`} description={m.listing.description || p.description} photos={p.images.map((i) => `/media/products/${i.id}`)} />

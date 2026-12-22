@@ -11,6 +11,9 @@ import type { ResellerShare } from "@/server/marketplace/viewer";
 import { ORIGINS } from "@/store/data";
 import { marginPct, rs, type StoreItem } from "@/store/item";
 import { useStore } from "@/store/state";
+import Stars from "./Stars";
+import ProductReviews from "./ProductReviews";
+import type { ReviewSummary } from "@/server/reviews/service";
 
 const days = (n: number | null) => (n === null ? null : n === 0 ? "Same day" : `${n} working day${n === 1 ? "" : "s"}`);
 
@@ -19,8 +22,9 @@ const days = (n: number | null) => (n === null ? null : n === 0 ? "Same day" : `
  * `back` is where the breadcrumb starts (the catalogue or the shop). Shoppers get one Share button; `reseller` (signed-in
  * resellers only) adds the link to the product in their own shop, so sales from it are theirs.
  */
-export default function ProductView({ p, related, back, reseller = null, supplier, add: addToShop = null }: {
+export default function ProductView({ p, related, back, reseller = null, supplier, add: addToShop = null, reviews = null }: {
   p: StoreItem; related: StoreItem[]; back: { href: string; label: string }; reseller?: ResellerShare | null;
+  reviews?: ReviewSummary | null;
   supplier?: string; // catalogue only: resellers see who supplies it, customers never do
   add?: React.ReactNode; // catalogue only: the "Add to my shop" button
 }) {
@@ -91,6 +95,7 @@ export default function ProductView({ p, related, back, reseller = null, supplie
         <div>
           <p className="s-label">{p.shop ? `Sold by ${p.shop.name}` : supplier ? `Supplied by ${supplier}` : p.categoryLabel}</p>
           <h1 style={{ marginTop: ".5rem" }}>{p.name}</h1>
+          {reviews && reviews.count > 0 && <a className="rs-line" href="#reviews"><Stars value={reviews.average} /> <b>{reviews.average.toFixed(1)}</b> <span>({reviews.count} review{reviews.count === 1 ? "" : "s"})</span></a>}
           <p className="s-pd__blurb">{p.blurb}</p>
 
           <div className="s-price">
@@ -182,6 +187,8 @@ export default function ProductView({ p, related, back, reseller = null, supplie
           {p.returnPolicy && <p className="s-policy"><b>Returns:</b> {p.returnPolicy}</p>}
         </div>
       </div>
+
+      {reviews && <ProductReviews r={reviews} />}
 
       {related.length > 0 && (
         <section className="s-section">

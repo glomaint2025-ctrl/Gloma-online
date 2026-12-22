@@ -11,7 +11,7 @@ export default async function NewProduct() {
   return (
     <>
       <PageHead kicker="Products" title="Add a product" lead={<>It is saved as a draft. Add photos next, then submit it for review. Have many products? <Link href="/supplier/products/import" style={{ textDecoration: "underline" }}>Import a CSV file</Link>.</>} />
-      <div className="p-card"><ProductEditor organizationId={org.id} categories={await categoryOptions(db)} /></div>
+      <div className="p-card"><ProductEditor organizationId={org.id} categories={await categoryOptions(db, org.id)} /></div>
     </>
   );
 }

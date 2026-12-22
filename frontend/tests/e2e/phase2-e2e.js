@@ -52,7 +52,7 @@ async function signIn(page, email, password) {
 
 (async () => {
   for (const d of ["e2e-db", "e2e-uploads"]) fs.rmSync(path.join(ROOT, ".data", d), { recursive: true, force: true });
-  execFileSync(process.execPath, [path.join(ROOT, "node_modules", "tsx", "dist", "cli.mjs"), "scripts/seed-dev.ts"], { cwd: ROOT, env, stdio: "inherit" });
+  execFileSync(process.execPath, [path.join(ROOT, "node_modules", "tsx", "dist", "cli.mjs"), "--conditions=react-server", "scripts/seed-dev.ts"], { cwd: ROOT, env, stdio: "inherit" });
   const server = spawn(process.execPath, [path.join(ROOT, "node_modules", "next", "dist", "bin", "next"), "dev", "-p", String(PORT)], { cwd: ROOT, env, stdio: "ignore" });
   const browser = await chromium.launch({ executablePath: BROWSER, headless: true });
   let failed = false;
@@ -88,7 +88,7 @@ async function signIn(page, email, password) {
       await sup.getByRole("button", { name: /confirm my email/i }).click();
       await sup.waitForURL(/verified=1/);
       await signIn(sup, email, "supplier pass 1");
-      await sup.getByText(/waiting for Smarttime to approve it/).first().waitFor({ timeout: 20000 });
+      await sup.getByText(/waiting for (Smarttime|Gloma Online) to approve it/).first().waitFor({ timeout: 20000 });
       expect(new URL(sup.url()).pathname === "/signin", `still on sign-in, got ${sup.url()}`);
     });
 
@@ -111,7 +111,7 @@ async function signIn(page, email, password) {
       await sup.waitForURL(`${BASE}/supplier`, { timeout: 20000 });
       await sup.getByRole("heading", { name: "E2E Traders" }).waitFor();
       await sup.goto(`${BASE}/supplier/verification`);
-      await sup.getByText("Approved by Smarttime.").waitFor();
+      await sup.getByText(/Approved by (Smarttime|Gloma Online)\./).waitFor();
       await sup.setInputFiles("#doc-file", { name: "fake.pdf", mimeType: "application/pdf", buffer: Buffer.from("<html>not a pdf</html>") });
       await sup.getByRole("button", { name: /^upload$/i }).click();
       await sup.getByText("Upload a PDF, JPG or PNG file.").waitFor({ timeout: 15000 });
@@ -132,9 +132,10 @@ async function signIn(page, email, password) {
       await sup.setInputFiles("#ph-files", { name: "small.png", mimeType: "image/png", buffer: tinyPhoto });
       await sup.getByRole("button", { name: /upload photos/i }).click();
       await sup.getByText("Photos must be at least 400 × 400 pixels.").waitFor({ timeout: 15000 });
-      await sup.setInputFiles("#ph-files", { name: "bottle.png", mimeType: "image/png", buffer: photo });
+      // Three photos: a product needs at least three before review.
+      await sup.setInputFiles("#ph-files", ["front", "side", "in-use"].map((n) => ({ name: `bottle-${n}.png`, mimeType: "image/png", buffer: photo })));
       await sup.getByRole("button", { name: /upload photos/i }).click();
-      await sup.getByText("Photos (1 of 10)").waitFor({ timeout: 20000 });
+      await sup.getByText("Photos (3 of 10)").waitFor({ timeout: 30000 });
       const first = sup.locator(".p-photo img").first();
       await first.scrollIntoViewIfNeeded();
       const imgOk = await first.evaluate((i) => (i.complete ? Promise.resolve() : new Promise((r, j) => { i.onload = r; i.onerror = j; })).then(() => i.naturalWidth === 900));
@@ -146,7 +147,7 @@ async function signIn(page, email, password) {
       await sup.goto(productUrl);
       await sup.getByText("Ready: press Submit for review").waitFor();
       await sup.getByRole("button", { name: /submit for review/i }).click();
-      await sup.getByText("Waiting for Smarttime's review.").waitFor({ timeout: 15000 });
+      await sup.getByText(/Waiting for (Smarttime|Gloma Online)'s review\./).waitFor({ timeout: 15000 });
       await adm.goto(`${BASE}/admin/products?status=pending_review`);
       await adm.getByRole("link", { name: "E2E Steel Bottle" }).click();
       await adm.getByText("E2E-BOTTLE-1").first().waitFor();

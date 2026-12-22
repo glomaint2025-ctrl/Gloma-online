@@ -55,12 +55,15 @@ export const shopListings = pgTable("shop_listings", {
   title: text("title"), // seller's own marketing title; null = product name
   description: text("description"), // seller's own marketing text; null = supplier description
   featured: boolean("featured").notNull().default(false),
+  /** The most this shop offers at once (null = all the supplier has). Only what shoppers see and can order; nothing is set aside. */
+  stockLimit: integer("stock_limit"),
   removedAt: ts("removed_at"),
   createdAt: ts("created_at").notNull().defaultNow(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 }, (t) => [
   uniqueIndex("shop_listings_shop_product_uq").on(t.shopId, t.productId),
   index("shop_listings_product_idx").on(t.productId),
+  check("shop_listings_stock_limit", sql`${t.stockLimit} IS NULL OR ${t.stockLimit} BETWEEN 0 AND 100000`),
 ]);
 
 /** The seller's selling price for each variant of a listing. */

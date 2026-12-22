@@ -41,54 +41,88 @@ const Submit = ({ pending, children }: { pending: boolean; children: React.React
   <button className="s-btn s-btn--ink s-btn--block" type="submit" disabled={pending} aria-busy={pending}>{pending ? "Please wait…" : children}</button>
 );
 
+const GOOGLE = (
+  <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+    <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.44a5.5 5.5 0 0 1-2.39 3.61v3h3.87c2.26-2.08 3.57-5.15 3.57-8.64Z" />
+    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.94H1.29v3.1A12 12 0 0 0 12 24Z" />
+    <path fill="#FBBC05" d="M5.29 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.29a12 12 0 0 0 0 10.8l4-3.1Z" />
+    <path fill="#EA4335" d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.29 6.6l4 3.1c.94-2.83 3.59-4.94 6.71-4.94Z" />
+  </svg>
+);
+
 export function SignIn({ next, notice, initialError, googleEnabled }: { next?: string; notice?: string; initialError?: string; googleEnabled?: boolean }) {
   const [state, action, pending] = useActionState(signInAction, empty);
+  const [show, setShow] = useState(false);
+  const [caps, setCaps] = useState(false);
+  const [google, setGoogle] = useState(false);
   const f = state.fields ?? {};
   const err = state.error ?? initialError;
+  const onKey = (e: React.KeyboardEvent<HTMLInputElement>) => setCaps(e.getModifierState?.("CapsLock") ?? false);
   return (
-    <div className="s-auth__box">
-      <p style={{ fontSize: ".88rem", marginBottom: ".2rem" }}><Link href="/">← Back to Gloma Online</Link></p>
-      <p className="s-label">Welcome back</p>
-      <h1 style={{ marginTop: ".4rem" }}>Sign in</h1>
-      <p>Resellers, suppliers and Gloma Online staff all sign in here.</p>
-      {googleEnabled && (
-        <div style={{ marginTop: "1rem", display: "grid", gap: ".8rem" }}>
-          <a
-            href="/api/auth/google"
-            className="s-btn s-btn--line s-btn--block"
-            style={{ background: "#fff", fontWeight: 600 }}
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-              <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.44a5.5 5.5 0 0 1-2.39 3.61v3h3.87c2.26-2.08 3.57-5.15 3.57-8.64Z" />
-              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.94H1.29v3.1A12 12 0 0 0 12 24Z" />
-              <path fill="#FBBC05" d="M5.29 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.29a12 12 0 0 0 0 10.8l4-3.1Z" />
-              <path fill="#EA4335" d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.29 6.6l4 3.1c.94-2.83 3.59-4.94 6.71-4.94Z" />
-            </svg>
-            Continue with Google
-          </a>
-          <div style={{ display: "flex", alignItems: "center", gap: ".7rem", color: "var(--muted)", fontSize: ".8rem" }}>
-            <span style={{ flex: 1, height: 1, background: "var(--rule)" }} />
-            <span>or sign in with email</span>
-            <span style={{ flex: 1, height: 1, background: "var(--rule)" }} />
-          </div>
-        </div>
-      )}
-      <form className="s-form" action={action} noValidate>
+    <div className="s-auth__box si">
+      <Link href="/" className="si-back"><Icon id="arrowLeft" size={16} /> Back to Gloma Online</Link>
+      <div className="si-card">
+        <header className="si-head">
+          <span className="si-mark" aria-hidden="true"><Icon id="store" size={22} /></span>
+          <p className="s-label">Welcome back</p>
+          <h1>Sign in to Gloma Online</h1>
+          <p>One sign-in for everyone who works with us.</p>
+          <ul className="si-roles" aria-label="Who signs in here">
+            <li><Icon id="bag" size={14} /> Resellers</li>
+            <li><Icon id="box" size={14} /> Suppliers</li>
+            <li><Icon id="shield" size={14} /> Staff</li>
+          </ul>
+        </header>
         {notice && <Alert tone="ok">{notice}</Alert>}
-        <input type="hidden" name="next" value={next ?? ""} />
-        <Field id="si-email" label="Email" error={f.email}>
-          <input id="si-email" name="email" type="email" autoComplete="username" defaultValue={state.values?.email} aria-invalid={!!f.email} required />
-        </Field>
-        <Field id="si-pw" label="Password" error={f.password}>
-          <input id="si-pw" name="password" type="password" autoComplete="current-password" aria-invalid={!!f.password} required />
-        </Field>
-        {err && <Alert>{err}</Alert>}
-        {state.code === "unverified" && <p style={{ fontSize: ".88rem" }}><Link href={`/verify-email?email=${encodeURIComponent(state.values?.email ?? "")}`}>Send the confirmation link again</Link></p>}
-        <Submit pending={pending}>Sign in</Submit>
-        <p style={{ fontSize: ".88rem", textAlign: "center" }}><Link href="/forgot-password">Forgot your password?</Link></p>
-      </form>
-      <p className="s-auth__alt">Bought something? You don&apos;t need an account. <Link href="/track">Track your order</Link></p>
-      <p className="s-auth__alt">Want to sell? <Link href="/create-shop">Open a reseller shop</Link> · <Link href="/supplier-signup">Become a supplier</Link></p>
+        {googleEnabled && (
+          <>
+            <a href="/api/auth/google" className="si-google" aria-busy={google} onClick={() => setGoogle(true)}>
+              {google ? <span className="si-spin" aria-hidden="true" /> : GOOGLE}
+              {google ? "Opening Google…" : "Continue with Google"}
+            </a>
+            <div className="si-or"><span>or use your email</span></div>
+          </>
+        )}
+        <form className="si-form" action={action} noValidate>
+          <input type="hidden" name="next" value={next ?? ""} />
+          <div className="s-field">
+            <label htmlFor="si-email">Email</label>
+            <div className="si-input">
+              <Icon id="user" size={18} />
+              <input id="si-email" name="email" type="email" autoComplete="username" inputMode="email" placeholder="you@example.com" defaultValue={state.values?.email} aria-invalid={!!f.email} aria-describedby={f.email ? "si-email-err" : undefined} required />
+            </div>
+            {f.email && <span id="si-email-err" className="s-field__err" role="alert">{f.email}</span>}
+          </div>
+          <div className="s-field">
+            <div className="si-lab"><label htmlFor="si-pw">Password</label><Link href="/forgot-password">Forgot password?</Link></div>
+            <div className="si-input">
+              <Icon id="shield" size={18} />
+              <input id="si-pw" name="password" type={show ? "text" : "password"} autoComplete="current-password" placeholder="Your password" aria-invalid={!!f.password} aria-describedby={f.password ? "si-pw-err" : caps ? "si-caps" : undefined} onKeyUp={onKey} onKeyDown={onKey} required />
+              <button type="button" className="si-eye" onClick={() => setShow((v) => !v)} aria-label={show ? "Hide password" : "Show password"} aria-pressed={show}>{show ? "Hide" : "Show"}</button>
+            </div>
+            {f.password ? <span id="si-pw-err" className="s-field__err" role="alert">{f.password}</span> : caps && <span id="si-caps" className="si-caps">Caps Lock is on</span>}
+          </div>
+          {err && <Alert>{err}</Alert>}
+          {state.code === "unverified" && <p style={{ fontSize: ".88rem" }}><Link href={`/verify-email?email=${encodeURIComponent(state.values?.email ?? "")}`}>Send the confirmation link again</Link></p>}
+          <button className="si-submit" type="submit" disabled={pending} aria-busy={pending}>
+            {pending ? <><span className="si-spin" aria-hidden="true" /> Signing in…</> : <>Sign in <ArrowRight size={18} /></>}
+          </button>
+          <p className="si-safe"><Icon id="shield" size={14} /> Secure sign-in. We never share your details.</p>
+        </form>
+      </div>
+      <div className="si-more">
+        <Link href="/track" className="si-tile">
+          <span className="si-tile__ic"><Icon id="truck" size={20} /></span>
+          <span><b>Bought something?</b><small>Track your order. No account needed.</small></span>
+          <Icon id="chevron" size={16} />
+        </Link>
+        <Link href="/create-shop" className="si-tile">
+          <span className="si-tile__ic si-tile__ic--gold"><Icon id="store" size={20} /></span>
+          <span><b>Want to sell?</b><small>Open a reseller shop for free.</small></span>
+          <Icon id="chevron" size={16} />
+        </Link>
+      </div>
+      <p className="si-supplier">Have products to supply? <Link href="/supplier-signup">Become a supplier</Link></p>
     </div>
   );
 }

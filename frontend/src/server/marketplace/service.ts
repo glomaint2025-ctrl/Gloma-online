@@ -206,7 +206,7 @@ async function listingFor(db: Db, actor: Actor, listingId: string) {
   return { l, shop };
 }
 
-export async function updateListing(db: Db, actor: Actor, listingId: string, input: { prices: PriceInput[]; title?: string | null; description?: string | null; featured?: boolean }, ctx: Ctx) {
+export async function updateListing(db: Db, actor: Actor, listingId: string, input: { prices: PriceInput[]; title?: string | null; description?: string | null; featured?: boolean; stockLimit?: number | null }, ctx: Ctx) {
   const { l, shop } = await listingFor(db, actor, listingId);
   writable(shop.status);
   if (l.removedAt) throw new BusinessError("That product was removed from your shop. Add it again from Discover.", "removed");
@@ -217,6 +217,7 @@ export async function updateListing(db: Db, actor: Actor, listingId: string, inp
   await db.transaction(async (tx) => {
     await tx.update(shopListings).set({
       title: input.title?.trim() || null, description: input.description?.trim() || null, featured: input.featured ?? l.featured, updatedAt: now,
+      ...(input.stockLimit !== undefined ? { stockLimit: input.stockLimit === null ? null : Math.max(0, Math.min(100000, Math.trunc(input.stockLimit))) } : {}),
     }).where(eq(shopListings.id, listingId));
     await writePrices(tx, listingId, input.prices, now);
   });
@@ -314,7 +315,9 @@ export async function shopCatalogue(db: Db, shopId: string, opts: { slug?: strin
       const price = own.get(v.id);
       return v.smartCents !== null && price !== undefined && price >= lowestSellingPrice(v.smartCents, v.minPriceCents);
     });
-    return variants.length ? [{ listing: l, product: { ...product, variants }, prices: own }] : [];
+    // The shop's own limit: shoppers see (and can order) at most this many of each option.
+    const capped = l.stockLimit === null ? variants : variants.map((v) => ({ ...v, stock: Math.min(v.stock, l.stockLimit!) }));
+    return capped.length ? [{ listing: l, product: { ...product, variants: capped }, prices: own }] : [];
   });
 }
 

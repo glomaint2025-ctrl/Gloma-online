@@ -15,7 +15,15 @@ const toCents = (v: string) => { const m = /^\s*(\d{1,9})(?:\.(\d{1,2}))?\s*$/.e
 const newKey = () => (crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`).replace(/[^A-Za-z0-9-]/g, "");
 
 /** A seller's own order (WhatsApp, Facebook, phone…). Figures here are a live guide; the server works them out again. */
-export default function ManualOrderForm({ shopId, options, delivery }: { shopId: string; options: ManualOption[]; delivery: { costCents: number; chargeCents: number } | null }) {
+type Pay = "cod" | "balance" | "bank_transfer";
+export type BankInfo = { bank: string; branch: string; name: string; number: string };
+
+export default function ManualOrderForm({ shopId, options, delivery, balanceCents = 0, bank = null }: {
+  shopId: string; options: ManualOption[]; delivery: { costCents: number; chargeCents: number } | null; balanceCents?: number; bank?: BankInfo | null;
+}) {
+  const [pay, setPay] = useState<Pay>("cod");
+  const [slip, setSlip] = useState<File | null>(null);
+  const [copied, setCopied] = useState(false);
   const router = useRouter();
   const [state, run, pending] = useActionState(manualOrderAction, {});
   const [key] = useState(newKey);
@@ -35,6 +43,9 @@ export default function ManualOrderForm({ shopId, options, delivery }: { shopId:
   const parcels = new Set(rows.map((r) => r.o?.organizationId).filter(Boolean)).size;
   const deliveryCost = (delivery?.costCents ?? 0) * parcels;
   const charge = delivery?.chargeCents ?? 0;
+  const total = sales + charge;
+  const short = pay === "balance" && balanceCents < total;
+  const atCost = () => setLines((ls) => ls.map((l) => { const o = options.find((x) => x.variantId === l.variantId); return o ? { ...l, price: String(o.lowestCents / 100) } : l; }));
   const set = (i: number, patch: Partial<Line>) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
 
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
@@ -43,6 +54,8 @@ export default function ManualOrderForm({ shopId, options, delivery }: { shopId:
     fd.set("lines", JSON.stringify(lines.map((l) => ({ variantId: l.variantId, qty: Number(l.qty), price: l.price }))));
     fd.set("idempotencyKey", key);
     fd.set("shopId", shopId);
+    fd.set("paymentMethod", pay);
+    if (pay !== "bank_transfer") { fd.delete("slip"); fd.delete("paymentReference"); }
     startTransition(() => run(fd));
   };
 
@@ -122,17 +135,55 @@ export default function ManualOrderForm({ shopId, options, delivery }: { shopId:
             <label htmlFor="mo-sn">Your note {opt} <span style={{ fontWeight: 400, color: "var(--muted)" }}>(only you and Gloma Online see it)</span></label>
             <textarea id="mo-sn" name="sellerNote" rows={2} maxLength={500} />
           </div>
-          <div className="s-field">
-            <span className="s-label">Payment</span>
-            <label className="s-radio"><input type="radio" name="paymentMethod" value="cod" defaultChecked /> <span><b>Cash on delivery</b></span></label>
-          </div>
+          <fieldset className="mp">
+            <legend className="s-label">Who pays?</legend>
+            <div className="mp-opts" role="radiogroup">
+              {([
+                ["cod", "truck", "Customer pays on delivery", "The courier collects cash at the door."],
+                ["balance", "wallet", "I pay now from my earnings", `Available: ${rs(balanceCents)}`],
+                ["bank_transfer", "receipt", "I pay by bank transfer", "Upload the slip; Gloma Online checks it."],
+              ] as const).map(([v, ic, t, d]) => (
+                <label key={v} className="mp-opt" data-on={pay === v} data-off={v === "balance" && balanceCents <= 0}>
+                  <input type="radio" name="pm" value={v} checked={pay === v} onChange={() => setPay(v)} disabled={v === "balance" && balanceCents <= 0} />
+                  <span className="mp-ic"><Icon id={ic} size={20} /></span>
+                  <span><b>{t}</b><small>{d}</small></span>
+                </label>
+              ))}
+            </div>
+            {pay !== "cod" && (
+              <div className="mp-more">
+                <p className="mp-tip"><Icon id="sparkle" size={15} /> Ordering for yourself? <button type="button" onClick={atCost}>Set every price to the lowest</button> so you pay only the company price and delivery.</p>
+                {pay === "balance" && <p className={short ? "s-field__err" : "mp-ok"}>{short ? `Your balance (${rs(balanceCents)}) is less than ${rs(total)}. Choose bank transfer or cash on delivery.` : `${rs(total)} will be taken from your earnings when you create the order. If the order is cancelled it comes back.`}</p>}
+                {pay === "bank_transfer" && (
+                  <>
+                    {bank ? (
+                      <div className="mp-bank">
+                        <p className="s-label">Transfer {rs(total)} to</p>
+                        <dl><div><dt>Bank</dt><dd>{bank.bank}{bank.branch && `, ${bank.branch}`}</dd></div><div><dt>Account name</dt><dd>{bank.name}</dd></div><div><dt>Account number</dt><dd className="mono">{bank.number}</dd></div></dl>
+                        <button type="button" className="s-btn s-btn--line s-btn--sm" onClick={() => { navigator.clipboard?.writeText(bank.number.replace(/\s/g, "")); setCopied(true); setTimeout(() => setCopied(false), 1600); }}><Icon id={copied ? "check" : "copy"} size={15} /> {copied ? "Copied" : "Copy number"}</button>
+                      </div>
+                    ) : <p className="s-field__err">Gloma Online hasn&apos;t added its bank details yet. Choose another way to pay for now.</p>}
+                    <label className="mp-drop" data-has={!!slip}>
+                      <input type="file" name="slip" accept="image/jpeg,image/png,application/pdf" onChange={(e) => setSlip(e.target.files?.[0] ?? null)} aria-invalid={!!f.slip} />
+                      <Icon id={slip ? "check" : "plus"} size={22} />
+                      <span>{slip ? <><b>{slip.name}</b><small>{(slip.size / 1024 / 1024).toFixed(1)} MB · tap to change</small></> : <><b>Upload the bank slip</b><small>Photo or PDF, up to 10 MB</small></>}</span>
+                    </label>
+                    {f.slip && <span className="s-field__err" role="alert">{f.slip}</span>}
+                    {input("paymentReference", <>Transfer reference {opt}</>, { maxLength: 60, placeholder: "e.g. the number on the slip" })}
+                  </>
+                )}
+                {f.payment && <span className="s-field__err" role="alert">{f.payment}</span>}
+              </div>
+            )}
+          </fieldset>
         </section>
       </div>
 
       <aside className="o-card" aria-labelledby="mo-s" style={{ position: "sticky", top: "1rem" }}>
         <h2 id="mo-s">Summary</h2>
         <div className="o-money">
-          <div><span>Customer pays</span><span className="mono">{rs(sales + charge)}</span></div>
+          {pay === "cod" ? <div><span>Customer pays</span><span className="mono">{rs(total)}</span></div>
+            : <><div><span>You pay now</span><span className="mono">{rs(total)}</span></div><div><span>Courier collects</span><span className="mono">Rs 0</span></div></>}
           <div className="neg"><span>Company price</span><span className="mono">−{rs(smart)}</span></div>
           <div className="neg"><span>Delivery cost{parcels > 1 ? ` (${parcels} parcels)` : ""}</span><span className="mono">−{rs(deliveryCost)}</span></div>
           {charge > 0 && <div><span>Delivery charge to the customer</span><span className="mono">+{rs(charge)}</span></div>}
@@ -140,8 +191,8 @@ export default function ManualOrderForm({ shopId, options, delivery }: { shopId:
         </div>
         {!delivery && <p className="s-field__err">Ordering isn&apos;t open yet: Gloma Online hasn&apos;t set the delivery figures.</p>}
         {state.error && <p className="s-field__err" role="alert">{state.error}</p>}
-        <button className="s-btn s-btn--ink s-btn--block" type="submit" disabled={pending || !delivery || rows.some((r) => r.low || r.short || !r.qty)}>
-          {pending ? "Creating…" : "Create order"}
+        <button className="s-btn s-btn--ink s-btn--block" type="submit" disabled={pending || !delivery || rows.some((r) => r.low || r.short || !r.qty) || short || (pay === "bank_transfer" && (!slip || !bank))}>
+          {pending ? "Creating…" : pay === "balance" ? `Pay ${rs(total)} and create order` : pay === "bank_transfer" ? "Send slip and create order" : "Create order"}
         </button>
         <p className="o-sub">The order goes to Gloma Online for approval; once approved it is packed and sent.</p>
       </aside>

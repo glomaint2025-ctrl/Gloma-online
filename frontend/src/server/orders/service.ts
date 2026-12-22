@@ -13,8 +13,9 @@ import { and, asc, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from "d
 import type { Db } from "../db/open";
 import {
   shopHandleAliases, courierEvents, courierProviders, fulfilmentGroups, inventoryBalances, orderEvents, orderFinancials, orderItems, orders, organizations, platformSettings, productVariants, products,
-  shipments, shopListings, shops, stockMovements, stockReservations, userRoles, users, warehouses,
+  shipments, shopListings, shops, stockMovements, stockReservations, userRoles, users, warehouses, ledgerEntries,
 } from "../db/schema";
+import { newKey, sniffDocument, storage, UploadError } from "../lib/files";
 import { audit, queueEmail, type Ctx } from "../auth/service";
 import { BusinessError, need, needOrg, type Actor } from "../auth/actor";
 import { AccessDenied, canAccessOrg, canAccessShop, staffCan } from "../auth/rbac";
@@ -36,7 +37,27 @@ const MAX_LINES = 20, MAX_QTY = 20;
 
 // ---------------------------------------------------------------- settings
 
-export const SETTING = { deliveryCost: "delivery.cost_cents", deliveryCharge: "delivery.customer_charge_cents" } as const;
+export const SETTING = { deliveryCost: "delivery.cost_cents", deliveryCharge: "delivery.customer_charge_cents", bank: "payment.bank_details" } as const;
+
+/** Where resellers send a bank transfer for their own orders. Set by Gloma Online in Admin > Finance. */
+export type BankDetails = { bank: string; branch: string; name: string; number: string };
+export async function bankDetails(db: Db | Tx): Promise<BankDetails | null> {
+  const [r] = await db.select().from(platformSettings).where(eq(platformSettings.key, SETTING.bank));
+  const v = r?.value as Partial<BankDetails> | undefined;
+  return v && typeof v.bank === "string" && typeof v.number === "string" && v.number ? { bank: v.bank, branch: String(v.branch ?? ""), name: String(v.name ?? ""), number: v.number } : null;
+}
+export async function setBankDetails(db: Db, actor: Actor, d: BankDetails, ctx: Ctx) {
+  need(actor, "settings.manage");
+  const clean = (s: string, max: number) => s.replace(/[\u0000-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, max);
+  const v = { bank: clean(d.bank, 80), branch: clean(d.branch, 80), name: clean(d.name, 120), number: clean(d.number, 40) };
+  if (v.bank.length < 2) throw new BusinessError("Enter the bank's name.", "invalid", "bank");
+  if (v.name.length < 2) throw new BusinessError("Enter the account name.", "invalid", "name");
+  if (!/^[0-9 -]{4,40}$/.test(v.number)) throw new BusinessError("Enter the account number (digits).", "invalid", "number");
+  const now = ctx.now ?? new Date();
+  await db.insert(platformSettings).values({ key: SETTING.bank, value: v, updatedBy: actor.userId, updatedAt: now })
+    .onConflictDoUpdate({ target: platformSettings.key, set: { value: v, updatedBy: actor.userId, updatedAt: now } });
+  await audit(db, ctx, "settings.bank_updated", { actor: actor.userId, metadata: { bank: v.bank } });
+}
 export type DeliverySettings = { costCents: number | null; chargeCents: number | null };
 
 /** Courier cost per parcel and the delivery charge per order. Both must be set by Gloma Online before orders can be placed. */
@@ -140,6 +161,8 @@ type NewOrder = {
   delivery: { costCents: number; chargeCents: number };
   /** For orders sent by a partner store: kept in the order's history. */
   partner?: { connectionId: string; name: string; externalId: string };
+  /** The reseller pays up front, so the courier collects nothing. */
+  prepaid?: { method: "balance" | "bank_transfer"; slipKey?: string; slipType?: string; reference?: string | null };
 };
 
 async function insertOrder(tx: Tx, o: NewOrder, now: Date): Promise<Order> {
@@ -155,14 +178,16 @@ async function insertOrder(tx: Tx, o: NewOrder, now: Date): Promise<Order> {
   });
   const total = figures.salesCents + figures.deliveryChargeCents;
   const [order] = await tx.insert(orders).values({
-    reference, shopId: o.shopId, channel: o.channel, status: "pending_confirmation", paymentMethod: "cod", paymentStatus: "pending_payment",
+    reference, shopId: o.shopId, channel: o.channel, status: "pending_confirmation", paymentMethod: o.prepaid?.method ?? "cod",
+    paymentStatus: o.prepaid?.method === "balance" ? "paid" : "pending_payment",
+    paymentSlipKey: o.prepaid?.slipKey ?? null, paymentSlipType: o.prepaid?.slipType ?? null, paymentReference: o.prepaid?.reference ?? null,
     ...o.customer, sellerNote: o.sellerNote ?? null,
-    itemsCents: figures.salesCents, deliveryChargeCents: figures.deliveryChargeCents, totalCents: total, codAmountCents: total,
+    itemsCents: figures.salesCents, deliveryChargeCents: figures.deliveryChargeCents, totalCents: total, codAmountCents: o.prepaid ? 0 : total,
     idempotencyKey: o.idempotencyKey, accessTokenHash: o.tokenHash, createdBy: o.createdBy, placedAt: now, updatedAt: now,
   }).returning();
   const groups = await tx.insert(fulfilmentGroups).values(orgs.map((org, i) => ({
     orderId: order.id, organizationId: org, number: i + 1,
-    codAmountCents: o.lines.filter((l) => l.product.organizationId === org).reduce((s, l) => s + l.priceCents * l.qty, 0) + (i === 0 ? figures.deliveryChargeCents : 0),
+    codAmountCents: o.prepaid ? 0 : o.lines.filter((l) => l.product.organizationId === org).reduce((s, l) => s + l.priceCents * l.qty, 0) + (i === 0 ? figures.deliveryChargeCents : 0),
   }))).returning();
   await tx.insert(orderItems).values(o.lines.map((l) => ({
     orderId: order.id, groupId: groups.find((g) => g.organizationId === l.product.organizationId)!.id,
@@ -228,6 +253,8 @@ export async function placeCheckout(db: Db, input: { lines: CartLineInput[]; cus
  */
 export async function createManualOrder(db: Db, actor: Actor, shopId: string, input: {
   channel: Channel; customer: CustomerInput; sellerNote: string | null; idempotencyKey: string; lines: { variantId: string; qty: number; priceCents: number }[];
+  /** Who pays: the customer in cash at the door (default), or the reseller now from earnings or by bank transfer with a slip. */
+  payment?: { method: "cod" } | { method: "balance" } | { method: "bank_transfer"; slip: Buffer; reference: string | null };
 }, secret: Buffer, ctx: Ctx) {
   if (!canAccessShop(actor.grants, shopId, "seller.orders.manage")) throw new AccessDenied();
   const [shop] = await db.select().from(shops).where(eq(shops.id, shopId));
@@ -250,11 +277,34 @@ export async function createManualOrder(db: Db, actor: Actor, shopId: string, in
     return { product: e.product, variant: v, qty: l.qty, priceCents: l.priceCents, listingId: e.listing.id };
   });
   const now = ctx.now ?? new Date();
-  const order = await db.transaction((tx) => insertOrder(tx, {
-    shopId, channel: input.channel, customer: input.customer, sellerNote: input.sellerNote, lines,
-    idempotencyKey: input.idempotencyKey, tokenHash: sha256(orderAccessKey(secret, input.idempotencyKey)), createdBy: actor.userId, delivery,
-  }, now));
-  await audit(db, ctx, "order.created_manual", { actor: actor.userId, targetType: "order", targetId: order.id, metadata: { reference: order.reference, channel: order.channel } });
+  const pay = input.payment ?? { method: "cod" as const };
+  // A bank slip is checked (PDF, JPG or PNG, up to 10 MB) and stored privately before the order is written.
+  let prepaid: NewOrder["prepaid"];
+  if (pay.method === "bank_transfer") {
+    let kind;
+    try { kind = sniffDocument(pay.slip); } catch (e) { if (e instanceof UploadError) throw new BusinessError(e.message, "invalid", "slip"); throw e; }
+    const reference = pay.reference?.replace(/[\u0000-\u001F\u007F]/g, "").trim().slice(0, 60) || null;
+    const slipKey = newKey("documents", kind.ext);
+    await storage.put(slipKey, pay.slip);
+    prepaid = { method: "bank_transfer", slipKey, slipType: kind.type, reference };
+  } else if (pay.method === "balance") prepaid = { method: "balance" };
+  const order = await db.transaction(async (tx) => {
+    const o = await insertOrder(tx, {
+      shopId, channel: input.channel, customer: input.customer, sellerNote: input.sellerNote, lines,
+      idempotencyKey: input.idempotencyKey, tokenHash: sha256(orderAccessKey(secret, input.idempotencyKey)), createdBy: actor.userId, delivery, prepaid,
+    }, now);
+    if (pay.method === "balance") {
+      // Locked so two orders paid at once can't spend the same money; balances are sums over the ledger.
+      await tx.select({ id: shops.id }).from(shops).where(eq(shops.id, shopId)).for("no key update");
+      const [b] = await tx.select({ n: sql<number>`coalesce(sum(${ledgerEntries.amountCents}), 0)::bigint` }).from(ledgerEntries)
+        .where(and(eq(ledgerEntries.ownerType, "shop"), eq(ledgerEntries.ownerId, shopId), eq(ledgerEntries.bucket, "available")));
+      if (Number(b?.n ?? 0) < o.totalCents) throw new BusinessError(`Your earnings balance is ${formatLkr(Number(b?.n ?? 0))}, less than this order's ${formatLkr(o.totalCents)}. Pay by bank transfer instead, or let the customer pay on delivery.`, "insufficient_balance", "payment");
+      await tx.insert(ledgerEntries).values({ ownerType: "shop", ownerId: shopId, bucket: "available", kind: "order_payment", amountCents: -o.totalCents, orderId: o.id, note: `Paid for order ${o.reference}`, createdBy: actor.userId });
+      await tx.insert(orderEvents).values({ orderId: o.id, type: "payment_status_changed", fromStatus: "pending_payment", toStatus: "paid", actorUserId: actor.userId, note: "Paid from the reseller's earnings." });
+    }
+    return o;
+  }).catch(async (e) => { if (prepaid?.slipKey) await storage.remove(prepaid.slipKey).catch(() => {}); throw e; });
+  await audit(db, ctx, "order.created_manual", { actor: actor.userId, targetType: "order", targetId: order.id, metadata: { reference: order.reference, channel: order.channel, payment: pay.method } });
   return order;
 }
 
@@ -412,7 +462,7 @@ async function consume(tx: Tx, groupId: string, reference: string, actorUserId: 
 }
 
 async function confirmed(tx: Tx, o: Order, actorUserId: string, now: Date) {
-  const [u] = await tx.update(orders).set({ status: "stock_reserved", heldFrom: null, confirmedAt: now, paymentStatus: "cod_awaiting_collection", updatedAt: now })
+  const [u] = await tx.update(orders).set({ status: "stock_reserved", heldFrom: null, confirmedAt: now, ...(o.paymentMethod === "cod" ? { paymentStatus: "cod_awaiting_collection" as const } : {}), updatedAt: now })
     .where(eq(orders.id, o.id)).returning();
   await tx.insert(orderEvents).values([
     { orderId: o.id, type: "confirmed", fromStatus: o.status, toStatus: "confirmed", actorUserId },
@@ -480,6 +530,7 @@ export async function confirmOrder(db: Db, actor: Actor, orderId: string, ctx: C
     await db.transaction(async (tx) => {
       const cur = await locked(tx, o.id);
       if (!canOrder("confirm", cur.status as OrderStatus)) throw new BusinessError(cur.status === "cancelled" ? "This order was cancelled." : "This order is already confirmed.", "stale");
+      if (cur.paymentMethod === "bank_transfer" && cur.paymentStatus !== "paid") throw new BusinessError("Check the reseller's bank slip first: accept the payment, then approve the order.", "payment_unchecked");
       await reserve(tx, cur.id, now, sources);
       await confirmed(tx, cur, actor.userId, now);
     });
@@ -514,8 +565,59 @@ export async function cancelOrder(db: Db, actor: Actor, orderId: string, reason:
     await tx.update(fulfilmentGroups).set({ status: "cancelled", cancelledAt: now, updatedAt: now }).where(eq(fulfilmentGroups.orderId, cur.id));
     await tx.update(orders).set({ status: "cancelled", heldFrom: null, cancelReason: why.slice(0, 300), cancelledAt: now, updatedAt: now }).where(eq(orders.id, cur.id));
     await tx.insert(orderEvents).values({ orderId: cur.id, type: "cancelled", fromStatus: cur.status, toStatus: "cancelled", actorUserId: actor.userId, note: why.slice(0, 300) });
+    await refundPrepaid(tx, cur, actor.userId, now);
   });
   await audit(db, ctx, "order.cancelled", { actor: actor.userId, targetType: "order", targetId: o.id, metadata: { reason: why.slice(0, 300) } });
+}
+
+/** A cancelled order the reseller already paid for: the money goes back to their earnings balance, once. */
+async function refundPrepaid(tx: Tx, o: Order, actorUserId: string, now: Date) {
+  if (o.paymentMethod === "cod" || o.paymentStatus !== "paid" || !o.shopId) return;
+  await tx.select({ id: shops.id }).from(shops).where(eq(shops.id, o.shopId)).for("no key update");
+  await tx.insert(ledgerEntries).values({ ownerType: "shop", ownerId: o.shopId, bucket: "available", kind: "order_refund", amountCents: o.totalCents, orderId: o.id, note: `Refund for cancelled order ${o.reference}`, createdBy: actorUserId });
+  await tx.update(orders).set({ paymentStatus: "refunded", updatedAt: now }).where(eq(orders.id, o.id));
+  await tx.insert(orderEvents).values({ orderId: o.id, type: "payment_status_changed", fromStatus: "paid", toStatus: "refunded", actorUserId, note: "Refunded to the reseller's earnings balance." });
+}
+
+/**
+ * Gloma Online checks a reseller's bank slip. Accepting marks the order paid so it can be approved; turning it down
+ * cancels the order (nothing was reserved yet) and tells the reseller why.
+ */
+export async function checkPayment(db: Db, actor: Actor, orderId: string, decision: "accept" | "reject", note: string, ctx: Ctx) {
+  need(actor, "orders.support");
+  if (!/^[0-9a-f-]{36}$/.test(orderId)) throw new BusinessError("Order not found.", "not_found");
+  const why = note.replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, 300);
+  if (decision === "reject" && why.length < 3) throw new BusinessError("Say why the payment couldn't be accepted.", "reason_required", "reason");
+  const now = ctx.now ?? new Date();
+  const o = await db.transaction(async (tx) => {
+    const cur = await locked(tx, orderId);
+    if (cur.paymentMethod !== "bank_transfer" || cur.paymentStatus !== "pending_payment" || cur.status === "cancelled") throw new BusinessError("This payment has already been checked.", "stale");
+    if (decision === "accept") {
+      await tx.update(orders).set({ paymentStatus: "paid", paymentCheckedBy: actor.userId, paymentCheckedAt: now, updatedAt: now }).where(eq(orders.id, cur.id));
+      await tx.insert(orderEvents).values({ orderId: cur.id, type: "payment_status_changed", fromStatus: "pending_payment", toStatus: "paid", actorUserId: actor.userId, note: why || "Bank transfer received." });
+    } else {
+      await tx.update(fulfilmentGroups).set({ status: "cancelled", cancelledAt: now, updatedAt: now }).where(eq(fulfilmentGroups.orderId, cur.id));
+      await tx.update(orders).set({ status: "cancelled", heldFrom: null, paymentStatus: "failed", paymentCheckedBy: actor.userId, paymentCheckedAt: now, cancelReason: `Payment not received: ${why}`.slice(0, 300), cancelledAt: now, updatedAt: now }).where(eq(orders.id, cur.id));
+      await tx.insert(orderEvents).values([
+        { orderId: cur.id, type: "payment_status_changed", fromStatus: "pending_payment", toStatus: "failed", actorUserId: actor.userId, note: why },
+        { orderId: cur.id, type: "cancelled", fromStatus: cur.status, toStatus: "cancelled", actorUserId: actor.userId, note: `Payment not received: ${why}` },
+      ]);
+    }
+    return cur;
+  });
+  await audit(db, ctx, decision === "accept" ? "order.payment_accepted" : "order.payment_rejected", { actor: actor.userId, targetType: "order", targetId: o.id, metadata: { reference: o.reference } });
+  if (o.shopId) await notifyShop(db, o.shopId, decision === "accept" ? `Payment received for ${o.reference}` : `Payment not accepted for ${o.reference}`,
+    decision === "accept" ? `Gloma Online received your bank transfer for order ${o.reference}. The order is next in line for approval.` : `Gloma Online couldn't match your bank transfer for order ${o.reference}, so the order was cancelled. Reason: ${why}`,
+    decision === "accept" ? "order_payment_accepted" : "order_payment_rejected");
+}
+
+/** The bank slip file, for staff or the shop that placed the order. */
+export async function paymentSlip(db: Db, actor: Actor, orderId: string) {
+  if (!/^[0-9a-f-]{36}$/.test(orderId)) return null;
+  const [o] = await db.select({ id: orders.id, shopId: orders.shopId, key: orders.paymentSlipKey, type: orders.paymentSlipType, reference: orders.reference }).from(orders).where(eq(orders.id, orderId));
+  if (!o?.key) return null;
+  if (!staffCan(actor.grants, "orders.support") && !(o.shopId && canAccessShop(actor.grants, o.shopId, "seller.orders.manage"))) throw new AccessDenied();
+  return o;
 }
 
 /** Pauses an order. The seller, staff, or a supplier with a parcel in it ("report a problem") may do this. */
@@ -792,7 +894,7 @@ export async function customerOrders(db: Db, key: string) {
   const shipped = await Promise.all(os.map((x) => orderShipments(db, x.o.id)));
   return os.map(({ o, ...shop }, n) => ({
     reference: o.reference, status: o.status as OrderStatus, placedAt: o.placedAt, totalCents: o.totalCents, itemsCents: o.itemsCents, deliveryChargeCents: o.deliveryChargeCents,
-    paymentMethod: o.paymentMethod, customerName: o.customerName, city: o.city, district: o.district, phoneEnd: o.customerPhone.slice(-3),
+    paymentMethod: o.paymentMethod, codCents: o.codAmountCents, customerName: o.customerName, city: o.city, district: o.district, phoneEnd: o.customerPhone.slice(-3),
     seller: shop.shopName ? { name: shop.shopName, handle: shop.shopHandle!, phone: shop.shopPhone, whatsapp: shop.shopWhatsapp, email: shop.shopEmail } : null,
     items: items.filter((i) => i.orderId === o.id).map(({ orderId: _, ...i }) => i),
     // Courier, waybill and the courier's own updates; never who booked it, notes from staff, or the recipient's name.

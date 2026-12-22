@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supplierContext } from "@/server/auth/current";
-import { getProduct } from "@/server/catalog/service";
+import { getProduct, MIN_IMAGES } from "@/server/catalog/service";
 import { categoryOptions } from "@/server/catalog/views";
 import { archiveProductAction, submitProductAction } from "@/server/catalog/actions";
 import { centsToInput, formatLkr } from "@/server/lib/money";
@@ -26,7 +26,7 @@ export default async function EditProduct({ params, searchParams }: { params: Pr
     { label: "Category chosen", ok: !!p.categoryId },
     { label: "Description of 20+ characters", ok: p.description.trim().length >= 20 },
     { label: "An active variant", ok: variants.some((v) => v.active) },
-    { label: "At least one photo", ok: images.length > 0 },
+    { label: `At least ${MIN_IMAGES} photos (${Math.min(images.length, MIN_IMAGES)} of ${MIN_IMAGES})`, ok: images.length >= MIN_IMAGES },
     { label: "Supplier account approved", ok: org.status === "approved" },
   ];
   const missing = checks.filter((c) => !c.ok).map((c) => c.label.toLowerCase());
@@ -46,7 +46,7 @@ export default async function EditProduct({ params, searchParams }: { params: Pr
         <div>
           <section className="p-card" aria-labelledby="det-h">
             <h2 id="det-h">Details and variants</h2>
-            <ProductEditor organizationId={org.id} categories={await categoryOptions(db)} product={{
+            <ProductEditor organizationId={org.id} categories={await categoryOptions(db, org.id)} product={{
               id: p.id, name: p.name, description: p.description, brand: p.brand, categoryId: p.categoryId,
               origin: p.origin, warranty: p.warranty, returnPolicy: p.returnPolicy, dispatchDays: p.dispatchDays,
               variants: variants.map((v) => ({

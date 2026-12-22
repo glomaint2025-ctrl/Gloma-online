@@ -305,3 +305,25 @@ export async function saveCategoryAction(_: FormState, fd: FormData): Promise<Fo
     revalidatePath("/admin/categories");
   });
 }
+
+/** A supplier suggests a new category from the product form; it can use it straight away, shops show it once approved. */
+export async function suggestCategoryAction(organizationId: string, name: string, parentId: string): Promise<{ id?: string; name?: string; existing?: boolean; pending?: boolean; error?: string }> {
+  try {
+    const actor = await currentActor("supplier.products.manage");
+    const r = await svc.suggestCategory(await getDb(), actor, String(organizationId), { name: String(name ?? "").slice(0, 80), parentId: String(parentId ?? "") || null }, await requestCtx());
+    revalidatePath("/admin/categories");
+    return r;
+  } catch (e) {
+    if (e instanceof BusinessError) return { error: e.message };
+    return { error: "That didn't work. Try again." };
+  }
+}
+
+export async function reviewCategoryAction(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const decision = fd.get("decision") === "approve" ? "approve" : "reject";
+    await svc.reviewCategory(await getDb(), await currentActor("categories.manage"), String(fd.get("id") ?? ""), decision, await requestCtx(), String(fd.get("name") ?? ""));
+    revalidatePath("/admin/categories");
+    return { done: true, code: decision };
+  });
+}

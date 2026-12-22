@@ -96,9 +96,12 @@ describe("products, review and price history", () => {
     await expect(catalog.createProduct(db, ownerB, orgA, product("Z-1"), ctx)).rejects.toBeInstanceOf(AccessDenied);
   });
 
-  it("requires a photo, then goes through review", async () => {
-    await expect(catalog.submitProduct(db, ownerA, pid, ctx)).rejects.toThrow(/photo/);
+  it("requires three photos, then goes through review", async () => {
+    await expect(catalog.submitProduct(db, ownerA, pid, ctx)).rejects.toThrow(/at least 3 photos \(it has 0\)/);
     await catalog.addProductImage(db, ownerA, pid, img, ctx);
+    await catalog.addProductImage(db, ownerA, pid, { ...img, storageKey: `${img.storageKey}-2` }, ctx);
+    await expect(catalog.submitProduct(db, ownerA, pid, ctx)).rejects.toThrow(/it has 2/);
+    await catalog.addProductImage(db, ownerA, pid, { ...img, storageKey: `${img.storageKey}-3` }, ctx);
     await catalog.submitProduct(db, ownerA, pid, ctx);
     await expect(catalog.reviewProduct(db, adminA, pid, "reject", "", ctx)).rejects.toThrow(/change/);
     await approveAt(db, adminA, pid, ctx);

@@ -18,6 +18,7 @@ const NAV_ITEMS: readonly (AdminNavItem & { permission: Permission; roles?: read
   { group: "Catalogue", href: "/admin/products", label: "Products", icon: "box", permission: "products.review" },
   { group: "Catalogue", href: "/admin/catalogue", label: "Catalogue", icon: "grid", permission: "products.review" },
   { group: "Catalogue", href: "/admin/categories", label: "Categories", icon: "tag", permission: "categories.manage" },
+  { group: "Catalogue", href: "/admin/reviews", label: "Reviews", icon: "star", permission: "products.review" },
   { group: "People", href: "/admin/sellers", label: "Resellers", icon: "store", permission: "sellers.review" },
   { group: "People", href: "/admin/users", label: "Users", icon: "user", permission: "users.read" },
   { group: "People", href: "/admin/audit-logs", label: "Audit log", icon: "shield", permission: "audit.read" },
