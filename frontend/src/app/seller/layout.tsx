@@ -18,7 +18,7 @@ export default async function SellerLayout({ children }: { children: React.React
     : [{ n: 0 }];
   return (
     <StoreProvider>
-      <SellerShell account={{ name: auth.user.fullName, email: auth.user.email, shop: shop ? { name: shop.name, handle: shop.handle, status: shop.status } : null, toConfirm: n }}>
+      <SellerShell account={{ name: auth.user.fullName, email: auth.user.email, shop: shop ? { name: shop.name, handle: shop.handle, status: shop.status, logo: shop.logoKey ? `/media/shops/${shop.id}/logo?v=${shop.updatedAt.getTime()}` : null, color: shop.brandColor } : null, toConfirm: n }}>
         {children}
       </SellerShell>
     </StoreProvider>

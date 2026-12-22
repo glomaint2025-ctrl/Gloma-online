@@ -3090,3 +3090,15 @@ button.ap-cover, .ap-x { cursor: pointer; }
 .lp-item__name:hover { text-decoration: underline; text-underline-offset: 3px; }
 .lp-item__name::after { content: " ›"; color: #b8892e; }
 @media (prefers-reduced-motion: reduce) { .lp-item__peek { transition: none; } }
+/* Top bar: the shop's own logo next to its name */
+.tn__place { display: flex; align-items: center; gap: .6rem; border-radius: 14px; transition: background-color .2s; }
+.tn__place:hover { background: var(--paper-2); }
+.tn__pt { display: grid; min-width: 0; line-height: 1.2; }
+.tn__pt b { font-size: .9rem; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tn__pt small { font-family: var(--mono); font-size: .68rem; letter-spacing: .04em; color: var(--blue-700); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tn__av { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; overflow: hidden; background: linear-gradient(140deg, #0f2950, #081830); color: #f0ca7d; font-weight: 700; font-size: 1rem; box-shadow: 0 0 0 1px var(--rule), 0 6px 14px -8px rgba(8, 24, 48, .5); }
+.tn__av img { width: 100%; height: 100%; object-fit: cover; background: #fff; }
+.tn__place--av { max-width: 15rem; padding: .25rem .7rem .25rem .6rem; }
+@media (min-width: 1141px) { .tn__links { gap: .25rem; } .tn__acct { margin-left: .3rem; } }
+@media (max-width: 1380px) { .tn__place--av { max-width: 12rem; } }
+@media (max-width: 560px) { .tn__place.tn__place--av { display: flex; border-left: 0; padding: 0; max-width: none; } .tn__place--av .tn__pt { display: none; } }

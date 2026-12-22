@@ -16,7 +16,7 @@ const GROUP_ICON: Record<string, string> = { Catalogue: "box", People: "user", O
  * Wide screens show every section in the bar; smaller ones put them under a menu button.
  */
 export default function TopShell({ area, place, user, nav, root, banner, children }: {
-  area: string; place: { name: string; sub?: string }; user: { name: string; email: string };
+  area: string; place: { name: string; sub?: string; logo?: string | null; color?: string | null; href?: string }; user: { name: string; email: string };
   nav: TopNavItem[]; root: string; banner?: React.ReactNode; children: React.ReactNode;
 }) {
   const path = usePathname();
@@ -61,7 +61,14 @@ export default function TopShell({ area, place, user, nav, root, banner, childre
       <header className={`tn${scrolled ? " tn--up" : ""}${menu ? " tn--open" : ""}`} onClick={(e) => { if (menu && e.target === e.currentTarget) setMenu(false); }}>
         <div className="tn__bar">
           <Link href="/" className="tn__logo" aria-label="Gloma Online home"><Logo /></Link>
-          <Link href={root} className="tn__place" title={area}><b>{place.name}</b>{place.sub && <small>{place.sub}</small>}</Link>
+          <Link href={place.href ?? root} className={`tn__place${place.logo !== undefined ? " tn__place--av" : ""}`} title={area}>
+            {place.logo !== undefined && (
+              <span className="tn__av" style={place.logo ? undefined : { background: place.color || undefined }} aria-hidden="true">
+                {place.logo ? <img src={place.logo} alt="" width={40} height={40} /> : place.name.trim().slice(0, 1).toUpperCase()}
+              </span>
+            )}
+            <span className="tn__pt"><b>{place.name}</b>{place.sub && <small>{place.sub}</small>}</span>
+          </Link>
           <nav className="tn__links" aria-label={area} ref={dropRef}>
             {parts.map((part) => part.kind === "item" ? (
               <Link key={part.n.href} href={part.n.href} aria-current={isCur(part.n.href) ? "page" : undefined}>

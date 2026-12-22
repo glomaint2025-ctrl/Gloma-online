@@ -3,7 +3,7 @@
 import { createContext, useContext } from "react";
 import TopShell from "@/components/ui/TopShell";
 
-export type SellerAccount = { name: string; email: string; shop: { name: string; handle: string; status: string } | null; toConfirm: number };
+export type SellerAccount = { name: string; email: string; shop: { name: string; handle: string; status: string; logo?: string | null; color?: string | null } | null; toConfirm: number };
 
 const nav = (toConfirm: number) => [
   { href: "/seller", label: "Overview", icon: "dash" },
@@ -11,9 +11,9 @@ const nav = (toConfirm: number) => [
   { href: "/shop", label: "Find products", icon: "search" },
   { href: "/seller/products", label: "My products", icon: "box" },
   { href: "/seller/payouts", label: "Payouts", icon: "wallet" },
-  { href: "/seller/ai", label: "AI Studio", icon: "sparkle" },
   { href: "/seller/shop", label: "My shop", icon: "store" },
-  { href: "/seller/details", label: "My details", icon: "user" },
+  { href: "/seller/ai", label: "AI Studio", icon: "sparkle", group: "More" },
+  { href: "/seller/details", label: "My details", icon: "user", group: "More" },
 ];
 
 const AccountCtx = createContext<SellerAccount | null>(null);
@@ -25,7 +25,7 @@ export default function SellerShell({ account, children }: { account: SellerAcco
   return (
     <AccountCtx.Provider value={account}>
       <TopShell area="Reseller hub" root="/seller" nav={NAV}
-        place={{ name: account.shop?.name ?? "Reseller hub", sub: account.shop ? `/s/${account.shop.handle}` : undefined }}
+        place={{ name: account.shop?.name ?? "Reseller hub", sub: account.shop ? `/s/${account.shop.handle}` : undefined, logo: account.shop?.logo, color: account.shop?.color, href: "/seller/shop" }}
         user={{ name: account.name, email: account.email }}
         banner={account.shop?.status === "pending_approval" ? (
           <div className="d-banner" role="status">

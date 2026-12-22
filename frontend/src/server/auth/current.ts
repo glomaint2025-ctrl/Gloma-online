@@ -10,7 +10,7 @@ export async function sellerShops(auth: Auth) {
   const ids = auth.grants.filter((g) => g.role === "seller" && g.shopId).map((g) => g.shopId!);
   if (!ids.length) return [];
   const db = await getDb();
-  return db.select({ id: shops.id, name: shops.name, handle: shops.handle, status: shops.status }).from(shops).where(ids.length === 1 ? eq(shops.id, ids[0]) : inArray(shops.id, ids));
+  return db.select({ id: shops.id, name: shops.name, handle: shops.handle, status: shops.status, logoKey: shops.logoKey, brandColor: shops.brandColor, updatedAt: shops.updatedAt }).from(shops).where(ids.length === 1 ? eq(shops.id, ids[0]) : inArray(shops.id, ids));
 }
 
 /** The supplier organisation the signed-in user works for (first organisation grant). */
