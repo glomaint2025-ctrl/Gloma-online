@@ -15,6 +15,29 @@ import Stars from "./Stars";
 import ProductReviews from "./ProductReviews";
 import type { ReviewSummary } from "@/server/reviews/service";
 
+const fmt = (d: Date) => d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+const span = (a: Date, b: Date) => a.getMonth() === b.getMonth()
+  ? `${a.getDate()}–${b.getDate()} ${b.toLocaleDateString("en-GB", { month: "short" })}`
+  : `${a.getDate()} ${a.toLocaleDateString("en-GB", { month: "short" })} – ${b.getDate()} ${b.toLocaleDateString("en-GB", { month: "short" })}`;
+const addWorking = (from: Date, n: number) => { const d = new Date(from); let left = n; while (left > 0) { d.setDate(d.getDate() + 1); if (d.getDay() !== 0) left--; } return d; };
+
+/** When it ships and roughly when it arrives: dispatch days plus 1–3 working days with the courier (Sundays skipped). */
+function Timeline({ dispatch }: { dispatch: number | null }) {
+  const now = new Date();
+  const out = addWorking(now, dispatch ?? 2);
+  const from = addWorking(out, 1), to = addWorking(out, 3);
+  const steps = [
+    { ic: "bag", t: "Order", d: "Today" },
+    { ic: "box", t: "Dispatched", d: dispatch === 0 ? "Today" : fmt(out) },
+    { ic: "home", t: "At your door", d: span(from, to) },
+  ];
+  return (
+    <ol className="pv-tl" aria-label="Estimated delivery" suppressHydrationWarning>
+      {steps.map((s) => <li key={s.t}><span className="pv-tl__ic"><Icon id={s.ic} size={16} /></span><b>{s.t}</b><small suppressHydrationWarning>{s.d}</small></li>)}
+    </ol>
+  );
+}
+
 const days = (n: number | null) => (n === null ? null : n === 0 ? "Same day" : `${n} working day${n === 1 ? "" : "s"}`);
 
 /**
@@ -78,13 +101,13 @@ export default function ProductView({ p, related, back, reseller = null, supplie
   return (
     <div className="s-wrap pdx">
       <nav className="s-crumbs" aria-label="Breadcrumb">
-        <Link href={back.href}>{back.label}</Link><span aria-hidden="true">/</span>
-        {!p.shop && p.category ? <><Link href={`/shop?cat=${p.category}`}>{p.categoryLabel}</Link><span aria-hidden="true">/</span></> : <><span>{p.categoryLabel}</span><span aria-hidden="true">/</span></>}
-        <span aria-current="page">No. {p.no}</span>
+        <Link href={back.href}><Icon id="store" size={14} />{back.label}</Link><span className="s-crumbs__sep" aria-hidden="true">›</span>
+        {!p.shop && p.category ? <><Link href={`/shop?cat=${p.category}`}>{p.categoryLabel}</Link><span className="s-crumbs__sep" aria-hidden="true">›</span></> : <><span>{p.categoryLabel}</span><span className="s-crumbs__sep" aria-hidden="true">›</span></>}
+        <span aria-current="page">{p.name}</span>
       </nav>
 
       <div className="s-pd">
-        <div className="s-pd__media">
+        <div className="s-pd__media" data-rail={n > 1}>
           <div ref={frame} className="s-frame" style={{ ["--tint" as string]: p.tint }} data-zoom={zoom} tabIndex={n > 1 ? 0 : undefined} onKeyDown={onKeyPhoto}
             aria-label={n > 1 ? `Photo ${photo + 1} of ${n}. Use the arrow keys for more.` : undefined}
             onMouseEnter={() => setZoom(true)} onMouseLeave={() => setZoom(false)} onMouseMove={onMove}
@@ -157,10 +180,11 @@ export default function ProductView({ p, related, back, reseller = null, supplie
             <button className="s-btn s-btn--blue pv-now" type="button" disabled={v.stock <= 0} onClick={() => buy(true)}>Buy now <ArrowRight size={17} /></button>
           </div>
           <ul className="pv-trust">
-            <li><Icon id="user" size={15} /> No account needed</li>
-            <li><Icon id="wallet" size={15} /> Pay cash when it arrives</li>
-            <li><Icon id="truck" size={15} /> Track it to your door</li>
+            <li><span><Icon id="user" size={16} /></span>No account needed</li>
+            <li><span><Icon id="wallet" size={16} /></span>Pay cash on arrival</li>
+            <li><span><Icon id="truck" size={16} /></span>Track to your door</li>
           </ul></>}
+          {p.shop && v.stock > 0 && <Timeline dispatch={p.dispatchDays} />}
           </div>
 
           <ul className="s-facts">
@@ -212,12 +236,15 @@ export default function ProductView({ p, related, back, reseller = null, supplie
             </section>
           )}
 
-          {p.details.length > 0 && (
-            <ol className="s-details" aria-label="Details">
-              {p.details.map((d, i) => <li key={`${i}-${d}`}><span>{String(i + 1).padStart(2, "0")}</span>{d}</li>)}
-            </ol>
+          {(p.details.length > 0 || p.returnPolicy) && (
+            <section className="pv-hl" aria-labelledby="hl-title">
+              <h2 id="hl-title"><Icon id="sparkle" size={18} /> Highlights</h2>
+              {p.details.length > 0 && <ul>
+                {p.details.map((d, i) => <li key={`${i}-${d}`}><span aria-hidden="true"><Icon id="check" size={14} /></span>{d}</li>)}
+              </ul>}
+              {p.returnPolicy && <p className="pv-hl__ret"><Icon id="shield" size={16} /><span><b>Returns</b>{p.returnPolicy}</span></p>}
+            </section>
           )}
-          {p.returnPolicy && <p className="s-policy"><b>Returns:</b> {p.returnPolicy}</p>}
         </div>
       </div>
 
