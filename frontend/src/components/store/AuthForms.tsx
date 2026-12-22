@@ -60,18 +60,12 @@ export function SignIn({ next, notice, initialError, googleEnabled }: { next?: s
   const onKey = (e: React.KeyboardEvent<HTMLInputElement>) => setCaps(e.getModifierState?.("CapsLock") ?? false);
   return (
     <div className="s-auth__box si">
-      <Link href="/" className="si-back"><Icon id="arrowLeft" size={16} /> Back to Gloma Online</Link>
+      <Link href="/" className="si-back" aria-label="Back to Gloma Online" title="Back to Gloma Online"><Icon id="arrowLeft" size={20} /></Link>
       <div className="si-card">
         <header className="si-head">
-          <span className="si-mark" aria-hidden="true"><Icon id="store" size={22} /></span>
-          <p className="s-label">Welcome back</p>
-          <h1>Sign in to Gloma Online</h1>
-          <p>One sign-in for everyone who works with us.</p>
-          <ul className="si-roles" aria-label="Who signs in here">
-            <li><Icon id="bag" size={14} /> Resellers</li>
-            <li><Icon id="box" size={14} /> Suppliers</li>
-            <li><Icon id="shield" size={14} /> Staff</li>
-          </ul>
+          <span className="si-wave" aria-hidden="true">👋</span>
+          <h1>Welcome back</h1>
+          <p>Sign in to your Gloma Online account.</p>
         </header>
         {notice && <Alert tone="ok">{notice}</Alert>}
         {googleEnabled && (

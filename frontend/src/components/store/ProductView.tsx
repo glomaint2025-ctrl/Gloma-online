@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import ProductCard, { ProductImg, lineFor } from "./ProductCard";
-import { Icon } from "@/components/ui/Icons";
+import { ArrowRight, Icon } from "@/components/ui/Icons";
 import ShareButton from "./ShareButton";
 import ShareTiles from "@/components/seller/ShareTiles";
 import type { ResellerShare } from "@/server/marketplace/viewer";
@@ -38,7 +38,23 @@ export default function ProductView({ p, related, back, reseller = null, supplie
   const [added, setAdded] = useState(false);
   const [zoom, setZoom] = useState(false);
   const frame = useRef<HTMLDivElement>(null);
+  const buyRow = useRef<HTMLDivElement>(null);
+  const [dock, setDock] = useState(false);
+  const [bump, setBump] = useState(0);
+  const touch = useRef<number | null>(null);
   useEffect(() => setQty((n) => Math.max(1, Math.min(n, v.stock || 1))), [v]);
+  // On phones a small buy bar sticks to the bottom once the main buttons scroll out of view.
+  useEffect(() => {
+    let raf = 0;
+    const check = () => { raf = 0; const el = buyRow.current; if (el) setDock(el.getBoundingClientRect().bottom < 0); };
+    const on = () => { if (!raf) raf = requestAnimationFrame(check); };
+    window.addEventListener("scroll", on, { passive: true });
+    check();
+    return () => { window.removeEventListener("scroll", on); if (raf) cancelAnimationFrame(raf); };
+  }, []);
+  const n = p.images.length;
+  const go = (d: number) => setPhoto((i) => (i + d + n) % n);
+  const onKeyPhoto = (e: React.KeyboardEvent) => { if (n > 1 && e.key === "ArrowRight") go(1); if (n > 1 && e.key === "ArrowLeft") go(-1); };
 
   // Seller calculator: from the Smart Price up to twice the suggested price.
   const smart = v.smart;
@@ -56,11 +72,11 @@ export default function ProductView({ p, related, back, reseller = null, supplie
   const buy = (go: boolean) => {
     add(lineFor(p, v), qty);
     if (go) return router.push("/checkout");
-    setAdded(true); setDrawer(true); window.setTimeout(() => setAdded(false), 1600);
+    setAdded(true); setBump((b) => b + 1); setDrawer(true); window.setTimeout(() => setAdded(false), 1600);
   };
 
   return (
-    <div className="s-wrap">
+    <div className="s-wrap pdx">
       <nav className="s-crumbs" aria-label="Breadcrumb">
         <Link href={back.href}>{back.label}</Link><span aria-hidden="true">/</span>
         {!p.shop && p.category ? <><Link href={`/shop?cat=${p.category}`}>{p.categoryLabel}</Link><span aria-hidden="true">/</span></> : <><span>{p.categoryLabel}</span><span aria-hidden="true">/</span></>}
@@ -69,11 +85,21 @@ export default function ProductView({ p, related, back, reseller = null, supplie
 
       <div className="s-pd">
         <div className="s-pd__media">
-          <div ref={frame} className="s-frame" style={{ ["--tint" as string]: p.tint }} data-zoom={zoom}
-            onMouseEnter={() => setZoom(true)} onMouseLeave={() => setZoom(false)} onMouseMove={onMove}>
-            <ProductImg p={p} base={img} sizes="(max-width: 900px) 100vw, 55vw" priority />
+          <div ref={frame} className="s-frame" style={{ ["--tint" as string]: p.tint }} data-zoom={zoom} tabIndex={n > 1 ? 0 : undefined} onKeyDown={onKeyPhoto}
+            aria-label={n > 1 ? `Photo ${photo + 1} of ${n}. Use the arrow keys for more.` : undefined}
+            onMouseEnter={() => setZoom(true)} onMouseLeave={() => setZoom(false)} onMouseMove={onMove}
+            onTouchStart={(e) => { touch.current = e.touches[0].clientX; }}
+            onTouchEnd={(e) => { const s = touch.current; touch.current = null; if (s === null || n < 2) return; const d = e.changedTouches[0].clientX - s; if (Math.abs(d) > 40) go(d < 0 ? 1 : -1); }}>
+            <div className="pv-shot" key={photo}><ProductImg p={p} base={img} sizes="(max-width: 900px) 100vw, 55vw" priority /></div>
             <span className="s-frame__no">No. {p.no}</span>
             {img && <span className="s-frame__hint" aria-hidden="true">Hover to zoom</span>}
+            {n > 1 && (
+              <>
+                <button type="button" className="pv-nav pv-nav--prev" onClick={(e) => { e.stopPropagation(); go(-1); }} aria-label="Previous photo"><Icon id="arrowLeft" size={18} /></button>
+                <button type="button" className="pv-nav pv-nav--next" onClick={(e) => { e.stopPropagation(); go(1); }} aria-label="Next photo"><Icon id="arrowLeft" size={18} /></button>
+                <span className="pv-dots" aria-hidden="true">{p.images.map((_, i) => <i key={i} data-on={i === photo} />)}</span>
+              </>
+            )}
           </div>
           {p.images.length > 1 && (
             <div className="s-thumbs" role="group" aria-label="Photos">
@@ -92,17 +118,19 @@ export default function ProductView({ p, related, back, reseller = null, supplie
           </div>
         </div>
 
-        <div>
-          <p className="s-label">{p.shop ? `Sold by ${p.shop.name}` : supplier ? `Supplied by ${supplier}` : p.categoryLabel}</p>
-          <h1 style={{ marginTop: ".5rem" }}>{p.name}</h1>
+        <div className="pv-info">
+          <p className="pv-seller"><span className="pv-seller__av" aria-hidden="true">{(p.shop?.name ?? supplier ?? "G").slice(0, 1).toUpperCase()}</span>{p.shop ? <>Sold by <b>{p.shop.name}</b></> : supplier ? <>Supplied by <b>{supplier}</b></> : <b>{p.categoryLabel}</b>}</p>
+          <h1>{p.name}</h1>
           {reviews && reviews.count > 0 && <a className="rs-line" href="#reviews"><Stars value={reviews.average} /> <b>{reviews.average.toFixed(1)}</b> <span>({reviews.count} review{reviews.count === 1 ? "" : "s"})</span></a>}
           <p className="s-pd__blurb">{p.blurb}</p>
 
+          <div className="pv-box">
           <div className="s-price">
-            <b>{rs(v.price)}</b>
+            <b key={v.id} className="pv-amt">{rs(v.price)}</b>
             <span className="s-stock" data-level={level}>{level === "out" ? "Sold out" : level === "low" ? `Only ${v.stock} left` : `In stock · ${v.stock}`}</span>
             {p.shop && <ShareButton title={p.name} text={`${p.name}: ${rs(v.price)}`} />}
           </div>
+          {level === "low" && <div className="pv-low" aria-hidden="true"><i style={{ ["--w" as string]: `${Math.max(8, (v.stock / 5) * 100)}%` }} /></div>}
           {!p.shop && <p className="s-buy__note">Suggested selling price. Customers can&apos;t open this page: they buy from your shop link.</p>}
 
           {p.variants.length > 1 && (
@@ -117,18 +145,23 @@ export default function ProductView({ p, related, back, reseller = null, supplie
             </fieldset>
           )}
 
-          {p.shop && <><div className="s-buy">
+          {p.shop && <><div className="s-buy" ref={buyRow}>
             <div className="s-qty">
               <button type="button" onClick={() => setQty((n) => Math.max(1, n - 1))} aria-label="One less"><Icon id="minus" size={17} /></button>
               <output aria-live="polite" aria-label="Quantity">{qty}</output>
               <button type="button" onClick={() => setQty((n) => Math.min(Math.max(1, v.stock), 20, n + 1))} aria-label="One more"><Icon id="plus" size={16} /></button>
             </div>
-            <button className="s-btn s-btn--ink" type="button" disabled={v.stock <= 0} onClick={() => buy(false)}>
-              <Icon id={added ? "check" : "bag"} size={18} /> {v.stock <= 0 ? "Sold out" : added ? "Added to cart" : "Add to cart"}
+            <button className="s-btn s-btn--ink pv-add" data-added={added} type="button" disabled={v.stock <= 0} onClick={() => buy(false)}>
+              <span key={bump} className="pv-add__ic"><Icon id={added ? "check" : "bag"} size={18} /></span> {v.stock <= 0 ? "Sold out" : added ? "Added to cart" : "Add to cart"}
             </button>
-            <button className="s-btn s-btn--blue" type="button" disabled={v.stock <= 0} onClick={() => buy(true)}>Buy now</button>
+            <button className="s-btn s-btn--blue pv-now" type="button" disabled={v.stock <= 0} onClick={() => buy(true)}>Buy now <ArrowRight size={17} /></button>
           </div>
-          <p className="s-buy__note"><Icon id="check" size={15} /> No account needed. Pay cash when it arrives.</p></>}
+          <ul className="pv-trust">
+            <li><Icon id="user" size={15} /> No account needed</li>
+            <li><Icon id="wallet" size={15} /> Pay cash when it arrives</li>
+            <li><Icon id="truck" size={15} /> Track it to your door</li>
+          </ul></>}
+          </div>
 
           <ul className="s-facts">
             <li><Icon id="truck" size={20} /><span>Dispatch<b>{days(p.dispatchDays) ?? "Ask us"}</b></span></li>
@@ -200,6 +233,14 @@ export default function ProductView({ p, related, back, reseller = null, supplie
             {related.map((x) => <ProductCard key={x.id} p={x} />)}
           </div>
         </section>
+      )}
+      {p.shop && v.stock > 0 && (
+        <div className="pv-dock" data-show={dock} aria-hidden={!dock}>
+          {img && <img src={`${img.base}-sm.webp`} alt="" width={44} height={44} />}
+          <div><b>{p.name}</b><span>{rs(v.price)}{qty > 1 ? ` × ${qty}` : ""}</span></div>
+          <button className="s-btn s-btn--ink s-btn--sm" type="button" tabIndex={dock ? 0 : -1} onClick={() => buy(false)}><Icon id={added ? "check" : "bag"} size={16} /> {added ? "Added" : "Add"}</button>
+          <button className="s-btn s-btn--blue s-btn--sm" type="button" tabIndex={dock ? 0 : -1} onClick={() => buy(true)}>Buy now</button>
+        </div>
       )}
     </div>
   );
