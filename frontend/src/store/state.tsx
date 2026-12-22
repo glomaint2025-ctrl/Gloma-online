@@ -49,7 +49,7 @@ type Store = {
 
 const Ctx = createContext<Store | null>(null);
 const KEY = "st-store-v2";
-const MAX_QTY = 20;
+export const MAX_QTY = 20;
 const lineKey = (l: NewLine) => `${l.shop ?? "smarttime"}:${l.variantId}`;
 const valid = (l: unknown): l is CartLine => {
   const x = l as CartLine;

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { startTransition, useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/ui/Icons";
 import { rs } from "@/store/item";
-import { useStore } from "@/store/state";
+import { MAX_QTY as MAX, useStore } from "@/store/state";
 import { DISTRICTS } from "@/store/districts";
 import { placeOrderAction, quoteCartAction, type CheckoutState } from "@/server/orders/actions";
 
@@ -36,6 +36,7 @@ export default function Checkout({ deliveryCharge }: { deliveryCharge: number | 
   const [f, setF] = useState<F>(EMPTY);
   const [errors, setErrors] = useState<Partial<Record<keyof F, string>>>({});
   const [checked, setChecked] = useState(false);
+  const [touched, setTouched] = useState<Partial<Record<keyof F, boolean>>>({});
   const [state, run, pending] = useActionState<CheckoutState, FormData>(placeOrderAction, {});
   // One key per checkout: pressing "Place order" twice, or retrying after a network error, never creates a second order.
   const [key] = useState(newKey);
@@ -64,6 +65,7 @@ export default function Checkout({ deliveryCharge }: { deliveryCharge: number | 
     e.preventDefault();
     const er = check(f);
     setErrors(er);
+    setTouched(Object.fromEntries(Object.keys(EMPTY).map((k) => [k, true])));
     if (Object.keys(er).length) { document.getElementById(`co-${Object.keys(er)[0]}`)?.focus(); return; }
     const fd = new FormData(e.currentTarget);
     fd.set("lines", JSON.stringify(cart.map((l) => ({ shop: l.shop, variantId: l.variantId, qty: l.qty, price: l.price }))));
@@ -88,82 +90,131 @@ export default function Checkout({ deliveryCharge }: { deliveryCharge: number | 
     );
   }
 
+  // An error shows once the person has left the field (or pressed Place order), not while they type.
+  const live = check(f);
+  const shown = (k: keyof F) => (touched[k] ? live[k] : undefined) ?? (state.fields as Partial<Record<keyof F, string>> | undefined)?.[k];
+  const ok = (k: keyof F) => touched[k] && !live[k] && !!f[k].trim();
+  const done = { contact: !live.customerName && !live.customerPhone && !live.customerPhone2, address: !live.address && !live.city && !live.district && !live.postalCode };
   const field = (k: keyof F, label: React.ReactNode, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
-    <div className="s-field">
+    <div className="s-field co-field" data-ok={ok(k)}>
       <label htmlFor={`co-${k}`}>{label}</label>
-      <input id={`co-${k}`} name={k} value={f[k]} onChange={set(k)} aria-invalid={!!err[k]} aria-describedby={err[k] ? `co-${k}-e` : undefined} {...props} />
-      {err[k] && <span id={`co-${k}-e`} className="s-field__err">{err[k]}</span>}
+      <span className="co-in">
+        <input id={`co-${k}`} name={k} value={f[k]} onChange={set(k)} onBlur={() => setTouched((t) => ({ ...t, [k]: true }))} aria-invalid={!!shown(k)} aria-describedby={shown(k) ? `co-${k}-e` : undefined} {...props} />
+        <Icon id="check" size={16} />
+      </span>
+      {shown(k) && <span id={`co-${k}-e`} className="s-field__err">{shown(k)}</span>}
     </div>
   );
-  const opt = <span style={{ fontWeight: 400, color: "var(--muted)" }}>(optional)</span>;
+  const opt = <span className="co-opt">(optional)</span>;
+  const items = cart.reduce((s, l) => s + l.qty, 0);
+  const placeLabel = pending ? "Placing your order…" : `Place order · ${rs(total)}`;
+  const canPlace = !(pending || blocked || !ready || deliveryCharge === null);
 
   return (
-    <div className="s-wrap s-checkout">
-      <form className="s-form" onSubmit={submit} noValidate aria-busy={pending}>
-        <h1>Checkout</h1>
-        {deliveryCharge === null && <div className="s-note" role="status"><Icon id="shield" size={18} /><span>Ordering isn&apos;t open yet. You can look around; please come back soon to place your order.</span></div>}
-        {state.error && <div className="s-note s-note--bad" role="alert"><Icon id="shield" size={18} /><span>{state.error}</span></div>}
-
-        <p className="s-step"><span>1</span> Delivery details</p>
-        {field("customerName", "Full name", { autoComplete: "name" })}
-        <div className="s-row2">
-          {field("customerPhone", "Mobile number", { autoComplete: "tel", inputMode: "tel", placeholder: "07X XXX XXXX" })}
-          {field("customerPhone2", <>Another number {opt}</>, { inputMode: "tel" })}
+    <div className="s-wrap co">
+      <header className="co-top">
+        <div>
+          <p className="co-kicker"><Icon id="shield" size={15} /> Safe checkout · no account needed</p>
+          <h1>Checkout</h1>
         </div>
-        {field("address", "Address", { autoComplete: "street-address", placeholder: "House number, street" })}
-        <div className="s-row2">
-          {field("city", "Town / city", { autoComplete: "address-level2" })}
-          <div className="s-field">
-            <label htmlFor="co-district">District</label>
-            <select id="co-district" name="district" value={f.district} onChange={set("district")} aria-invalid={!!err.district} aria-describedby={err.district ? "co-district-e" : undefined}>
-              <option value="">Choose…</option>
-              {DISTRICTS.map((d) => <option key={d}>{d}</option>)}
-            </select>
-            {err.district && <span id="co-district-e" className="s-field__err">{err.district}</span>}
-          </div>
-        </div>
-        {field("postalCode", <>Postal code {opt}</>, { autoComplete: "postal-code", inputMode: "numeric", maxLength: 5 })}
-        <div className="s-field">
-          <label htmlFor="co-deliveryInstructions">Note for the courier {opt}</label>
-          <textarea id="co-deliveryInstructions" name="deliveryInstructions" value={f.deliveryInstructions} onChange={set("deliveryInstructions")} maxLength={300} placeholder="Landmark, best time to call…" />
-          {err.deliveryInstructions && <span className="s-field__err">{err.deliveryInstructions}</span>}
-        </div>
+        <ol className="co-steps" aria-label="Steps">
+          <li data-on="done"><i><Icon id="check" size={14} /></i>Cart</li>
+          <li data-on={done.contact ? "done" : "now"}><i>{done.contact ? <Icon id="check" size={14} /> : 2}</i>Contact</li>
+          <li data-on={done.address ? "done" : done.contact ? "now" : undefined}><i>{done.address ? <Icon id="check" size={14} /> : 3}</i>Address</li>
+          <li data-on={done.contact && done.address ? "now" : undefined}><i>4</i>Pay on delivery</li>
+        </ol>
+      </header>
 
-        <p className="s-step"><span>2</span> Payment</p>
-        <label className="s-radio">
-          <input type="radio" name="pay" value="cod" defaultChecked />
-          <span><b>Cash on delivery</b><br /><span style={{ fontSize: ".85rem", color: "var(--muted)" }}>Pay the courier when your order arrives. Card and bank transfer aren&apos;t available yet.</span></span>
-        </label>
+      <div className="s-checkout">
+        <form id="co-form" className="s-form co-form" onSubmit={submit} noValidate aria-busy={pending}>
+          {deliveryCharge === null && <div className="s-note co-note" role="status"><Icon id="clock" size={20} /><span><b>Ordering opens soon.</b> You can look around and fill in your cart; you can place your order once it opens.</span></div>}
+          {state.error && <div className="s-note s-note--bad co-note" role="alert"><Icon id="shield" size={20} /><span>{state.error}</span></div>}
 
-        <p className="s-fine">{sources > 1 ? `Your cart has products from ${sources} shops, so this places ${sources} orders. ` : ""}The reseller may call you to confirm before sending your order. We use your details only to deliver it.</p>
-        <button className="s-btn s-btn--ink s-btn--block" type="submit" disabled={pending || blocked || !ready || deliveryCharge === null} style={{ marginTop: ".6rem", height: 56 }}>
-          {pending ? "Placing your order…" : `Place order · ${rs(total)}`}
-        </button>
-      </form>
+          <section className="co-card" data-done={done.contact} aria-labelledby="co-h1">
+            <h2 id="co-h1"><span className="co-num">{done.contact ? <Icon id="check" size={15} /> : 1}</span> Who is it for?</h2>
+            {field("customerName", "Full name", { autoComplete: "name", placeholder: "Name of the person receiving it" })}
+            <div className="s-row2">
+              {field("customerPhone", "Mobile number", { autoComplete: "tel", inputMode: "tel", placeholder: "07X XXX XXXX" })}
+              {field("customerPhone2", <>Another number {opt}</>, { inputMode: "tel" })}
+            </div>
+            <p className="co-hint"><Icon id="phone" size={14} /> The shop may call this number to confirm before sending.</p>
+          </section>
 
-      <aside className="s-receipt" aria-label="Order summary">
-        <div className="s-receipt__head"><b>Order summary</b><span className="s-label">{cart.reduce((s, l) => s + l.qty, 0)} items</span></div>
-        <ul className="s-receipt__lines">
-          {cart.map((l) => (
-            <li key={l.key} className="s-receipt__line" style={{ ["--tint" as string]: l.tint }} data-problem={l.problem ?? undefined}>
-              {l.img ? <img src={l.img} alt="" width={52} height={52} /> : <span className="s-noimg" style={{ width: 52, height: 52 }} />}
-              <div>
-                <b style={{ display: "block", color: "var(--ink)", lineHeight: 1.3 }}>{l.name}{l.option && <span style={{ fontWeight: 400 }}> · {l.option}</span>}</b>
-                <span className="mono" style={{ color: "var(--muted)", fontSize: ".8rem" }}>{l.qty} × {rs(l.price)}</span>
-                {l.problem && <span className="s-field__err" style={{ display: "block" }}>{PROBLEM[l.problem] ?? "Check this item."}</span>}
-                <button type="button" onClick={() => setQty(l.key, 0)} style={{ display: "block", fontSize: ".75rem", color: "var(--muted)", textDecoration: "underline", marginTop: ".2rem" }}>Remove</button>
+          <section className="co-card" data-done={done.address} aria-labelledby="co-h2">
+            <h2 id="co-h2"><span className="co-num">{done.address ? <Icon id="check" size={15} /> : 2}</span> Where should it go?</h2>
+            {field("address", "Address", { autoComplete: "street-address", placeholder: "House number, street" })}
+            <div className="s-row2">
+              {field("city", "Town / city", { autoComplete: "address-level2" })}
+              <div className="s-field co-field" data-ok={touched.district && !live.district}>
+                <label htmlFor="co-district">District</label>
+                <span className="co-in">
+                  <select id="co-district" name="district" value={f.district} onChange={(e) => { set("district")(e); setTouched((t) => ({ ...t, district: true })); }} aria-invalid={!!shown("district")} aria-describedby={shown("district") ? "co-district-e" : undefined}>
+                    <option value="">Choose…</option>
+                    {DISTRICTS.map((d) => <option key={d}>{d}</option>)}
+                  </select>
+                </span>
+                {shown("district") && <span id="co-district-e" className="s-field__err">{shown("district")}</span>}
               </div>
-              <span className="mono">{rs(Math.round(l.price * l.qty * 100) / 100)}</span>
-            </li>
-          ))}
-        </ul>
-        <div className="s-sum">
-          <div><span>Subtotal</span><span className="mono">{rs(sub)}</span></div>
-          <div><span>Delivery</span><span className="mono">{deliveryCharge === null ? "—" : delivery === 0 ? "No charge" : rs(delivery)}</span></div>
-          <div className="total"><span>Pay on delivery</span><span className="mono">{rs(total)}</span></div>
-        </div>
-        {checked && <p className="s-fine" style={{ marginTop: ".8rem" }}><Icon id="check" size={13} /> Prices and stock checked just now.</p>}
-      </aside>
+            </div>
+            {field("postalCode", <>Postal code {opt}</>, { autoComplete: "postal-code", inputMode: "numeric", maxLength: 5 })}
+            <div className="s-field">
+              <label htmlFor="co-deliveryInstructions">Note for the courier {opt}</label>
+              <textarea id="co-deliveryInstructions" name="deliveryInstructions" value={f.deliveryInstructions} onChange={set("deliveryInstructions")} maxLength={300} placeholder="Landmark, best time to call…" />
+              {err.deliveryInstructions && <span className="s-field__err">{err.deliveryInstructions}</span>}
+            </div>
+          </section>
+
+          <section className="co-card" aria-labelledby="co-h3">
+            <h2 id="co-h3"><span className="co-num">3</span> How will you pay?</h2>
+            <label className="co-pay">
+              <input type="radio" name="pay" value="cod" defaultChecked />
+              <i><Icon id="wallet" size={22} /></i>
+              <span><b>Cash on delivery</b>Pay the courier when your order arrives. Nothing to pay now.</span>
+              <Icon id="check" size={18} />
+            </label>
+            <p className="co-hint">Card and bank transfer aren&apos;t available yet.</p>
+          </section>
+
+          <p className="s-fine">{sources > 1 ? `Your cart has products from ${sources} shops, so this places ${sources} orders. ` : ""}We use your details only to deliver your order.</p>
+          <button className="s-btn s-btn--ink s-btn--block co-place co-place--form" type="submit" disabled={!canPlace}>{placeLabel}</button>
+        </form>
+
+        <aside className="s-receipt co-sum" aria-label="Order summary">
+          <div className="s-receipt__head"><b>Your order</b><span>{items} item{items === 1 ? "" : "s"}</span></div>
+          <ul className="s-receipt__lines">
+            {cart.map((l) => (
+              <li key={l.key} className="s-receipt__line" style={{ ["--tint" as string]: l.tint }} data-problem={l.problem ?? undefined}>
+                {l.img ? <img src={l.img} alt="" width={60} height={60} /> : <span className="s-noimg" style={{ width: 60, height: 60 }} />}
+                <div>
+                  <b className="co-line__name">{l.name}{l.option && <span> · {l.option}</span>}</b>
+                  <span className="co-line__each">{rs(l.price)} each</span>
+                  {l.problem && <span className="s-field__err" style={{ display: "block" }}>{PROBLEM[l.problem] ?? "Check this item."}</span>}
+                  <div className="co-qty" role="group" aria-label={`Quantity of ${l.name}`}>
+                    <button type="button" onClick={() => setQty(l.key, l.qty - 1)} aria-label={l.qty === 1 ? `Remove ${l.name}` : `One less ${l.name}`}><Icon id={l.qty === 1 ? "trash" : "minus"} size={14} /></button>
+                    <span aria-live="polite">{l.qty}</span>
+                    <button type="button" onClick={() => setQty(l.key, l.qty + 1)} disabled={l.qty >= Math.min(l.max || MAX, MAX)} aria-label={`One more ${l.name}`}><Icon id="plus" size={14} /></button>
+                  </div>
+                </div>
+                <span className="co-line__sum">{rs(Math.round(l.price * l.qty * 100) / 100)}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="s-sum">
+            <div><span>Subtotal</span><span>{rs(sub)}</span></div>
+            <div><span>Delivery</span><span>{deliveryCharge === null ? "Shown when ordering opens" : delivery === 0 ? "Free" : rs(delivery)}</span></div>
+            <div className="total"><span>Pay on delivery</span><span key={total} className="co-total">{rs(total)}</span></div>
+          </div>
+          <div className="co-sum__foot">
+            <button className="s-btn s-btn--ink s-btn--block co-place co-place--sum" type="submit" form="co-form" disabled={!canPlace}>{placeLabel}</button>
+            <ul className="co-trust">
+              <li><Icon id="wallet" size={16} /> Pay cash when it arrives</li>
+              <li><Icon id="truck" size={16} /> Island-wide delivery</li>
+              <li><Icon id="box" size={16} /> Track your order with its link</li>
+            </ul>
+            {checked && <p className="s-fine"><Icon id="check" size={13} /> Prices and stock checked just now.</p>}
+          </div>
+        </aside>
+      </div>
     </div>
   );
 }

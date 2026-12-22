@@ -63,10 +63,11 @@ export default function StoreHeader() {
           <label className="sr-only" htmlFor="s-q">Search products</label>
           <input id="s-q" type="search" placeholder="Search products" value={q} onChange={(e) => setQ(e.target.value)} />
         </form>}
-        {canSeeSmart && !path.startsWith("/shop") && !tracking && (
+        {canSeeSmart && !path.startsWith("/shop") && !tracking && path !== "/checkout" && (
+          // Only resellers and staff see this: "Shopper" shows the page exactly as a customer sees it, "Reseller" adds what you pay and earn to each product.
           <div className="s-mode" role="group" aria-label="View prices as">
-            <button type="button" aria-pressed={!seller} onClick={() => setSeller(false)}>Shopper</button>
-            <button type="button" aria-pressed={seller} onClick={() => setSeller(true)}>Reseller</button>
+            <button type="button" aria-pressed={!seller} onClick={() => setSeller(false)} title="See this page exactly as your customers do">Shopper</button>
+            <button type="button" aria-pressed={seller} onClick={() => setSeller(true)} title="Also show what you pay and what you earn on each product">Reseller</button>
           </div>
         )}
         {session?.signedIn ? (
