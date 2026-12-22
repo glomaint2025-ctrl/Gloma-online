@@ -14,13 +14,14 @@ import { listCategories } from "@/server/catalog/service";
 import { getDb } from "@/server/db/client";
 import { discover, hasCataloguePage, myListings, savedSuppliers, type DiscoverItem, type DiscoverSort } from "@/server/marketplace/service";
 import { viewerMayBrowse } from "@/server/marketplace/viewer";
+import { hasPermission } from "@/server/auth/rbac";
 import { ORIGINS, type Origin } from "@/store/data";
 import { rs } from "@/store/item";
 
 export const metadata: Metadata = { title: "Catalogue", robots: { index: false } };
 
 const SORTS: { id: DiscoverSort; label: string }[] = [
-  { id: "new", label: "By supplier" }, { id: "profit", label: "Highest profit" }, { id: "price", label: "Lowest company price" }, { id: "stock", label: "Most stock" },
+  { id: "new", label: "Newest" }, { id: "profit", label: "Highest profit" }, { id: "price", label: "Lowest company price" }, { id: "stock", label: "Most stock" },
 ];
 const PER_SUPPLIER = 8; // products shown for each supplier before "See all"
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
@@ -38,7 +39,7 @@ function bySupplier(items: DiscoverItem[]): Group[] {
   return [...m.values()].sort((a, b) => b.items.length - a.items.length || a.name.localeCompare(b.name));
 }
 
-/** Where resellers find products to sell, supplier by supplier. Staff can look; everyone else is shown how to buy. */
+/** Where resellers find products to sell (products only: they never see the supplier). Staff also see suppliers; everyone else is shown how to buy. */
 export default async function ShopPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
   if (!(await viewerMayBrowse())) {
@@ -54,12 +55,16 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
   const origin = (one(sp.origin) in ORIGINS ? one(sp.origin) : "") as Origin | "";
   const sort = SORTS.find((s) => s.id === one(sp.sort))?.id ?? "new";
   const actor = actorOf(auth);
-  const [all, matched, cats] = await Promise.all([
+  // Only Gloma Online staff see which supplier a product comes from; resellers see products only.
+  const staff = !hasPermission(auth.grants, "seller.access");
+  const [rawAll, rawMatched, cats] = await Promise.all([
     discover(db, actor, shop?.id ?? null),
     q || cat || inStock || sort !== "new" ? discover(db, actor, shop?.id ?? null, { search: q, categorySlug: cat || undefined, sort, inStockOnly: inStock }) : null,
     listCategories(db, { activeOnly: true }),
   ]);
-  const saved = shop ? await savedSuppliers(db, actor, shop.id).catch(() => [] as string[]) : [];
+  const hide = (p: DiscoverItem): DiscoverItem => (staff ? p : { ...p, supplierName: "" });
+  const all = rawAll.map(hide), matched = rawMatched?.map(hide) ?? null;
+  const saved = staff && shop ? await savedSuppliers(db, actor, shop.id).catch(() => [] as string[]) : [];
   const savedSet = new Set(saved);
   // Products already in the shop get the post kit: the shop's own link and price, ready to share.
   const posts = new Map<string, SourcePost>();
@@ -74,7 +79,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
     }
   }
   const suppliers = bySupplier(all);
-  const supplier = suppliers.find((s) => s.id === one(sp.supplier)) ?? null;
+  const supplier = staff ? suppliers.find((s) => s.id === one(sp.supplier)) ?? null : null;
   const found = (matched ?? all).filter((p) => (!supplier || p.organizationId === supplier.id) && (!origin || p.origin === origin));
   const groups = bySupplier(found);
   const filtered = !!(q || cat || inStock || origin || supplier || sort !== "new");
@@ -109,7 +114,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
           <p className="src-hero__lead">Add products to your shop without buying stock. You see what you pay and what you earn before you sell.</p>
           <dl className="src-hero__stats">
             <div><dt>Products</dt><dd>{all.length}</dd></div>
-            <div><dt>Suppliers</dt><dd>{suppliers.length}</dd></div>
+            {staff ? <div><dt>Suppliers</dt><dd>{suppliers.length}</dd></div> : <div><dt>Categories</dt><dd>{inCategory.size}</dd></div>}
             {shop && <div><dt>In your shop</dt><dd><Link href="/seller/products">{all.filter((p) => p.inShop).length}</Link></dd></div>}
           </dl>
           </div>
@@ -135,7 +140,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
           <select name="sort" aria-label="Show" defaultValue={sort === "new" ? "" : sort}>{SORTS.map((s) => <option key={s.id} value={s.id === "new" ? "" : s.id}>{s.label}</option>)}</select>
           <label className="src-switch"><input type="checkbox" role="switch" name="stock" value="1" defaultChecked={inStock} /><i aria-hidden="true" />In stock only</label>
           <input type="hidden" name="cat" value={cat} />
-          <input type="hidden" name="supplier" value={supplier?.id ?? ""} />
+          {staff && <input type="hidden" name="supplier" value={supplier?.id ?? ""} />}
           <input type="hidden" name="origin" value={origin} />
         </LiveFilter>
 
@@ -146,7 +151,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
           </nav>
         )}
 
-        {suppliers.length > 0 && <SupplierPicker suppliers={pick} current={supplier?.id ?? null} allHref={href({ supplier: "" })} total={all.length} shopId={canAdd?.id ?? shop?.id ?? null} saved={saved} />}
+        {staff && suppliers.length > 0 && <SupplierPicker suppliers={pick} current={supplier?.id ?? null} allHref={href({ supplier: "" })} total={all.length} shopId={canAdd?.id ?? shop?.id ?? null} saved={saved} />}
 
         <div className="src-chips">
           <div className="src-seg" role="group" aria-label="Origin">
@@ -159,8 +164,8 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
 
         {found.length === 0 ? (
           <div className="s-empty"><h2>{all.length ? "Nothing matches yet" : "No products yet"}</h2><p>{all.length ? "Try another word, or clear the filters." : "Products appear here once Gloma Online approves them."}</p></div>
-        ) : sort !== "new" ? (
-          <ul className="src-grid" aria-label="Products you can sell">{found.map((p, i) => <SourceCard key={p.id} p={p} shop={canAdd} showSupplier priority={i < 4} post={posts.get(p.id)} />)}</ul>
+        ) : sort !== "new" || !staff ? (
+          <ul className="src-grid" aria-label="Products you can sell">{found.map((p, i) => <SourceCard key={p.id} p={p} shop={canAdd} showSupplier={staff} priority={i < 4} post={posts.get(p.id)} />)}</ul>
         ) : groups.map((g, n) => {
           const shown = supplier ? g.items : g.items.slice(0, PER_SUPPLIER);
           return (

@@ -1,18 +1,68 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { startTransition, useActionState, useEffect, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/Icons";
 import { DISTRICTS } from "@/store/districts";
 import { manualOrderAction } from "@/server/orders/actions";
 import { CHANNEL_LABEL, MANUAL_CHANNELS } from "@/server/orders/machine";
 
-export type ManualOption = { variantId: string; label: string; sku: string; priceCents: number; smartCents: number; lowestCents: number; stock: number; organizationId: string };
+export type ManualOption = { variantId: string; label: string; name: string; option: string; thumb: string; sku: string; priceCents: number; smartCents: number; lowestCents: number; stock: number; parcel: string };
 type Line = { variantId: string; qty: string; price: string };
 
 const rs = (cents: number) => `${cents < 0 ? "−" : ""}Rs ${(Math.abs(cents) / 100).toLocaleString("en-US", { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 const toCents = (v: string) => { const m = /^\s*(\d{1,9})(?:\.(\d{1,2}))?\s*$/.exec(v.replace(/,/g, "")); return m ? Number(m[1]) * 100 + Number((m[2] ?? "").padEnd(2, "0")) : null; };
 const newKey = () => (crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`).replace(/[^A-Za-z0-9-]/g, "");
+const CHANNEL_IC: Record<string, string> = { facebook: "facebook", whatsapp: "phone", instagram: "camera", tiktok: "sparkle", phone: "phone", offline: "store" };
+
+function Thumb({ o, size = 48 }: { o?: ManualOption; size?: number }) {
+  return o?.thumb ? <img className="mo-thumb" src={o.thumb} alt="" width={size} height={size} style={{ width: size, height: size }} />
+    : <span className="mo-thumb mo-thumb--none" style={{ width: size, height: size }} aria-hidden="true"><Icon id="box" size={18} /></span>;
+}
+
+/** Choose a product by name or photo: a search box over the shop's own products. */
+function ProductPicker({ options, value, onPick, id }: { options: ManualOption[]; value: string; onPick: (o: ManualOption) => void; id: string }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const box = useRef<HTMLDivElement>(null);
+  const cur = options.find((o) => o.variantId === value);
+  useEffect(() => {
+    if (!open) return;
+    const off = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", off); document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", off); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const list = options.filter((o) => words.every((w) => `${o.label} ${o.sku}`.toLowerCase().includes(w)));
+  return (
+    <div className="mo-pick" ref={box}>
+      <button type="button" id={id} className="mo-pick__btn" aria-haspopup="listbox" aria-expanded={open} onClick={() => { setOpen((v) => !v); setQ(""); }}>
+        <Thumb o={cur} />
+        <span className="mo-pick__txt"><b>{cur?.name ?? "Choose a product"}</b>{cur && <small>{cur.option ? `${cur.option} · ` : ""}{cur.stock > 0 ? `${cur.stock} in stock` : "Sold out"}</small>}</span>
+        <span className="mo-pick__chev" aria-hidden="true"><Icon id="arrowLeft" size={16} /></span>
+      </button>
+      {open && (
+        <div className="mo-pop">
+          <label className="mo-pop__search"><Icon id="search" size={17} /><span className="sr-only">Search your products</span>
+            <input autoFocus type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search your products" /></label>
+          <ul role="listbox" aria-label="Your products">
+            {list.length === 0 && <li className="mo-pop__none">No product matches “{q}”.</li>}
+            {list.map((o) => (
+              <li key={o.variantId}>
+                <button type="button" role="option" aria-selected={o.variantId === value} disabled={o.stock <= 0} onClick={() => { onPick(o); setOpen(false); }}>
+                  <Thumb o={o} size={42} />
+                  <span><b>{o.name}</b><small>{o.option ? `${o.option} · ` : ""}{o.stock > 0 ? `${o.stock} in stock` : "Sold out"}</small></span>
+                  <em>{rs(o.priceCents)}</em>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
 
 /** A seller's own order (WhatsApp, Facebook, phone…). Figures here are a live guide; the server works them out again. */
 type Pay = "cod" | "balance" | "bank_transfer";
@@ -40,7 +90,9 @@ export default function ManualOrderForm({ shopId, options, delivery, balanceCent
   });
   const sales = rows.reduce((s, r) => s + (r.price ?? 0) * r.qty, 0);
   const smart = rows.reduce((s, r) => s + (r.o?.smartCents ?? 0) * r.qty, 0);
-  const parcels = new Set(rows.map((r) => r.o?.organizationId).filter(Boolean)).size;
+  const parcels = new Set(rows.map((r) => r.o?.parcel).filter(Boolean)).size;
+  const [channel, setChannel] = useState<string>("whatsapp");
+  const step = (i: number, d: number) => setLines((ls) => ls.map((l, j) => { if (j !== i) return l; const o = options.find((x) => x.variantId === l.variantId); const n = Math.max(1, Math.min(Math.max(1, o?.stock ?? 1), 99, (Number(l.qty) || 0) + d)); return { ...l, qty: String(n) }; }));
   const deliveryCost = (delivery?.costCents ?? 0) * parcels;
   const charge = delivery?.chargeCents ?? 0;
   const total = sales + charge;
@@ -70,53 +122,65 @@ export default function ManualOrderForm({ shopId, options, delivery, balanceCent
 
   if (!options.length) return <div className="d-card"><div className="s-empty"><h2>No products to sell yet</h2><p>Add products to your shop first, in Products: Discover.</p></div></div>;
 
+  const head = (n: number, id: string, t: string, sub: string) => (
+    <header className="mo-head"><span className="mo-head__n" aria-hidden="true">{n}</span><div><h2 id={id}>{t}</h2><p>{sub}</p></div></header>
+  );
+
   return (
-    <form className="o-grid" onSubmit={submit} noValidate aria-busy={pending}>
-      <div style={{ display: "grid", gap: "1.2rem" }}>
-        <section className="o-card" aria-labelledby="mo-p">
-          <h2 id="mo-p">Products</h2>
-          {rows.map(({ l, o, low, short }, i) => (
-            <div key={i} className="o-mline">
-              <div className="s-field">
-                <label htmlFor={`mo-v-${i}`}>Product</label>
-                <select id={`mo-v-${i}`} value={l.variantId} onChange={(e) => { const n = options.find((x) => x.variantId === e.target.value)!; set(i, { variantId: n.variantId, price: String(n.priceCents / 100) }); }}>
-                  {options.map((x) => <option key={x.variantId} value={x.variantId} disabled={x.stock <= 0}>{x.label}{x.stock <= 0 ? " (sold out)" : ` (${x.stock} in stock)`}</option>)}
-                </select>
-              </div>
-              <div className="s-field">
-                <label htmlFor={`mo-q-${i}`}>Qty</label>
-                <input id={`mo-q-${i}`} inputMode="numeric" value={l.qty} onChange={(e) => set(i, { qty: e.target.value.replace(/\D/g, "").slice(0, 2) })} aria-invalid={short} />
-              </div>
-              <div className="s-field">
-                <label htmlFor={`mo-pr-${i}`}>Selling price (Rs)</label>
-                <input id={`mo-pr-${i}`} inputMode="decimal" value={l.price} onChange={(e) => set(i, { price: e.target.value })} aria-invalid={low} />
-              </div>
-              <div style={{ paddingBottom: ".3rem" }}>
-                {lines.length > 1 && <button type="button" className="d-link-btn" onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}>Remove</button>}
-              </div>
-              {o && (low || short) && <p className="s-field__err" style={{ gridColumn: "1 / -1" }}>{low ? `The lowest price you can set is ${rs(o.lowestCents)}. ` : ""}{short ? `Only ${o.stock} in stock.` : ""}</p>}
-            </div>
-          ))}
+    <form className="o-grid mo" onSubmit={submit} noValidate aria-busy={pending}>
+      <div className="mo-col">
+        <section className="o-card mo-card" aria-labelledby="mo-p">
+          {head(1, "mo-p", "Products", "Pick from your shop, then set how many and your price.")}
+          <ul className="mo-lines">
+            {rows.map(({ l, o, low, short, qty, price }, i) => (
+              <li key={i} className="mo-line" data-bad={low || short}>
+                <div className="mo-line__top">
+                  <ProductPicker id={`mo-v-${i}`} options={options} value={l.variantId} onPick={(n) => set(i, { variantId: n.variantId, price: String(n.priceCents / 100), qty: "1" })} />
+                  {lines.length > 1 && <button type="button" className="mo-x" onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))} aria-label={`Remove ${o?.name ?? "product"}`}><Icon id="close" size={16} /></button>}
+                </div>
+                <div className="mo-line__row">
+                  <div className="mo-qty" role="group" aria-label="Quantity">
+                    <button type="button" onClick={() => step(i, -1)} disabled={qty <= 1} aria-label="One less"><Icon id="minus" size={16} /></button>
+                    <input id={`mo-q-${i}`} inputMode="numeric" aria-label="Quantity" value={l.qty} onChange={(e) => set(i, { qty: e.target.value.replace(/\D/g, "").slice(0, 2) })} aria-invalid={short} />
+                    <button type="button" onClick={() => step(i, 1)} disabled={!!o && qty >= o.stock} aria-label="One more"><Icon id="plus" size={16} /></button>
+                  </div>
+                  <label className="mo-price" data-bad={low}>
+                    <span className="sr-only">Selling price for one</span>
+                    <span className="mo-price__rs" aria-hidden="true">Rs</span>
+                    <input id={`mo-pr-${i}`} inputMode="decimal" value={l.price} onChange={(e) => set(i, { price: e.target.value })} aria-invalid={low} />
+                    <small>each</small>
+                  </label>
+                  {o && price !== null && !low && <p className="mo-earn"><span>You earn</span><b>{rs((price - o.smartCents) * Math.max(1, qty))}</b></p>}
+                </div>
+                {o && (low || short) && <p className="mo-warn" role="alert"><Icon id="clock" size={14} /> {low ? `The lowest price you can set is ${rs(o.lowestCents)}. ` : ""}{short ? `Only ${o.stock} in stock.` : ""}</p>}
+                {o && !low && !short && <p className="mo-hint">Lowest you can charge: {rs(o.lowestCents)}</p>}
+              </li>
+            ))}
+          </ul>
           {f.lines && <p className="s-field__err" role="alert">{f.lines}</p>}
-          {lines.length < 20 && <div><button type="button" className="s-btn s-btn--sm s-btn--line" onClick={() => setLines((ls) => [...ls, { variantId: first.variantId, qty: "1", price: String(first.priceCents / 100) }])}><Icon id="plus" size={14} /> Add another product</button></div>}
+          {lines.length < 20 && <button type="button" className="mo-add" onClick={() => setLines((ls) => [...ls, { variantId: first.variantId, qty: "1", price: String(first.priceCents / 100) }])}><span><Icon id="plus" size={16} /></span> Add another product</button>}
         </section>
 
-        <section className="o-card" aria-labelledby="mo-c">
-          <h2 id="mo-c">Customer</h2>
-          <div className="s-field">
-            <label htmlFor="mo-channel">Where the order came from</label>
-            <select id="mo-channel" name="channel" defaultValue="whatsapp" aria-invalid={!!f.channel}>
-              {MANUAL_CHANNELS.map((c) => <option key={c} value={c}>{CHANNEL_LABEL[c]}</option>)}
-            </select>
-          </div>
-          {input("customerName", "Customer name", { autoComplete: "off", maxLength: 80 })}
+        <section className="o-card mo-card" aria-labelledby="mo-c">
+          {head(2, "mo-c", "Customer", "Who it goes to. The courier calls this number.")}
+          <fieldset className="mo-chans">
+            <legend className="s-label">Where the order came from</legend>
+            <div>
+              {MANUAL_CHANNELS.map((c) => (
+                <label key={c} className="mo-chan" data-on={channel === c}>
+                  <input type="radio" name="channel" value={c} checked={channel === c} onChange={() => setChannel(c)} />
+                  <Icon id={CHANNEL_IC[c] ?? "share"} size={16} />{CHANNEL_LABEL[c]}
+                </label>
+              ))}
+            </div>
+          </fieldset>
           <div className="s-row2">
+            {input("customerName", "Customer name", { autoComplete: "off", maxLength: 80, placeholder: "e.g. Kamal Perera" })}
             {input("customerPhone", "Mobile number", { inputMode: "tel", placeholder: "07X XXX XXXX" })}
-            {input("customerPhone2", <>Another number {opt}</>, { inputMode: "tel" })}
           </div>
           {input("address", "Address", { placeholder: "House number, street", maxLength: 200 })}
           <div className="s-row2">
-            {input("city", "Town / city", { maxLength: 60 })}
+            {input("city", "Town / city", { maxLength: 60, placeholder: "e.g. Kandy" })}
             <div className="s-field">
               <label htmlFor="mo-district">District</label>
               <select id="mo-district" name="district" defaultValue="" aria-invalid={!!f.district}>
@@ -126,17 +190,29 @@ export default function ManualOrderForm({ shopId, options, delivery, balanceCent
               {f.district && <span className="s-field__err" role="alert">{f.district}</span>}
             </div>
           </div>
-          {input("postalCode", <>Postal code {opt}</>, { inputMode: "numeric", maxLength: 5 })}
-          <div className="s-field">
-            <label htmlFor="mo-di">Note for the courier {opt}</label>
-            <textarea id="mo-di" name="deliveryInstructions" rows={2} maxLength={300} />
-          </div>
-          <div className="s-field">
-            <label htmlFor="mo-sn">Your note {opt} <span style={{ fontWeight: 400, color: "var(--muted)" }}>(only you and Gloma Online see it)</span></label>
-            <textarea id="mo-sn" name="sellerNote" rows={2} maxLength={500} />
-          </div>
+          <details className="mo-more" open={!!(f.customerPhone2 || f.postalCode || f.deliveryInstructions || f.sellerNote)}>
+            <summary><Icon id="plus" size={15} /> Another number, postal code and notes <small>(optional)</small></summary>
+            <div className="mo-more__in">
+              <div className="s-row2">
+                {input("customerPhone2", <>Another number {opt}</>, { inputMode: "tel" })}
+                {input("postalCode", <>Postal code {opt}</>, { inputMode: "numeric", maxLength: 5 })}
+              </div>
+              <div className="s-field">
+                <label htmlFor="mo-di">Note for the courier {opt}</label>
+                <textarea id="mo-di" name="deliveryInstructions" rows={2} maxLength={300} placeholder="e.g. Call before coming, near the temple" />
+              </div>
+              <div className="s-field">
+                <label htmlFor="mo-sn">Your note {opt} <span style={{ fontWeight: 400, color: "var(--muted)" }}>(only you and Gloma Online see it)</span></label>
+                <textarea id="mo-sn" name="sellerNote" rows={2} maxLength={500} />
+              </div>
+            </div>
+          </details>
+        </section>
+
+        <section className="o-card mo-card" aria-labelledby="mo-pay">
+          {head(3, "mo-pay", "Payment", "Who pays, and how.")}
           <fieldset className="mp">
-            <legend className="s-label">Who pays?</legend>
+            <legend className="sr-only">Who pays?</legend>
             <div className="mp-opts" role="radiogroup">
               {([
                 ["cod", "truck", "Customer pays on delivery", "The courier collects cash at the door."],
@@ -179,17 +255,22 @@ export default function ManualOrderForm({ shopId, options, delivery, balanceCent
         </section>
       </div>
 
-      <aside className="o-card" aria-labelledby="mo-s" style={{ position: "sticky", top: "1rem" }}>
+      <aside className="o-card mo-side" aria-labelledby="mo-s">
         <h2 id="mo-s">Summary</h2>
+        <ul className="mo-sum">
+          {rows.filter((r) => r.o).map(({ o, qty, price }, i) => (
+            <li key={i}><Thumb o={o} size={40} /><span><b>{o!.name}</b><small>{o!.option ? `${o!.option} · ` : ""}× {qty || 0}</small></span><em>{rs((price ?? 0) * qty)}</em></li>
+          ))}
+        </ul>
         <div className="o-money">
           {pay === "cod" ? <div><span>Customer pays</span><span className="mono">{rs(total)}</span></div>
             : <><div><span>You pay now</span><span className="mono">{rs(total)}</span></div><div><span>Courier collects</span><span className="mono">Rs 0</span></div></>}
           <div className="neg"><span>Company price</span><span className="mono">−{rs(smart)}</span></div>
           <div className="neg"><span>Delivery cost{parcels > 1 ? ` (${parcels} parcels)` : ""}</span><span className="mono">−{rs(deliveryCost)}</span></div>
           {charge > 0 && <div><span>Delivery charge to the customer</span><span className="mono">+{rs(charge)}</span></div>}
-          <div className="total"><span>Estimated earnings</span><span className="mono">{rs(sales - smart - deliveryCost + charge)}</span></div>
         </div>
-        {!delivery && <p className="s-field__err">Ordering isn&apos;t open yet: Gloma Online hasn&apos;t set the delivery figures.</p>}
+        <div className="mo-earnbox" data-neg={sales - smart - deliveryCost + charge < 0}><span>Estimated earnings</span><b>{rs(sales - smart - deliveryCost + charge)}</b></div>
+        {!delivery && <p className="mo-closed"><Icon id="clock" size={16} /> Ordering isn&apos;t open yet: Gloma Online hasn&apos;t set the delivery figures.</p>}
         {state.error && <p className="s-field__err" role="alert">{state.error}</p>}
         <button className="s-btn s-btn--ink s-btn--block" type="submit" disabled={pending || !delivery || rows.some((r) => r.low || r.short || !r.qty) || short || (pay === "bank_transfer" && (!slip || !bank))}>
           {pending ? "Creating…" : pay === "balance" ? `Pay ${rs(total)} and create order` : pay === "bank_transfer" ? "Send slip and create order" : "Create order"}

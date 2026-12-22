@@ -912,9 +912,14 @@ export async function customerOrders(db: Db, key: string) {
 export async function manualOrderOptions(db: Db, actor: Actor, shopId: string) {
   if (!canAccessShop(actor.grants, shopId, "seller.orders.manage")) throw new AccessDenied();
   const entries = await shopCatalogue(db, shopId);
+  // Resellers never learn who supplies a product: parcels are grouped by an opaque number, not the supplier's id.
+  const parcelOf = new Map<string, string>();
+  for (const e of entries) if (!parcelOf.has(e.product.organizationId)) parcelOf.set(e.product.organizationId, `p${parcelOf.size + 1}`);
   return entries.flatMap((e) => e.product.variants.map((v) => ({
     variantId: v.id, label: `${e.listing.title || e.product.name}${v.optionLabel ? ` · ${v.optionLabel}` : ""}`, sku: v.sku,
+    name: e.listing.title || e.product.name, option: v.optionLabel ?? "",
+    thumb: e.product.images[0] ? `/media/products/${e.product.images[0].id}-sm.webp` : "",
     priceCents: e.prices.get(v.id)!, smartCents: v.smartCents!, lowestCents: lowestSellingPrice(v.smartCents!, v.minPriceCents), stock: v.stock,
-    organizationId: e.product.organizationId,
+    parcel: parcelOf.get(e.product.organizationId)!,
   })));
 }

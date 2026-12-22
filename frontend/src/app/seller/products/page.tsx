@@ -80,7 +80,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
               })),
             };
             return {
-              id: m.listing.id, search: `${name} ${m.productName} ${p?.supplierName ?? ""}`, attention: !m.visible || m.issues.length > 0,
+              id: m.listing.id, search: `${name} ${m.productName}`, attention: !m.visible || m.issues.length > 0,
               card: (
                 <li key={m.listing.id} className="lp-item" data-hidden={!m.visible}>
                   <div className="lp-item__img">
@@ -90,7 +90,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                   </div>
                   <div className="lp-item__body">
                     <h2>{name}</h2>
-                    <p className="lp-item__meta">{p && <>{p.supplierName} · {stock > 0 ? `${stock} in stock` : "out of stock"}</>}</p>
+                    <p className="lp-item__meta">{p && <>{p.categoryName ?? "Product"} · {stock > 0 ? `${stock} in stock` : "out of stock"}</>}</p>
                     {m.issues.length > 0 && <ul className="lp-issues">{m.issues.map((i) => <li key={i}>{ISSUE[i]}</li>)}</ul>}
                     {lead && (
                       <dl className="lp-item__nums">

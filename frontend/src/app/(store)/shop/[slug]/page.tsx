@@ -6,6 +6,7 @@ import { dialogProduct } from "@/components/seller/dialog-product";
 import ProductView from "@/components/store/ProductView";
 import { sellerShops } from "@/server/auth/current";
 import { getAuth } from "@/server/auth/session";
+import { hasPermission } from "@/server/auth/rbac";
 import { getDb } from "@/server/db/client";
 import { loadSellable } from "@/server/marketplace/service";
 import { catalogueItem } from "@/server/marketplace/pages";
@@ -27,8 +28,9 @@ export default async function ProductPage({ params }: P) {
   const db = await getDb();
   const [auth, reseller, [full], reviews] = await Promise.all([getAuth(), resellerShare(slug), loadSellable(db, { slug }), productReviewSummary(db, data.item.id)]);
   const [shop] = await sellerShops(auth!);
+  const staff = !hasPermission(auth!.grants, "seller.access"); // resellers never see who supplies a product
   return (
-    <ProductView p={data.item} related={data.related} back={{ href: "/shop", label: "Catalogue" }} supplier={data.supplier} reseller={reseller} reviews={reviews}
+    <ProductView p={data.item} related={data.related} back={{ href: "/shop", label: "Catalogue" }} supplier={staff ? data.supplier : undefined} reseller={reseller} reviews={reviews}
       add={shop && full ? <ListingDialog mode="add" shopId={shop.id} handle={shop.handle} product={dialogProduct(full)} label="Add to my shop" /> : null} />
   );
 }
