@@ -125,7 +125,7 @@ async function signIn(page, email, password) {
       await sel.locator(".sc", { hasText: "Retro Desk Fan" }).getByText("In your shop").waitFor({ timeout: 15000 });
       await sel.goto(`${BASE}/seller/products`);
       const card = sel.locator(".lp-item", { hasText: "Retro Desk Fan" });
-      await card.getByText("Share and promote").click();
+      await card.getByRole("button", { name: /^share /i }).click();
       expect((await card.locator(".lp-share input").inputValue()).endsWith("/s/test-shop/table-fan"), "share link points at the reseller's shop");
       await card.getByRole("link", { name: "WhatsApp" }).waitFor();
       await card.getByRole("link", { name: /facebook/i }).waitFor();
@@ -181,7 +181,6 @@ async function signIn(page, email, password) {
 
     await step("Seller uploads a logo and the storefront serves it", async () => {
       await sel.setInputFiles("#img-logo", { name: "logo.png", mimeType: "image/png", buffer: logo });
-      await sel.getByRole("button", { name: /upload logo/i }).click();
       await sel.getByRole("button", { name: /remove logo/i }).waitFor({ timeout: 20000 });
       await shopper.goto(`${BASE}/s/test-shop`);
       const src = await shopper.locator("img.sf-logo").getAttribute("src");

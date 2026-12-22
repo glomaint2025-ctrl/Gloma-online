@@ -46,7 +46,7 @@ const clip = (name: string, heights: number[], opts: { portrait?: boolean; mp4Ma
 
 export const site = {
   name: "Gloma Online",
-  url: process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3100", // set to the final domain when you deploy
+  url: (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3100").replace(/\/+$/, ""), // set to the final domain when you deploy
   tagline: "Shop for everyone",
   description:
     "Gloma Online is a Sri Lankan online marketplace and dropshipping platform. Open your own shop, choose from imported, locally made and branded products across 101+ categories, and start selling online.",

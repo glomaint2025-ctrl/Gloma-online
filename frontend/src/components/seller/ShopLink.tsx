@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Icon } from "@/components/ui/Icons";
 import ShareTiles from "./ShareTiles";
 
@@ -6,7 +5,7 @@ import ShareTiles from "./ShareTiles";
 export default function ShopLink({ url, name, approved }: { url: string; name: string; approved: boolean }) {
   return (
     <section className="d-card" aria-labelledby="sl-title">
-      <div className="d-card__head"><h2 id="sl-title">Your shop link</h2>{approved && <Link href={new URL(url).pathname}>Open</Link>}</div>
+      <div className="d-card__head"><h2 id="sl-title">Your shop link</h2></div>
       {approved ? <ShareTiles url={url} text={`Shop ${name} on Gloma Online: cash on delivery, island-wide.`} label="Your shop link" /> : (
         <>
           <div className="d-link"><Icon id="link" size={18} /><code>{url}</code></div>

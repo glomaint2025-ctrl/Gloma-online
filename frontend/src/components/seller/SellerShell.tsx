@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { createContext, useContext } from "react";
+import { createContext, useContext, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import Logo from "@/components/ui/Logo";
 import { Icon } from "@/components/ui/Icons";
@@ -26,6 +26,12 @@ export const useSellerAccount = () => useContext(AccountCtx);
 export default function SellerShell({ account, children }: { account: SellerAccount; children: React.ReactNode }) {
   const path = usePathname();
   const NAV = nav(account.toConfirm);
+  const tabs = useRef<HTMLElement>(null);
+  // On a phone the sections scroll sideways: keep the current one in view.
+  useEffect(() => {
+    const bar = tabs.current, cur = bar?.querySelector<HTMLElement>("[aria-current]");
+    if (bar && cur) bar.scrollLeft = cur.offsetLeft - (bar.clientWidth - cur.offsetWidth) / 2;
+  }, [path]);
   const isCur = (href: string) => (href === "/seller" ? path === href : path.startsWith(href));
 
   return (
@@ -58,7 +64,7 @@ export default function SellerShell({ account, children }: { account: SellerAcco
           <Link href="/" aria-label="Gloma Online home"><Logo tone="light" /></Link>
           <form action={signOutAction} style={{ marginLeft: "auto" }}><button type="submit" style={{ fontSize: ".85rem", fontWeight: 600, marginLeft: ".9rem" }}>Sign out</button></form>
         </div>
-        <nav className="d-tabs" aria-label="Reseller sections">
+        <nav ref={tabs} className="d-tabs" aria-label="Reseller sections">
           {NAV.map((n) => <Link key={n.href} href={n.href} aria-current={isCur(n.href) ? "page" : undefined}>{n.label}</Link>)}
         </nav>
         <main id="main" className="d-main">

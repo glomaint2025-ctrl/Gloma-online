@@ -6,6 +6,7 @@ import { myListings, type ListingIssue } from "@/server/marketplace/service";
 import { removeListingAction } from "@/server/marketplace/actions";
 import { site } from "@/config/site";
 import ListingDialog, { type DialogProduct } from "@/components/seller/ListingDialog";
+import ListingGrid from "@/components/seller/ListingGrid";
 import ShareTools from "@/components/seller/ShareTools";
 import { ActionForm } from "@/components/admin/ActionForm";
 import { rs } from "@/store/item";
@@ -30,15 +31,16 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   const { actor, shop, db } = await sellerContext();
   if (!shop) return <div className="d-card"><div className="s-empty"><h2>No shop yet</h2><p>Your account has no shop. Contact Gloma Online.</p></div></div>;
   const mine = await myListings(db, actor, shop.id);
+  const showing = mine.filter((m) => m.visible).length;
+  const profits = mine.filter((m) => m.visible).flatMap((m) => m.rows.map((x) => x.profitCents)).filter((x): x is number => x !== null && x > 0);
   const readOnly = shop.status === "suspended" || shop.status === "closed";
 
   return (
     <>
       <div className="d-top">
         <div>
-          <p className="s-label">{mine.length} in your shop</p>
           <h1>My products</h1>
-          <p>What your shop sells, at your prices. Change a price, share a link, or add more from the catalogue.</p>
+          <p>What your shop sells, at your prices. Share a product to start selling it.</p>
         </div>
         <div className="d-actions">
           <Link className="s-btn s-btn--ink s-btn--sm" href="/shop"><Icon id="plus" size={16} /> Find products</Link>
@@ -46,75 +48,89 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
       </div>
       {readOnly && <p className="s-field__err" role="alert" style={{ marginBottom: "1rem" }}>Your shop is {shop.status}. Products can&apos;t be changed.</p>}
 
+      {mine.length === 0 ? (
         <section className="d-card">
-          {mine.length === 0 ? (
-            <div className="s-empty">
-              <h2>Your shop has no products yet</h2>
-              <p>Pick products from the catalogue and set your prices.</p>
-              <Link className="s-btn s-btn--ink s-btn--sm" href="/shop" style={{ marginTop: "1.2rem" }}>Find products</Link>
-            </div>
-          ) : (
-            <ul className="lp-mine">
-              {mine.map((m) => {
-                const p = m.product;
-                const url = p ? `${site.url}/s/${shop.handle}/${p.slug}` : "";
-                const dp: DialogProduct | null = p && {
-                  id: p.id, name: p.name, thumb: thumbOf(p.images), supplierDescription: p.description,
-                  variants: m.rows.filter((x) => x.variant.smartCents !== null).map((x) => ({
-                    id: x.variant.id, label: x.variant.optionLabel || "Standard", smart: x.variant.smartCents! / 100, lowest: x.lowestCents! / 100,
-                    recommended: x.variant.recommendedCents === null ? null : x.variant.recommendedCents / 100, stock: x.variant.stock,
-                    price: x.priceCents === null ? null : x.priceCents / 100,
-                  })),
-                };
-                return (
-                  <li key={m.listing.id} className="lp-item" data-hidden={!m.visible}>
-                    <div className="lp-item__head">
-                      {p?.images[0] ? <img src={thumbOf(p.images)} alt="" width={64} height={64} loading="lazy" /> : <span className="p-thumb" />}
-                      <div className="nm">
-                        <b>{m.listing.title || m.productName}</b>
-                        <small>{p && <>{p.supplierName} · </>}{m.listing.featured && <span className="lp-in">Featured</span>} {m.visible ? (shop.status === "approved" ? "Showing in your shop" : "Ready: shows once your shop is approved") : "Hidden from your shop"}</small>
-                      </div>
-                      <div className="d-acts">
-                        {dp && !readOnly && dp.variants.length > 0 && <ListingDialog mode="edit" shopId={shop.id} handle={shop.handle} product={dp} listing={m.listing} />}
-                        {!readOnly && (
-                          <ActionForm action={removeListingAction} className="" confirmText={`Remove ${m.productName} from your shop?`}>
-                            <input type="hidden" name="listingId" value={m.listing.id} />
-                            <input type="hidden" name="handle" value={shop.handle} />
-                            <button type="submit" className="s-btn s-btn--sm s-btn--line" aria-label={`Remove ${m.productName} from your shop`}>Remove</button>
-                          </ActionForm>
-                        )}
-                      </div>
-                    </div>
-                    {m.issues.length > 0 && <ul className="lp-issues">{m.issues.map((i) => <li key={i}>{ISSUE[i]}</li>)}</ul>}
-                    {m.rows.length > 0 && (
-                      <div className="p-scroll">
-                        <table className="p-table lp-table">
-                          <thead><tr><th>Option</th><th className="num">Stock</th><th className="num">Company price</th><th className="num">Your price</th><th className="num">Margin</th></tr></thead>
-                          <tbody>
-                            {m.rows.map((x) => (
-                              <tr key={x.variant.id}>
-                                <td className="lp-opt">{x.variant.optionLabel || "Standard"} <span className="mono" style={{ color: "var(--muted)" }}>{x.variant.sku}</span></td>
-                                <td className="num mono" data-label="Stock">{x.variant.stock}</td>
-                                <td className="num mono" data-label="Company price">{r(x.variant.smartCents)}</td>
-                                <td className="num mono" data-label="Your price">{r(x.priceCents)}</td>
-                                <td className="num mono" data-label="Margin" style={{ color: x.profitCents !== null && x.profitCents < 0 ? "var(--bad)" : "var(--good)" }}>{r(x.profitCents)}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                    {p && m.visible && shop.status === "approved" && (
-                      <ShareTools url={url} text={`${m.listing.title || p.name}: ${r(Math.min(...m.rows.map((x) => x.priceCents ?? Infinity)))}`}
-                        description={m.listing.description || p.description} photos={p.images.map((i) => `/media/products/${i.id}`)} />
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          <p className="lp-foot">Margin = your price − Company price, before delivery and other fees. If Gloma Online or the supplier changes a price, options below the new lowest price are hidden until you update them.</p>
+          <div className="s-empty">
+            <h2>Your shop has no products yet</h2>
+            <p>Pick products from the catalogue and set your prices.</p>
+            <Link className="s-btn s-btn--ink s-btn--sm" href="/shop" style={{ marginTop: "1.2rem" }}>Find products</Link>
+          </div>
         </section>
+      ) : (
+        <>
+          <dl className="mp-sum">
+            <div><dt>{shop.status === "approved" ? "Showing in your shop" : "Ready to show"}</dt><dd>{showing}<small> of {mine.length}</small></dd></div>
+            <div data-warn={mine.length > showing}><dt>Hidden from customers</dt><dd>{mine.length - showing}</dd></div>
+            <div><dt>Most you earn on one sale</dt><dd>{profits.length ? r(Math.max(...profits)) : "—"}</dd></div>
+          </dl>
+          <ListingGrid items={mine.map((m) => {
+            const p = m.product;
+            const name = m.listing.title || m.productName;
+            const url = p ? `${site.url}/s/${shop.handle}/${p.slug}` : "";
+            const priced = m.rows.filter((x) => x.priceCents !== null).sort((a, b) => a.priceCents! - b.priceCents!);
+            const lead = priced[0] ?? m.rows[0];
+            const many = m.rows.length > 1;
+            const stock = m.rows.reduce((n, x) => n + x.variant.stock, 0);
+            const dp: DialogProduct | null = p && {
+              id: p.id, name: p.name, thumb: thumbOf(p.images), supplierDescription: p.description,
+              variants: m.rows.filter((x) => x.variant.smartCents !== null).map((x) => ({
+                id: x.variant.id, label: x.variant.optionLabel || "Standard", smart: x.variant.smartCents! / 100, lowest: x.lowestCents! / 100,
+                recommended: x.variant.recommendedCents === null ? null : x.variant.recommendedCents / 100, stock: x.variant.stock,
+                price: x.priceCents === null ? null : x.priceCents / 100,
+              })),
+            };
+            return {
+              id: m.listing.id, search: `${name} ${m.productName} ${p?.supplierName ?? ""}`, attention: !m.visible || m.issues.length > 0,
+              card: (
+                <li key={m.listing.id} className="lp-item" data-hidden={!m.visible}>
+                  <div className="lp-item__img">
+                    {p?.images[0] ? <img src={`/media/products/${p.images[0].id}-sm.webp`} alt="" width={p.images[0].width} height={p.images[0].height} loading="lazy" /> : <Icon id="box" size={34} />}
+                    <span className="lp-item__state" data-on={m.visible}>{m.visible ? (shop.status === "approved" ? "Showing in your shop" : "Shows once your shop is approved") : "Hidden from your shop"}</span>
+                    {m.listing.featured && <span className="lp-item__feat">Featured</span>}
+                  </div>
+                  <div className="lp-item__body">
+                    <h2>{name}</h2>
+                    <p className="lp-item__meta">{p && <>{p.supplierName} · {stock > 0 ? `${stock} in stock` : "out of stock"}</>}</p>
+                    {m.issues.length > 0 && <ul className="lp-issues">{m.issues.map((i) => <li key={i}>{ISSUE[i]}</li>)}</ul>}
+                    {lead && (
+                      <dl className="lp-item__nums">
+                        <div><dt>You pay</dt><dd>{r(lead.variant.smartCents)}</dd></div>
+                        <div><dt>{many ? "Your price from" : "Your price"}</dt><dd>{r(lead.priceCents)}</dd></div>
+                        <div className="lp-item__earn" data-loss={lead.profitCents !== null && lead.profitCents < 0}><dt>You earn</dt><dd>{r(lead.profitCents)}</dd></div>
+                      </dl>
+                    )}
+                    {many && (
+                      <details className="lp-item__opts">
+                        <summary>{m.rows.length} options <Icon id="chevron" size={15} /></summary>
+                        <table>
+                          <thead><tr><th>Option</th><th>You pay</th><th>Price</th><th>You earn</th></tr></thead>
+                          <tbody>{m.rows.map((x) => (
+                            <tr key={x.variant.id}><td>{x.variant.optionLabel || "Standard"}<small>{x.variant.stock} in stock</small></td><td>{r(x.variant.smartCents)}</td><td>{r(x.priceCents)}</td><td data-loss={x.profitCents !== null && x.profitCents < 0}>{r(x.profitCents)}</td></tr>
+                          ))}</tbody>
+                        </table>
+                      </details>
+                    )}
+                    <div className="lp-item__acts">
+                      {p && m.visible && shop.status === "approved" && (
+                        <ShareTools name={name} url={url} text={`${name}: ${r(lead.priceCents)}`} description={m.listing.description || p.description} photos={p.images.map((i) => `/media/products/${i.id}`)} />
+                      )}
+                      {dp && !readOnly && dp.variants.length > 0 && <ListingDialog mode="edit" shopId={shop.id} handle={shop.handle} product={dp} listing={m.listing} label="Edit price" />}
+                      {!readOnly && (
+                        <ActionForm action={removeListingAction} className="lp-item__rm" confirmText={`Remove ${m.productName} from your shop?`}>
+                          <input type="hidden" name="listingId" value={m.listing.id} />
+                          <input type="hidden" name="handle" value={shop.handle} />
+                          <button type="submit" aria-label={`Remove ${m.productName} from your shop`} title="Remove from your shop"><Icon id="trash" size={18} /></button>
+                        </ActionForm>
+                      )}
+                    </div>
+                  </div>
+                </li>
+              ),
+            };
+          })} />
+          <p className="lp-foot">You earn = your price − what you pay, before delivery and other fees. If the price you pay goes up, a product can be hidden until you update your price.</p>
+        </>
+      )}
     </>
   );
 }
