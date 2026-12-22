@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import "@/styles/store.css";
-import PortalShell from "@/components/admin/PortalShell";
+import TopShell from "@/components/ui/TopShell";
 import { requirePermission } from "@/server/auth/session";
 import { ORG_ROLES } from "@/server/auth/rbac";
 
@@ -11,12 +11,17 @@ const NAV = [
   { href: "/supplier/verification", label: "Verification", icon: "shield" },
   { href: "/supplier/products", label: "Products", icon: "box" },
   { href: "/supplier/inventory", label: "Inventory", icon: "grid" },
-  { href: "/supplier/orders", label: "Orders to pack", icon: "truck" },
+  { href: "/supplier/orders", label: "Orders", icon: "truck" },
   { href: "/supplier/payments", label: "Payments", icon: "wallet" },
 ];
 
 export default async function SupplierLayout({ children }: { children: React.ReactNode }) {
   const auth = await requirePermission("supplier.access", "/supplier");
-  const roles = auth.grants.filter((g) => ORG_ROLES.includes(g.role)).map((g) => g.role.replace(/_/g, " "));
-  return <PortalShell area="Supplier portal" user={{ name: auth.user.fullName, email: auth.user.email }} roles={roles} nav={NAV}>{children}</PortalShell>;
+  const roles = auth.grants.filter((g) => ORG_ROLES.includes(g.role)).map((g) => g.role.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase()));
+  const roleText = [...new Set(roles)].join(" · ");
+  return (
+    <TopShell area="Supplier portal" root="/supplier" nav={NAV} place={{ name: "Supplier portal", sub: roleText || undefined }} user={{ name: auth.user.fullName, email: auth.user.email }}>
+      {children}
+    </TopShell>
+  );
 }

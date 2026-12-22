@@ -9,6 +9,7 @@ import { site } from "@/config/site";
 import { Icon } from "@/components/ui/Icons";
 import CountUp from "@/components/seller/CountUp";
 import CopyLink from "@/components/seller/CopyLink";
+import DayBars, { lastDays } from "@/components/seller/DayBars";
 
 export const dynamic = "force-dynamic";
 
@@ -99,16 +100,8 @@ export default async function SellerHome() {
   const stats = orderStats ?? { totalOrders: 0, deliveredOrders: 0, pendingOrders: 0, activeOrders: 0, returnedOrders: 0, grossSalesCents: 0 };
   const shopUrl = `${site.url}/s/${shop.handle}`;
 
-  // The last 14 days, oldest first, with empty days filled in.
-  const byDay = new Map(daily.map((d) => [d.day, d]));
-  const days = Array.from({ length: 14 }, (_, k) => {
-    const d = new Date(Date.now() - (13 - k) * 864e5);
-    const key = d.toLocaleDateString("en-CA", { timeZone: "Asia/Colombo" });
-    const row = byDay.get(key);
-    return { key, label: d.toLocaleDateString("en-LK", { day: "numeric", month: "short", timeZone: "Asia/Colombo" }), short: d.toLocaleDateString("en-LK", { weekday: "narrow", timeZone: "Asia/Colombo" }), n: row?.n ?? 0, earn: Number(row?.earn ?? 0) };
-  });
-  const top = Math.max(1, ...days.map((d) => d.earn));
-  const twoWeeks = days.reduce((a, d) => a + d.earn, 0), twoWeeksOrders = days.reduce((a, d) => a + d.n, 0);
+  const days = lastDays(daily.map((d) => ({ day: d.day, n: d.n, cents: d.earn })));
+  const twoWeeks = days.reduce((a, d) => a + d.cents, 0), twoWeeksOrders = days.reduce((a, d) => a + d.n, 0);
 
   const steps = [
     { done: (listed?.n ?? 0) > 0, title: "Add products to your shop", text: "Pick from the catalogue and set your price.", href: "/shop", cta: "Find products" },
@@ -182,16 +175,7 @@ export default async function SellerHome() {
             <div><p className="rv-k">Last 14 days</p><h2 id="rv-chart">What you earned</h2></div>
             <p className="rv-chart__sum"><b>{fmt(twoWeeks)}</b><small>{twoWeeksOrders} order{twoWeeksOrders === 1 ? "" : "s"}</small></p>
           </header>
-          <div className="rv-bars" data-empty={twoWeeks === 0}>
-            {days.map((d, k) => (
-              <div key={d.key} className="rv-bar" data-zero={d.earn === 0} style={{ ["--h" as string]: d.earn / top, ["--i" as string]: k }} tabIndex={0} aria-label={`${d.label}: ${fmt(d.earn)}, ${d.n} order${d.n === 1 ? "" : "s"}`}>
-                <i />
-                <span className="rv-bar__tip"><b>{fmt(d.earn)}</b>{d.label} · {d.n} order{d.n === 1 ? "" : "s"}</span>
-                <small aria-hidden="true">{k % 2 === 1 || k === 13 ? d.short : ""}</small>
-              </div>
-            ))}
-            {twoWeeks === 0 && <p className="rv-bars__empty"><Icon id="sparkle" size={18} /> Your earnings will grow here as orders come in.</p>}
-          </div>
+          <DayBars days={days} empty="Your earnings will grow here as orders come in." />
         </section>
 
         <section className="rv-card" aria-labelledby="rv-best">
