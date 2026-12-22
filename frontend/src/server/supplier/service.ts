@@ -9,6 +9,7 @@ import { organizations, supplierDocuments, userRoles, users } from "../db/schema
 import { audit, issueToken, normalizeEmail, normalizePhone, queueEmail, rateLimit, signupBank, type Ctx } from "../auth/service";
 import { bankAccounts } from "../db/schema/finance";
 import type { SupplierDetails } from "../auth/validation";
+import { LEGAL } from "@/content/legal";
 import { hashPassword } from "../lib/crypto";
 import { BusinessError, need, needOrg, type Actor } from "../auth/actor";
 import { hasPermission } from "../auth/rbac";
@@ -21,7 +22,7 @@ export type SupplierSignup = {
   bank?: { bankName: string; branchName: string; accountName: string; accountNumber: string };
 };
 
-export const SUPPLIER_AGREEMENT_VERSION = "2026-12-draft";
+export const SUPPLIER_AGREEMENT_VERSION = LEGAL["supplier-agreement"].version;
 
 export async function registerSupplier(db: Db, input: SupplierSignup, ctx: Ctx, opts: { appUrl: string }) {
   const now = ctx.now ?? new Date();

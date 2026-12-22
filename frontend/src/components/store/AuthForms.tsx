@@ -12,6 +12,7 @@ import { bankSchema, DISTRICTS, emailSchema, nicSchema, passwordSchema, phoneSch
 import type { AuthScene } from "@/config/site";
 import AuthArt from "./AuthArt";
 import PasswordInput from "./PasswordInput";
+import AgreementLink from "@/components/legal/AgreementLink";
 
 export function AuthShell({ title, points, scene, children }: { title: string; points: string[]; scene?: AuthScene; children: React.ReactNode }) {
   return (
@@ -152,6 +153,7 @@ export function CreateShop() {
   const [v, setV] = useState({ fullName: "", email: "", phone: "", nic: "", password: "", shopName: "", district: "", address: "", bankName: "", branchName: "", accountName: "", accountNumber: "" });
   const [channels, setChannels] = useState<string[]>([]);
   const [bankLater, setBankLater] = useState(false);
+  const [agreed, setAgreed] = useState(false);
   const [local, setLocal] = useState<Record<string, string>>({});
   const errs = { ...(state.fields ?? {}), ...local };
   const top = useRef<HTMLDivElement>(null);
@@ -281,10 +283,10 @@ export function CreateShop() {
             <div><dt>District</dt><dd>{v.district}</dd></div>
             <div><dt>Bank</dt><dd>{bankLater || !v.accountNumber ? "Add later" : `${v.bankName} ••••${v.accountNumber.replace(/\s+/g, "").slice(-4)}`}</dd></div>
           </dl>
-          <label className="s-check">
-            <input type="checkbox" name="acceptTerms" aria-invalid={!!errs.acceptTerms} />
-            <span>I agree to the Gloma Online reseller terms and privacy notice. <em style={{ color: "var(--muted)" }}>(Draft: the final terms are being prepared.)</em></span>
-          </label>
+          <div className="au-agree" data-on={agreed}>
+            <input id="cs-agree" type="checkbox" name="acceptTerms" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} aria-invalid={!!errs.acceptTerms} />
+            <span><label htmlFor="cs-agree">I have read and agree to the</label> <AgreementLink slug="reseller-agreement" onAgree={() => setAgreed(true)} />, <AgreementLink slug="terms" onAgree={() => setAgreed(true)} /> and <AgreementLink slug="privacy" onAgree={() => setAgreed(true)} />.</span>
+          </div>
           {errs.acceptTerms && <Alert>{errs.acceptTerms}</Alert>}
           {state.error && <Alert>{state.error}</Alert>}
           <div className="au-nav">

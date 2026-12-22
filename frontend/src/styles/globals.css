@@ -538,3 +538,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   .footer__grid > :last-child { grid-column: 1 / -1; }
   .tools__stage { padding: 1rem; }
 }
+.footer__legal { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; }
+.footer__legal a { color: rgba(255, 255, 255, .7); }
+.footer__legal a:hover { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 640px) { .footer__base { flex-direction: column; } }

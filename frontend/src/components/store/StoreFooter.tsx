@@ -4,6 +4,7 @@ import Link from "next/link";
 import Logo from "@/components/ui/Logo";
 import { CATEGORIES } from "@/store/data";
 import { useStore } from "@/store/state";
+import { LEGAL, LEGAL_ORDER } from "@/content/legal";
 
 export default function StoreFooter() {
   const { canBrowse, shop } = useStore();
@@ -43,8 +44,10 @@ export default function StoreFooter() {
           </div>
         </div>
         <div className="s-foot__base">
-          <span>© {new Date().getFullYear()} Gloma Online</span>
-          <span>Redesign preview: products, prices and orders are sample data.</span>
+          <span>© {new Date().getFullYear()} Gloma Online. All rights reserved.</span>
+          <nav aria-label="Legal" className="s-foot__legal">
+            {LEGAL_ORDER.map((s) => <Link key={s} href={`/${s}`}>{LEGAL[s].title}</Link>)}
+          </nav>
         </div>
       </div>
     </footer>

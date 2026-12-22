@@ -8,6 +8,7 @@ import type { FormState } from "@/server/auth/actions";
 import { ArrowRight, Icon } from "@/components/ui/Icons";
 import PasswordInput from "./PasswordInput";
 import { BankFields } from "./AuthForms";
+import AgreementLink from "@/components/legal/AgreementLink";
 
 const F = ({ id, name, label, err, hint, ...rest }: { id: string; name: string; label: React.ReactNode; err?: string; hint?: string } & React.InputHTMLAttributes<HTMLInputElement>) => (
   <div className="s-field">
@@ -27,6 +28,7 @@ export default function SupplierSignup() {
   const [step, setStep] = useState(0);
   const [ship, setShip] = useState(v.fulfilment ?? "");
   const [same, setSame] = useState(false);
+  const [agreed, setAgreed] = useState(false);
   const [local, setLocal] = useState<Record<string, string>>({});
   const f = { ...(s.fields ?? {}), ...local };
   const form = useRef<HTMLFormElement>(null);
@@ -153,10 +155,10 @@ export default function SupplierSignup() {
             <F id="sp-email" name="email" type="email" label="Email" autoComplete="email" placeholder="you@business.lk" defaultValue={v.email} err={f.email} />
           </div>
           <div className="s-field"><label htmlFor="sp-pw">Password</label><PasswordInput meter id="sp-pw" name="password" autoComplete="new-password" aria-invalid={!!f.password} />{f.password ? <span className="s-field__err" role="alert">{f.password}</span> : <span className="s-field__hint">At least 10 characters, with a number or symbol.</span>}</div>
-          <label className="s-check">
-            <input type="checkbox" name="acceptTerms" aria-invalid={!!f.acceptTerms} />
-            <span>I have read and agree to the <b>Gloma Online Supplier Agreement</b> and privacy notice, and I confirm these details are correct. <em style={{ color: "var(--muted)" }}>(Draft: the final agreement is being prepared.)</em></span>
-          </label>
+          <div className="au-agree" data-on={agreed}>
+            <input id="sp-agree" type="checkbox" name="acceptTerms" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} aria-invalid={!!f.acceptTerms} />
+            <span><label htmlFor="sp-agree">I confirm these details are correct, and I have read and agree to the</label> <AgreementLink slug="supplier-agreement" onAgree={() => setAgreed(true)} />, <AgreementLink slug="terms" onAgree={() => setAgreed(true)} /> and <AgreementLink slug="privacy" onAgree={() => setAgreed(true)} />.</span>
+          </div>
           {f.acceptTerms && <p className="s-field__err" role="alert">{f.acceptTerms}</p>}
           {s.error && <p className="s-field__err" role="alert">{s.error}</p>}
           <div className="au-nav">

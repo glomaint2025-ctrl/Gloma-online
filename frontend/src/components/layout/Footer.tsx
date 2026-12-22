@@ -1,6 +1,7 @@
 import { site } from "@/config/site";
 import Logo from "@/components/ui/Logo";
 import { WhatsApp } from "@/components/ui/Icons";
+import { LEGAL, LEGAL_ORDER } from "@/content/legal";
 
 export default function Footer() {
   const { contact } = site;
@@ -56,6 +57,9 @@ export default function Footer() {
         </div>
         <div className="container footer__base">
           <p>© {new Date().getFullYear()} Gloma Online. All rights reserved.</p>
+          <nav aria-label="Legal" className="footer__legal">
+            {LEGAL_ORDER.map((s) => <a key={s} href={`/${s}`}>{LEGAL[s].title}</a>)}
+          </nav>
           <a href="#top">Back to top ↑</a>
         </div>
       </footer>

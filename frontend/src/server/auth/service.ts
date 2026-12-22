@@ -8,6 +8,7 @@ import { auditLogs, authTokens, emailOutbox, organizations, rateLimits, sellerPr
 import { bankAccounts } from "../db/schema/finance";
 import { sealAccountNumber } from "../finance/bank-number";
 import { need, type Actor } from "./actor";
+import { LEGAL } from "@/content/legal";
 import { emailProvider } from "../env";
 import { decrypt, dummyHash, encrypt, hashPassword, needsRehash, randomToken, sha256, verifyPassword } from "../lib/crypto";
 import { sendEmail } from "../lib/email";
@@ -24,7 +25,7 @@ export const SESSION_TTL_MS = 30 * 24 * 3600_000; // 30 days, sliding
 export const STAFF_SESSION_TTL_MS = 12 * 3600_000; // 12 hours for staff accounts
 const VERIFY_TTL_MS = 48 * 3600_000;
 const RESET_TTL_MS = 60 * 60_000;
-export const TERMS_VERSION = "draft-2026-12"; // seller terms are a draft until approved by Gloma Online (business policy)
+export const TERMS_VERSION = LEGAL["reseller-agreement"].version; // the reseller agreement a new shop accepts
 
 export const normalizeEmail = (e: string) => e.trim().toLowerCase();
 export const normalizePhone = (p: string) => {
