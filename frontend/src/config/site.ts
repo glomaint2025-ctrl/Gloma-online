@@ -83,9 +83,8 @@ export const site = {
   ],
 
   nav: [
-    { label: "About", href: "#about" },
     { label: "Features", href: "#features" },
-    { label: "For resellers", href: "#sellers" },
+    { label: "Profit", href: "#sellers" },
     { label: "Categories", href: "#categories" },
     { label: "How it works", href: "#how" },
     { label: "FAQ", href: "#faq" },
@@ -101,8 +100,13 @@ export const site = {
     ctas: [
       { label: "Create your own shop", href: SIGNUP, kind: "primary" },
       { label: "Track your order", href: TRACK, kind: "light" },
-      { label: "Become a supplier", href: SUPPLIER_SIGNUP, kind: "ghost" },
-      { label: "How it works", href: "#how", kind: "ghost" },
+    ],
+    // Short facts under the buttons. Keep them true; no made-up sales numbers.
+    stats: [
+      { value: 101, suffix: "+", label: "Product categories" },
+      { value: 0, prefix: "Rs ", suffix: "", label: "Stock to buy first" },
+      { text: "Island-wide", label: "Courier delivery" },
+      { text: "COD", label: "Cash on delivery" },
     ],
     video: clip("hero", [2160, 1440, 1080], { portrait: true }),
   },
@@ -142,7 +146,7 @@ export const site = {
   sellerTools: {
     kicker: "Built for resellers",
     title: ["Know your profit.", "Track every order."],
-    copy: "Every product in the catalogue shows what you sell it for, what it costs you and what you keep. Once a customer orders, you follow it from Pending to Courier to Delivered.",
+    copy: "You set your own selling price. Move the slider to see what you keep on each sale, then follow every order from Pending to Delivered.",
     points: ["Selling price, Company price and profit on every product", "Courier name and tracking ID on every order", "Printable invoice for each order", "Order history in your account"],
     example: { product: "Example product", selling: 4250, smart: 3500 },
     statuses: ["Pending", "Courier", "Delivered"],
@@ -222,11 +226,7 @@ export const site = {
     },
     {
       q: "How do I open my own shop?",
-      a: "Choose Create your own shop at the top of this page. Enter your name and mobile number, name your shop, and you get your own shop link.",
-    },
-    {
-      q: "What products can I sell?",
-      a: "Products from the Gloma Online catalogue across 101+ categories, including imported items, locally manufactured goods, branded items, home and kitchen appliances, automotive accessories, mobile accessories, watches, security cameras, fashion, and health and beauty.",
+      a: "Choose Create your own shop at the top of this page. Enter your details and NIC, name your shop, pick where you sell, and add your bank account (now or later). Gloma Online checks new shops, then you get your own shop link.",
     },
     {
       q: "Do I need to buy stock first?",
@@ -239,10 +239,6 @@ export const site = {
     {
       q: "How do customers pay, and how are orders delivered?",
       a: "Customers pay cash on delivery. Each order is sent by courier with a tracking ID, and its status moves from Pending to Courier to Delivered.", // CONFIRM other payment methods
-    },
-    {
-      q: "How do I buy something?",
-      a: "Open the product or shop link a reseller sent you, add the product to the cart and order with cash on delivery. You don't need an account, and you can track the order with your order number and phone number.",
     },
   ],
 

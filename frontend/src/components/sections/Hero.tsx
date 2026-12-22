@@ -45,9 +45,18 @@ export default function Hero() {
             </a>
           ))}
         </div>
+        <dl className="hero__stats" data-hero>
+          {hero.stats.map((s) => (
+            <div key={s.label}>
+              <dt>{s.label}</dt>
+              <dd>{"text" in s ? s.text : <>{s.prefix}<span data-count={s.value}>{s.value}</span>{s.suffix}</>}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="hero__alt" data-hero>Have products to sell? <a href={site.links.supplierSignup}>Become a supplier <ArrowRight size={15} /></a></p>
       </div>
 
-      <a href="#about" className="hero__scroll" aria-label="Scroll to About">
+      <a href="#features" className="hero__scroll" aria-label="Scroll to features">
         <span />
       </a>
     </section>

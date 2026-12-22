@@ -59,10 +59,8 @@ export default function MotionProvider() {
           });
         });
 
-        // about footage parallax + final CTA zoom-out
-        gsap.fromTo(".about__media .bgv", { yPercent: -6 }, { yPercent: 6, ease: "none", scrollTrigger: { trigger: ".about", start: "top bottom", end: "bottom top", scrub: true } });
+        // final CTA zoom-out
         gsap.fromTo(".cta .bgv", { scale: 1.15 }, { scale: 1, ease: "none", scrollTrigger: { trigger: ".cta", start: "top bottom", end: "center center", scrub: true } });
-        gsap.fromTo(".deals__card", { clipPath: "inset(6% 6% 6% 6% round 32px)" }, { clipPath: "inset(0% 0% 0% 0% round 28px)", ease: "none", scrollTrigger: { trigger: ".deals", start: "top bottom", end: "center center", scrub: true } });
 
         ScrollTrigger.refresh();
       }));
