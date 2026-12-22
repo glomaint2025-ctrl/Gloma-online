@@ -152,6 +152,20 @@ export async function listSuppliers(db: Db, actor: Actor, status?: string) {
   return q.orderBy(sql`CASE WHEN ${organizations.status} = 'under_review' THEN 0 ELSE 1 END`, desc(organizations.updatedAt)).limit(200);
 }
 
+/** Documents and bank details for many suppliers at once, so reviewers can decide from the list. */
+export async function supplierReviewExtras(db: Db, actor: Actor, ids: string[]) {
+  need(actor, "suppliers.review");
+  if (!ids.length) return { docs: new Map<string, (typeof supplierDocuments.$inferSelect)[]>(), banks: new Map<string, { bankName: string; branchName: string; accountName: string }>() };
+  const [docRows, bankRows] = await Promise.all([
+    db.select().from(supplierDocuments).where(inArray(supplierDocuments.organizationId, ids)).orderBy(supplierDocuments.createdAt),
+    db.select({ ownerId: bankAccounts.ownerId, bankName: bankAccounts.bankName, branchName: bankAccounts.branchName, accountName: bankAccounts.accountName })
+      .from(bankAccounts).where(and(eq(bankAccounts.ownerType, "organization"), inArray(bankAccounts.ownerId, ids))),
+  ]);
+  const docs = new Map<string, (typeof supplierDocuments.$inferSelect)[]>();
+  for (const d of docRows) docs.set(d.organizationId, [...(docs.get(d.organizationId) ?? []), d]);
+  return { docs, banks: new Map(bankRows.map(({ ownerId, ...b }) => [ownerId, b])) };
+}
+
 /** One organisation with its documents, for its own members or for reviewers. */
 export async function getSupplier(db: Db, actor: Actor, organizationId: string) {
   if (!hasPermission(actor.grants, "suppliers.review")) needOrg(actor, organizationId, "supplier.access");

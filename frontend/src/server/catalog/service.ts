@@ -81,6 +81,29 @@ export async function suggestCategory(db: Db, actor: Actor, organizationId: stri
   return { id: row.id, name: row.name, pending: true, existing: false };
 }
 
+/** Staff add a category straight from a product form: live at once, web address made from the name. */
+export async function quickAddCategory(db: Db, actor: Actor, input: { name: string; parentId?: string | null }, ctx: Ctx) {
+  need(actor, "categories.manage");
+  const name = input.name.trim().replace(/\s+/g, " ");
+  if (name.length < 2 || name.length > 60) throw new BusinessError("Category names need 2–60 characters.", "invalid", "name");
+  if (!/[\p{L}\p{N}]/u.test(name)) throw new BusinessError("Enter a category name.", "invalid", "name");
+  let parentId: string | null = null;
+  if (input.parentId) {
+    const [p] = /^[0-9a-f-]{36}$/.test(input.parentId) ? await db.select().from(categories).where(eq(categories.id, input.parentId)) : [];
+    if (!p || p.pending || p.parentId) throw new BusinessError("Choose a main category from the list.", "invalid", "parentId");
+    parentId = p.id;
+  }
+  const all = await db.select().from(categories);
+  const same = all.find((c) => c.name.toLowerCase() === name.toLowerCase() && (c.parentId ?? null) === parentId && c.active && !c.pending);
+  if (same) return { id: same.id, name: same.name, existing: true };
+  const base = catSlug(name) || "category", taken = new Set(all.map((c) => c.slug));
+  let slug = base;
+  for (let k = 2; taken.has(slug); k++) slug = `${base.slice(0, 50)}-${k}`;
+  const [row] = await db.insert(categories).values({ name, slug, parentId, active: true, pending: false, sortOrder: 100 }).returning();
+  await audit(db, ctx, "category.created", { actor: actor.userId, targetType: "category", targetId: row.id, metadata: { slug, from: "product_form" } });
+  return { id: row.id, name: row.name, existing: false };
+}
+
 /** Staff approve a suggested category (optionally renamed), or turn it down: its products move to the main category above it. */
 export async function reviewCategory(db: Db, actor: Actor, id: string, decision: "approve" | "reject", ctx: Ctx, rename?: string) {
   need(actor, "categories.manage");

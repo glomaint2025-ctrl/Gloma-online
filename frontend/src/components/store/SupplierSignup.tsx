@@ -20,15 +20,13 @@ const F = ({ id, name, label, err, hint, ...rest }: { id: string; name: string; 
 );
 const Opt = ({ children }: { children: React.ReactNode }) => <span style={{ fontWeight: 400, color: "var(--muted)" }}>{children}</span>;
 
-const STEPS = ["Business", "Delivery", "Bank", "You"] as const;
-const STEP_OF: Record<string, number> = { businessName: 0, legalName: 0, registrationNo: 0, district: 0, address: 0, fulfilment: 1, warehouseAddress: 1, warehouseDistrict: 1, bankName: 2, branchName: 2, accountName: 2, accountNumber: 2 };
+const STEPS = ["Business", "Bank", "You"] as const;
+const STEP_OF: Record<string, number> = { businessName: 0, legalName: 0, registrationNo: 0, district: 0, address: 0, bankName: 1, branchName: 1, accountName: 1, accountNumber: 1 };
 
 export default function SupplierSignup() {
   const [s, action, pending] = useActionState(registerSupplierAction, {} as FormState);
   const v = s.values ?? {};
   const [step, setStep] = useState(0);
-  const [ship, setShip] = useState(v.fulfilment ?? "");
-  const [same, setSame] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [local, setLocal] = useState<Record<string, string>>({});
   const f = { ...(s.fields ?? {}), ...local };
@@ -37,8 +35,7 @@ export default function SupplierSignup() {
 
   useEffect(() => {
     const keys = Object.keys(s.fields ?? {});
-    if (keys.length) setStep(Math.min(...keys.map((k) => STEP_OF[k] ?? 3)));
-    if (s.values?.fulfilment) setShip(s.values.fulfilment);
+    if (keys.length) setStep(Math.min(...keys.map((k) => STEP_OF[k] ?? 2)));
   }, [s]);
 
   const go = (n: number) => { setStep(n); top.current?.scrollIntoView({ block: "start", behavior: "smooth" }); };
@@ -51,12 +48,6 @@ export default function SupplierSignup() {
       if (!t("district")) e.district = "Choose your district.";
       if (t("address").length < 5) e.address = "Enter your business address.";
     } else if (n === 1) {
-      if (!ship) e.fulfilment = "Choose how your orders are shipped.";
-      if (ship === "supplier_direct" && !same) {
-        if (t("warehouseAddress").length < 5) e.warehouseAddress = "Enter the address your orders ship from.";
-        if (!t("warehouseDistrict")) e.warehouseDistrict = "Choose the warehouse district.";
-      }
-    } else if (n === 2) {
       const b = bankSchema.safeParse(d);
       if (!b.success) for (const i of b.error.issues) e[String(i.path[0])] ??= i.message;
     }
@@ -73,7 +64,7 @@ export default function SupplierSignup() {
 
   return (
     <div className="s-auth__box" ref={top}>
-      <ol className="au-steps au-steps--4" aria-label={`Step ${step + 1} of ${STEPS.length}`}>
+      <ol className="au-steps" aria-label={`Step ${step + 1} of ${STEPS.length}`}>
         {STEPS.map((t, i) => (
           <li key={t} data-state={i < step ? "done" : i === step ? "now" : "next"} aria-current={i === step ? "step" : undefined}>
             <span>{i < step ? <Icon id="check" size={14} /> : i + 1}</span><em>{t}</em>
@@ -81,7 +72,7 @@ export default function SupplierSignup() {
         ))}
       </ol>
       <form ref={form} className="s-form" action={action} noValidate onChange={(e) => clear((e.target as unknown as HTMLInputElement).name)()}
-        onSubmit={(e) => { if (step < 3) { e.preventDefault(); check(step); } }}>
+        onSubmit={(e) => { if (step < 2) { e.preventDefault(); check(step); } }}>
         <div className="au-step" hidden={step !== 0}>
           <span className="au-ic" aria-hidden="true"><Icon id="box" size={22} /></span>
           <h1>Become a supplier</h1>
@@ -104,49 +95,14 @@ export default function SupplierSignup() {
         </div>
 
         <div className="au-step" hidden={step !== 1}>
-          <span className="au-ic" aria-hidden="true"><Icon id="truck" size={22} /></span>
-          <h1>Warehouse and delivery</h1>
-          <p>Choose how orders reach customers. You can change this later.</p>
-          <fieldset className="au-cards" aria-invalid={!!f.fulfilment}>
-            <legend className="sr-only">How will orders reach customers?</legend>
-            <label data-on={ship === "supplier_direct"}>
-              <input type="radio" name="fulfilment" value="supplier_direct" checked={ship === "supplier_direct"} onChange={() => setShip("supplier_direct")} />
-              <Icon id="truck" size={20} /><b>I ship from my warehouse</b><small>We send you the order; you pack it and hand it to the courier.</small>
-            </label>
-            <label data-on={ship === "gloma_fulfilment"}>
-              <input type="radio" name="fulfilment" value="gloma_fulfilment" checked={ship === "gloma_fulfilment"} onChange={() => setShip("gloma_fulfilment")} />
-              <Icon id="box" size={20} /><b>Store at Gloma warehouse</b><small>You send stock to us; we pack and deliver every order.</small>
-            </label>
-            {f.fulfilment && <span className="s-field__err" role="alert">{f.fulfilment}</span>}
-          </fieldset>
-          {ship === "supplier_direct" && (
-            <div className="au-reveal">
-              <label className="s-check"><input type="checkbox" name="sameAddress" checked={same} onChange={(e) => setSame(e.target.checked)} /><span>My warehouse is at my business address</span></label>
-              {!same && <>
-                <F id="sp-wh" name="warehouseAddress" label="Warehouse address" defaultValue={v.warehouseAddress} err={f.warehouseAddress} hint="Couriers pick up orders from here." />
-                <div className="s-field">
-                  <label htmlFor="sp-whd">Warehouse district</label>
-                  <select id="sp-whd" name="warehouseDistrict" defaultValue={v.warehouseDistrict ?? ""} aria-invalid={!!f.warehouseDistrict}>
-                    <option value="">Choose…</option>
-                    {DISTRICTS.map((d) => <option key={d}>{d}</option>)}
-                  </select>
-                  {f.warehouseDistrict && <span className="s-field__err" role="alert">{f.warehouseDistrict}</span>}
-                </div>
-              </>}
-            </div>
-          )}
-          {nav(1)}
-        </div>
-
-        <div className="au-step" hidden={step !== 2}>
           <span className="au-ic" aria-hidden="true"><Icon id="wallet" size={22} /></span>
           <h1>Bank account</h1>
           <p>Your sales money is paid here after courier COD is settled.</p>
           <BankFields prefix="sp" v={v} errs={f} />
-          {nav(2)}
+          {nav(1)}
         </div>
 
-        <div className="au-step" hidden={step !== 3}>
+        <div className="au-step" hidden={step !== 2}>
           <span className="au-ic" aria-hidden="true"><Icon id="user" size={22} /></span>
           <h1>Owner and sign-in</h1>
           <p>Next you confirm your email and upload your business documents. We email you when you are approved.</p>
@@ -164,7 +120,7 @@ export default function SupplierSignup() {
           {f.acceptTerms && <p className="s-field__err" role="alert">{f.acceptTerms}</p>}
           {s.error && <p className="s-field__err" role="alert">{s.error}</p>}
           <div className="au-nav">
-            <button className="s-btn s-btn--line" type="button" onClick={() => go(2)}>Back</button>
+            <button className="s-btn s-btn--line" type="button" onClick={() => go(1)}>Back</button>
             <button className="s-btn s-btn--ink" type="submit" disabled={pending} aria-busy={pending}>{pending ? <><span className="si-spin" aria-hidden="true" /> Creating…</> : <>Apply as a supplier <ArrowRight size={16} /></>}</button>
           </div>
         </div>

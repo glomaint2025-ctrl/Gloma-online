@@ -306,6 +306,18 @@ export async function saveCategoryAction(_: FormState, fd: FormData): Promise<Fo
   });
 }
 
+/** Staff add a live category from the product form. */
+export async function quickAddCategoryAction(name: string, parentId: string): Promise<{ id?: string; name?: string; existing?: boolean; error?: string }> {
+  try {
+    const r = await svc.quickAddCategory(await getDb(), await currentActor("categories.manage"), { name: String(name ?? "").slice(0, 80), parentId: String(parentId ?? "") || null }, await requestCtx());
+    revalidatePath("/admin/categories");
+    return r;
+  } catch (e) {
+    if (e instanceof BusinessError) return { error: e.message };
+    return { error: "That didn't work. Try again." };
+  }
+}
+
 /** A supplier suggests a new category from the product form; it can use it straight away, shops show it once approved. */
 export async function suggestCategoryAction(organizationId: string, name: string, parentId: string): Promise<{ id?: string; name?: string; existing?: boolean; pending?: boolean; error?: string }> {
   try {

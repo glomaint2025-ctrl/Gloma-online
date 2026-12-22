@@ -19,7 +19,7 @@ export default async function AdminAddProduct() {
       <PageHead kicker="Products" title="Add a product" lead="Fill this in once. The product goes on sale to resellers as soon as you save it, with no separate review."
         actions={<Link className="p-btn p-btn--line" href="/admin/products">All products</Link>} />
       {categories.length === 0 && <div className="s-note" style={{ marginBottom: "1rem" }}><span>There are no categories yet. <Link href="/admin/categories" style={{ textDecoration: "underline" }}>Add a category</Link> first.</span></div>}
-      <AddProductForm suppliers={suppliers} categories={categories} canStock={staffCan(actor.grants, "orders.support")} />
+      <AddProductForm suppliers={suppliers} categories={categories} canStock={staffCan(actor.grants, "orders.support")} canAddCategory={staffCan(actor.grants, "categories.manage")} />
     </>
   );
 }

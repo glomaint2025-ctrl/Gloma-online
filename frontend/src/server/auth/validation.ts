@@ -76,7 +76,7 @@ const supplierBusinessFields = {
   warehouseAddress: z.string().trim().max(300).optional().default(""),
   warehouseDistrict: z.string().trim().optional().default(""),
 };
-const warehouseCheck = (d: { fulfilment: string; warehouseAddress: string; warehouseDistrict: string }, c: z.RefinementCtx) => {
+const warehouseCheck = (d: { fulfilment?: string; warehouseAddress: string; warehouseDistrict: string }, c: z.RefinementCtx) => {
   if (d.fulfilment === "supplier_direct" && d.warehouseAddress.length < 5) c.addIssue({ code: "custom", path: ["warehouseAddress"], message: "Enter the address your orders ship from." });
   if (d.fulfilment === "supplier_direct" && !(DISTRICTS as readonly string[]).includes(d.warehouseDistrict)) c.addIssue({ code: "custom", path: ["warehouseDistrict"], message: "Choose the warehouse district." });
 };
@@ -89,6 +89,8 @@ export const supplierSignupSchema = z.object({
   phone: phoneSchema,
   password: passwordSchema,
   ...supplierBusinessFields,
+  // Delivery is chosen later on the business details page, not at sign-up.
+  fulfilment: z.enum(FULFILMENT).optional(),
   bank: bankSchema,
   acceptTerms: z.literal(true, { error: "Please accept the supplier agreement to continue." }),
 }).superRefine(warehouseCheck);

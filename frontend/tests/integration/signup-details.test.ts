@@ -53,6 +53,8 @@ describe("sign-up details from the developer brief", () => {
     expect(noWh.success).toBe(false);
     if (!noWh.success) expect(noWh.error.issues.map((i) => i.path[0])).toContain("warehouseAddress");
     expect(supplierSignupSchema.safeParse({ ...base, fulfilment: "gloma_fulfilment", bank: BANK }).success).toBe(true);
+    // Delivery is not asked at sign-up; the supplier picks it later.
+    expect(supplierSignupSchema.safeParse({ ...base, bank: BANK }).success).toBe(true);
   });
 
   it("saves the supplier's warehouse, fulfilment, agreement and bank", async () => {

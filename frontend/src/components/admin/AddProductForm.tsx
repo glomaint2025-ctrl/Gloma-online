@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { Icon } from "@/components/ui/Icons";
-import { staffAddProductAction } from "@/server/catalog/actions";
+import { quickAddCategoryAction, staffAddProductAction } from "@/server/catalog/actions";
 import { ActionForm, FieldError } from "./ActionForm";
 import { lkr } from "./money";
 import SupplierPicker from "./SupplierPicker";
 
 type Row = { key: number; sku: string; optionLabel: string; cost: string; company: string; retail: string; original: string; weightGrams: string; stock: string };
-type Category = { id: string; name: string; parentName: string | null };
+type Category = { id: string; name: string; parentName: string | null; top?: boolean };
 const MAX_PHOTOS = 10;
 const MAX_UPLOAD = 55 * 1024 * 1024; // the server takes 60 MB per request
 const row = (key: number): Row => ({ key, sku: "", optionLabel: "", cost: "", company: "", retail: "", original: "", weightGrams: "", stock: "" });
@@ -73,8 +73,117 @@ function Photos() {
   );
 }
 
+/** Common colours with a swatch; anything else can be typed. */
+const COLOURS: [string, string][] = [["Black", "#111"], ["White", "#fff"], ["Grey", "#9aa0a6"], ["Silver", "#c9ccd1"], ["Red", "#d93025"], ["Maroon", "#7b1e2b"], ["Pink", "#f48fb1"], ["Orange", "#f28c28"],
+  ["Yellow", "#f6c945"], ["Gold", "#d4a53a"], ["Green", "#2e9d5b"], ["Olive", "#7b8a3a"], ["Blue", "#2a6fdb"], ["Navy", "#14285a"], ["Sky blue", "#7cc4f2"], ["Purple", "#7e57c2"], ["Brown", "#7a5230"], ["Beige", "#e4d5b7"]];
+const SIZES = ["XS", "S", "M", "L", "XL", "XXL", "Free size"];
+export const swatch = (label: string) => {
+  const first = label.split("/")[0].trim().toLowerCase();
+  return COLOURS.find(([n]) => n.toLowerCase() === first)?.[1] ?? null;
+};
+
+/** Pick colours and sizes as chips; "Make options" turns them into one price row each (colour × size). */
+function OptionBuilder({ onMake }: { onMake: (labels: string[]) => void }) {
+  const [cols, setCols] = useState<string[]>([]);
+  const [sizes, setSizes] = useState<string[]>([]);
+  const [typed, setTyped] = useState({ c: "", s: "" });
+  const flip = (list: string[], set: (v: string[]) => void, v: string) => set(list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+  const addTyped = (k: "c" | "s") => {
+    const v = typed[k].trim().replace(/\s+/g, " ").slice(0, 30);
+    if (!v) return;
+    if (k === "c" && !cols.some((x) => x.toLowerCase() === v.toLowerCase())) setCols([...cols, v]);
+    if (k === "s" && !sizes.some((x) => x.toLowerCase() === v.toLowerCase())) setSizes([...sizes, v]);
+    setTyped({ ...typed, [k]: "" });
+  };
+  const labels = cols.length && sizes.length ? cols.flatMap((c) => sizes.map((z) => `${c} / ${z}`)) : [...cols, ...sizes];
+  const custom = (list: string[], preset: string[]) => list.filter((x) => !preset.includes(x));
+  return (
+    <div className="ob">
+      <div className="ob__grp">
+        <p className="ob__t">Colours <span className="ap-opt">(tap to choose)</span></p>
+        <div className="ob__chips">
+          {COLOURS.map(([n, hex]) => (
+            <button key={n} type="button" className="ob__chip" aria-pressed={cols.includes(n)} onClick={() => flip(cols, setCols, n)}>
+              <i style={{ background: hex }} aria-hidden="true" />{n}
+            </button>
+          ))}
+          {custom(cols, COLOURS.map(([n]) => n)).map((n) => (
+            <button key={n} type="button" className="ob__chip" aria-pressed="true" onClick={() => flip(cols, setCols, n)}><i className="ob__any" aria-hidden="true" />{n} ×</button>
+          ))}
+        </div>
+        <div className="ob__add">
+          <input aria-label="Another colour" placeholder="Another colour, e.g. Rose gold" value={typed.c} maxLength={30} onChange={(e) => setTyped({ ...typed, c: e.target.value })}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addTyped("c"); } }} />
+          <button type="button" className="p-btn p-btn--line p-btn--sm" onClick={() => addTyped("c")}>Add</button>
+        </div>
+      </div>
+      <div className="ob__grp">
+        <p className="ob__t">Sizes <span className="ap-opt">(optional)</span></p>
+        <div className="ob__chips">
+          {SIZES.map((n) => <button key={n} type="button" className="ob__chip" aria-pressed={sizes.includes(n)} onClick={() => flip(sizes, setSizes, n)}>{n}</button>)}
+          {custom(sizes, SIZES).map((n) => <button key={n} type="button" className="ob__chip" aria-pressed="true" onClick={() => flip(sizes, setSizes, n)}>{n} ×</button>)}
+        </div>
+        <div className="ob__add">
+          <input aria-label="Another size" placeholder="Another size, e.g. 42 or 500 ml" value={typed.s} maxLength={30} onChange={(e) => setTyped({ ...typed, s: e.target.value })}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addTyped("s"); } }} />
+          <button type="button" className="p-btn p-btn--line p-btn--sm" onClick={() => addTyped("s")}>Add</button>
+        </div>
+      </div>
+      <div className="ob__go">
+        <button type="button" className="p-btn p-btn--sm" disabled={labels.length < 1 || labels.length > 100} onClick={() => onMake(labels)}>
+          Make {labels.length || ""} option{labels.length === 1 ? "" : "s"}
+        </button>
+        <span>{labels.length > 100 ? "Up to 100 options." : labels.length ? labels.slice(0, 4).join(", ") + (labels.length > 4 ? ` and ${labels.length - 4} more` : "") : "Choose colours, sizes or both. The prices you typed are copied to each; change any of them after."}</span>
+      </div>
+    </div>
+  );
+}
+
+/** Staff add a live category without leaving the product form. */
+function NewCategory({ mains, onAdded }: { mains: Category[]; onAdded: (c: Category) => void }) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [parent, setParent] = useState("");
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, start] = useTransition();
+  const send = () => start(async () => {
+    setMsg(null);
+    const r = await quickAddCategoryAction(name, parent);
+    if (r.error || !r.id) { setMsg({ ok: false, text: r.error ?? "That didn't work. Try again." }); return; }
+    onAdded({ id: r.id, name: r.name!, parentName: mains.find((m) => m.id === parent)?.name ?? null, top: !parent });
+    setMsg({ ok: true, text: r.existing ? `“${r.name}” was already there: chosen for you.` : `“${r.name}” added and chosen.` });
+    setName(""); setParent(""); setOpen(false);
+  });
+  return (
+    <div className="pe-sug">
+      {!open ? (
+        <button type="button" className="pe-sug__open" onClick={() => { setOpen(true); setMsg(null); }}><Icon id="plus" size={15} /> New category</button>
+      ) : (
+        <div className="pe-sug__box" role="group" aria-label="New category">
+          <div className="pe-sug__row">
+            <input aria-label="New category name" placeholder="e.g. Baby care" value={name} maxLength={60} onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (name.trim().length >= 2) send(); } }} autoFocus />
+            <select aria-label="Inside which main category" value={parent} onChange={(e) => setParent(e.target.value)}>
+              <option value="">As a main category</option>
+              {mains.map((m) => <option key={m.id} value={m.id}>Inside {m.name}</option>)}
+            </select>
+          </div>
+          <div className="pe-sug__acts">
+            <button type="button" className="p-btn p-btn--sm" disabled={busy || name.trim().length < 2} onClick={send}>{busy ? "Adding…" : "Add category"}</button>
+            <button type="button" className="p-btn p-btn--sm p-btn--line" onClick={() => setOpen(false)}>Cancel</button>
+          </div>
+        </div>
+      )}
+      {msg && <p className={msg.ok ? "s-ok" : "s-field__err"} role={msg.ok ? "status" : "alert"}>{msg.text}</p>}
+    </div>
+  );
+}
+
 /** One page for the whole product: whose it is, details, photos, prices and stock. It goes on sale when saved. */
-export default function AddProductForm({ suppliers, categories, canStock }: { suppliers: { id: string; name: string }[]; categories: Category[]; canStock: boolean }) {
+export default function AddProductForm({ suppliers, categories, canStock, canAddCategory = false }: { suppliers: { id: string; name: string }[]; categories: Category[]; canStock: boolean; canAddCategory?: boolean }) {
+  const [cats, setCats] = useState(categories);
+  const [cat, setCat] = useState("");
+  const [builder, setBuilder] = useState(false);
   const [supplier, setSupplier] = useState("own");
   const [stockAt, setStockAt] = useState<"supplier" | "gloma">("supplier");
   const [rows, setRows] = useState<Row[]>([row(0)]);
@@ -114,10 +223,11 @@ export default function AddProductForm({ suppliers, categories, canStock }: { su
         <div className="ap-stack">
           <div className="s-field"><label htmlFor="ap-name">Product name</label><input id="ap-name" name="name" maxLength={160} autoComplete="off" /><FieldError name="name" /></div>
           <div className="s-field"><label htmlFor="ap-cat">Category</label>
-            <select id="ap-cat" name="categoryId" defaultValue=""><option value="">Choose…</option>
-              {categories.map((c) => <option key={c.id} value={c.id}>{c.parentName ? `${c.parentName} › ` : ""}{c.name}</option>)}
+            <select id="ap-cat" name="categoryId" value={cat} onChange={(e) => setCat(e.target.value)}><option value="">Choose…</option>
+              {cats.map((c) => <option key={c.id} value={c.id}>{c.parentName ? `${c.parentName} › ` : ""}{c.name}</option>)}
             </select>
             <FieldError name="categoryId" />
+            {canAddCategory && <NewCategory mains={cats.filter((c) => c.top ?? !c.parentName)} onAdded={(c) => { setCats((a) => (a.some((x) => x.id === c.id) ? a : [...a, c])); setCat(c.id); }} />}
           </div>
           <div className="s-field"><label htmlFor="ap-desc">Description</label><textarea id="ap-desc" name="description" rows={5} maxLength={5000} />
             <span className="s-field__hint">What it is, size, material, what is in the box. At least 20 characters.</span><FieldError name="description" /></div>
@@ -153,7 +263,7 @@ export default function AddProductForm({ suppliers, categories, canStock }: { su
               : theirs !== null && theirs < 0 ? "The retail price is below the company price, so resellers would lose money."
                 : o !== null && t !== null && o <= t ? "The original price should be higher than the retail price." : null;
             return (
-              <fieldset key={r.key} className="pe"><legend>{many ? `Option ${i + 1}` : "Price"}</legend>
+              <fieldset key={r.key} className="pe"><legend>{many ? <>{swatch(r.optionLabel) && <i className="ob__dot" style={{ background: swatch(r.optionLabel)! }} aria-hidden="true" />}{r.optionLabel || `Option ${i + 1}`}</> : "Price"}</legend>
                 {many && plain(r, "optionLabel", "Option name", { placeholder: "e.g. Black / Large", maxLength: 80 })}
                 <div className="pe__fields">
                   {money(r, "cost", costLabel, own ? "What we paid for one" : "What we pay the supplier")}
@@ -178,8 +288,21 @@ export default function AddProductForm({ suppliers, categories, canStock }: { su
           })}
         </div>
         <FieldError name="variants" />
-        <button type="button" className="p-btn p-btn--line p-btn--sm ap-add" disabled={rows.length >= 100}
-          onClick={() => { const key = nextKey.current++; setRows((a) => [...a, { ...a[a.length - 1], key, sku: "", optionLabel: "", stock: "" }]); }}>+ Add another colour or size</button>
+        {builder && <OptionBuilder onMake={(labels) => {
+          setRows((a) => {
+            const base = a[0];
+            return labels.map((l) => {
+              const same = a.find((x) => x.optionLabel.toLowerCase() === l.toLowerCase());
+              return same ?? { ...base, key: nextKey.current++, optionLabel: l, sku: "", stock: "" };
+            });
+          });
+          setBuilder(false);
+        }} />}
+        <div className="ap-addrow">
+          {!builder && <button type="button" className="p-btn p-btn--sm ap-add" onClick={() => setBuilder(true)}><span aria-hidden="true">🎨</span> Colours and sizes</button>}
+          <button type="button" className="p-btn p-btn--line p-btn--sm ap-add" disabled={rows.length >= 100}
+          onClick={() => { const key = nextKey.current++; setRows((a) => [...a, { ...a[a.length - 1], key, sku: "", optionLabel: "", stock: "" }]); }}>+ Add one option</button>
+        </div>
       </section>
 
       <div className="ap-save"><button className="p-btn" type="submit">Add product</button><span>It goes on sale to resellers straight away.</span></div>
