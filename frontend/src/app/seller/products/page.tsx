@@ -84,12 +84,15 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
               card: (
                 <li key={m.listing.id} className="lp-item" data-hidden={!m.visible}>
                   <div className="lp-item__img">
-                    {p?.images[0] ? <img src={`/media/products/${p.images[0].id}-sm.webp`} alt="" width={p.images[0].width} height={p.images[0].height} loading="lazy" /> : <Icon id="box" size={34} />}
+                    {p ? <Link className="lp-item__look" href={`/shop/${p.slug}`} aria-label={`See details of ${name}`} tabIndex={-1}>
+                      {p.images[0] ? <img src={`/media/products/${p.images[0].id}-sm.webp`} alt="" width={p.images[0].width} height={p.images[0].height} loading="lazy" /> : <Icon id="box" size={34} />}
+                      <span className="lp-item__peek" aria-hidden="true"><Icon id="search" size={15} /> See details</span>
+                    </Link> : <Icon id="box" size={34} />}
                     <span className="lp-item__state" data-on={m.visible}>{m.visible ? (shop.status === "approved" ? "Showing in your shop" : "Shows once your shop is approved") : "Hidden from your shop"}</span>
                     {m.listing.featured && <span className="lp-item__feat">Featured</span>}
                   </div>
                   <div className="lp-item__body">
-                    <h2>{name}</h2>
+                    <h2>{p ? <Link className="lp-item__name" href={`/shop/${p.slug}`}>{name}</Link> : name}</h2>
                     <p className="lp-item__meta">{p && <>{p.categoryName ?? "Product"} · {stock > 0 ? `${stock} in stock` : "out of stock"}</>}</p>
                     {m.issues.length > 0 && <ul className="lp-issues">{m.issues.map((i) => <li key={i}>{ISSUE[i]}</li>)}</ul>}
                     {lead && (

@@ -3080,3 +3080,13 @@ button.ap-cover, .ap-x { cursor: pointer; }
 .ob__go .p-btn { min-height: 42px; background: #1a8a54; border-color: #1a8a54; }
 .ob__go .p-btn:disabled { opacity: .45; cursor: not-allowed; }
 .ob__go span { font-size: .82rem; color: var(--muted); }
+/* My products: photo and name open the product details */
+.lp-item__look { position: absolute; inset: 0; display: grid; place-items: center; color: inherit; }
+.lp-item__state, .lp-item__feat { pointer-events: none; z-index: 1; }
+.lp-item__peek { position: absolute; left: 50%; bottom: .9rem; translate: -50% 0; display: inline-flex; align-items: center; gap: .35rem; padding: .45rem .9rem; border-radius: 99px; background: rgba(8, 24, 48, .82); color: #fff; font-size: .8rem; font-weight: 600; white-space: nowrap; opacity: 0; transform: translateY(6px); transition: opacity .2s, transform .2s; backdrop-filter: blur(4px); }
+.lp-item__look:hover .lp-item__peek, .lp-item__look:focus-visible .lp-item__peek { opacity: 1; transform: none; }
+@media (hover: none) { .lp-item__peek { opacity: 1; transform: none; } }
+.lp-item__name { color: inherit; text-decoration: none; }
+.lp-item__name:hover { text-decoration: underline; text-underline-offset: 3px; }
+.lp-item__name::after { content: " ›"; color: #b8892e; }
+@media (prefers-reduced-motion: reduce) { .lp-item__peek { transition: none; } }
