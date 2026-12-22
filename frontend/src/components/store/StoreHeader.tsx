@@ -25,6 +25,14 @@ export default function StoreHeader() {
   const back = tracking && !canBrowse && lastShop ? { href: `/s/${lastShop.handle}`, label: `Back to ${lastShop.name}` } : null;
   const nav = canBrowse ? NAV : [...(back ? [back] : shop ? [{ href: `/s/${shop.handle}`, label: "All products" }] : [tracking ? { href: "/", label: "Home" } : { href: "/create-shop", label: "Sell with us" }]), { href: "/track", label: "Track order" }];
   const router = useRouter();
+  // Pages below a shop's front page (product, checkout, terms, an order…) get a round back icon, unless the nav already has a way back.
+  const front = path === "/shop" || /^\/s\/[^/]+$/.test(path);
+  const showBack = !front && !back;
+  const goBack = () => {
+    const fromHere = document.referrer && new URL(document.referrer).origin === location.origin;
+    if (fromHere && history.length > 1) router.back();
+    else router.push(home ?? "/");
+  };
   const origin = useSearchParams().get("origin");
   const current = (href: string) => (path === "/shop" ? href === (origin === "local" ? "/shop?origin=local" : "/shop") : href === path);
   const [scrolled, setScrolled] = useState(false);
@@ -57,6 +65,7 @@ export default function StoreHeader() {
   return (
     <header className={`s-head${overHero ? " s-head--over" : ""}${menu ? " s-head--menu" : ""}`} onClick={(e) => { if (menu && e.target === e.currentTarget) setMenu(false); }}>
       <div className="s-head__row">
+        {showBack && <button type="button" className="s-head__back" onClick={goBack} aria-label="Go back"><Icon id="arrowLeft" size={19} /></button>}
         {!canBrowse && shop
           ? <Link className="s-head__shop" href={`/s/${shop.handle}`}><b>{shop.name}</b><small>on Gloma Online</small></Link>
           : <Link href="/" aria-label="Gloma Online home"><Logo /></Link>}

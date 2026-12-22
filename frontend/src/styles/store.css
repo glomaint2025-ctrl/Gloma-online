@@ -2775,3 +2775,11 @@ button.ap-cover, .ap-x { cursor: pointer; }
 .ar-box .lg-body section { padding-top: .8rem; margin-top: .8rem; }
 .ar-foot { display: flex; align-items: center; gap: .35rem; margin: 0; font-size: .78rem; color: var(--muted); }
 .ar-foot a { margin-left: auto; text-decoration: underline; text-underline-offset: 3px; }
+/* Round back icon on inner store pages */
+.s-head__back { display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin-right: .2rem; border: 1px solid var(--rule); border-radius: 999px; background: #fff; color: var(--ink); cursor: pointer; transition: background .2s, transform .2s, border-color .2s; }
+.s-head__back:hover { background: var(--paper-2); border-color: #d9a243; transform: translateX(-2px); }
+.s-head__back:focus-visible { outline: 3px solid rgba(217, 162, 67, .55); outline-offset: 2px; }
+.s-head--over .s-head__back { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .25); color: #fff; }
+@media (max-width: 640px) { .s-head__back { width: 40px; height: 40px; } }
+@media (prefers-reduced-motion: reduce) { .s-head__back:hover { transform: none; } }
+.s-head__row:has(> .s-head__back) { padding-left: .6rem; }
