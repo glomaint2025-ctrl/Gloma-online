@@ -25,8 +25,8 @@ export default function SellerShell({ account, children }: { account: SellerAcco
   return (
     <AccountCtx.Provider value={account}>
       <TopShell area="Reseller hub" root="/seller" nav={NAV}
-        place={{ name: account.shop?.name ?? "Reseller hub", sub: account.shop ? `/s/${account.shop.handle}` : undefined, logo: account.shop?.logo, color: account.shop?.color, href: "/seller/shop" }}
-        user={{ name: account.name, email: account.email }}
+        place={{ name: account.shop?.name ?? "Reseller hub", sub: account.shop ? `/s/${account.shop.handle}` : undefined }}
+        user={{ name: account.name, email: account.email, logo: account.shop?.logo }}
         banner={account.shop?.status === "pending_approval" ? (
           <div className="d-banner" role="status">
             <span className="s-demo">Awaiting approval</span>

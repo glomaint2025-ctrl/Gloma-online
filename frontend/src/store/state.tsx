@@ -34,6 +34,8 @@ type Store = {
   setQty: (key: string, qty: number) => void;
   remove: (key: string) => void;
   clear: () => void;
+  /** Removes these lines only (after "Order now" checks out one product). */
+  drop: (keys: string[]) => void;
   /** Applies current prices and stock from the server; lines that can't be bought are kept but marked. */
   refresh: (quotes: { shop: string | null; variantId: string; price: number | null; available: number; ok: boolean; problem: string | null }[]) => void;
   count: number;
@@ -50,7 +52,7 @@ type Store = {
 const Ctx = createContext<Store | null>(null);
 const KEY = "st-store-v2";
 export const MAX_QTY = 20;
-const lineKey = (l: NewLine) => `${l.shop ?? "smarttime"}:${l.variantId}`;
+export const lineKey = (l: Pick<NewLine, "shop" | "variantId">) => `${l.shop ?? "smarttime"}:${l.variantId}`;
 const valid = (l: unknown): l is CartLine => {
   const x = l as CartLine;
   return !!x && typeof x.key === "string" && typeof x.variantId === "string" && typeof x.name === "string" && typeof x.shop === "string" && Number.isFinite(x.price) && Number.isInteger(x.qty) && x.qty > 0;
@@ -91,6 +93,7 @@ export function StoreProvider({ children, canSeeSmart = false, canBrowse = false
   }, []);
   const remove = useCallback((key: string) => setCart((c) => c.filter((l) => l.key !== key)), []);
   const clear = useCallback(() => setCart([]), []);
+  const drop = useCallback((keys: string[]) => setCart((c) => c.filter((l) => !keys.includes(l.key))), []);
   const refresh = useCallback<Store["refresh"]>((quotes) => {
     setCart((c) => c.map((l) => {
       const q = quotes.find((x) => x.variantId === l.variantId && x.shop === l.shop);
@@ -103,9 +106,9 @@ export function StoreProvider({ children, canSeeSmart = false, canBrowse = false
   const setSeller = useCallback((v: boolean) => setSellerState(v), []);
 
   const value = useMemo<Store>(() => ({
-    ready, cart, add, setQty, remove, clear, refresh, count: cart.reduce((s, l) => s + l.qty, 0),
+    ready, cart, add, setQty, remove, clear, drop, refresh, count: cart.reduce((s, l) => s + l.qty, 0),
     drawer, setDrawer, canSeeSmart, canBrowse, shop, enterShop, seller: canSeeSmart && seller, setSeller,
-  }), [ready, cart, add, setQty, remove, clear, refresh, drawer, canSeeSmart, canBrowse, shop, enterShop, seller, setSeller]);
+  }), [ready, cart, add, setQty, remove, clear, drop, refresh, drawer, canSeeSmart, canBrowse, shop, enterShop, seller, setSeller]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

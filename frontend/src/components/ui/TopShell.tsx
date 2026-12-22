@@ -16,7 +16,7 @@ const GROUP_ICON: Record<string, string> = { Catalogue: "box", People: "user", O
  * Wide screens show every section in the bar; smaller ones put them under a menu button.
  */
 export default function TopShell({ area, place, user, nav, root, banner, children }: {
-  area: string; place: { name: string; sub?: string; logo?: string | null; color?: string | null; href?: string }; user: { name: string; email: string };
+  area: string; place: { name: string; sub?: string }; user: { name: string; email: string; logo?: string | null };
   nav: TopNavItem[]; root: string; banner?: React.ReactNode; children: React.ReactNode;
 }) {
   const path = usePathname();
@@ -61,14 +61,7 @@ export default function TopShell({ area, place, user, nav, root, banner, childre
       <header className={`tn${scrolled ? " tn--up" : ""}${menu ? " tn--open" : ""}`} onClick={(e) => { if (menu && e.target === e.currentTarget) setMenu(false); }}>
         <div className="tn__bar">
           <Link href="/" className="tn__logo" aria-label="Gloma Online home"><Logo /></Link>
-          <Link href={place.href ?? root} className={`tn__place${place.logo !== undefined ? " tn__place--av" : ""}`} title={area}>
-            {place.logo !== undefined && (
-              <span className="tn__av" style={place.logo ? undefined : { background: place.color || undefined }} aria-hidden="true">
-                {place.logo ? <img src={place.logo} alt="" width={40} height={40} /> : place.name.trim().slice(0, 1).toUpperCase()}
-              </span>
-            )}
-            <span className="tn__pt"><b>{place.name}</b>{place.sub && <small>{place.sub}</small>}</span>
-          </Link>
+          <Link href={root} className="tn__place" title={area}><b>{place.name}</b>{place.sub && <small>{place.sub}</small>}</Link>
           <nav className="tn__links" aria-label={area} ref={dropRef}>
             {parts.map((part) => part.kind === "item" ? (
               <Link key={part.n.href} href={part.n.href} aria-current={isCur(part.n.href) ? "page" : undefined}>
@@ -98,11 +91,11 @@ export default function TopShell({ area, place, user, nav, root, banner, childre
           </nav>
           <div className="tn__acct" ref={acctRef}>
             <button type="button" className="tn__me" aria-expanded={acct} aria-haspopup="menu" onClick={() => setAcct((a) => !a)} aria-label={`Account: ${user.name}`}>
-              <span>{initial}</span><Icon id="chevron" size={15} />
+              <span data-logo={user.logo ? true : undefined}>{user.logo ? <img src={user.logo} alt="" width={36} height={36} /> : initial}</span><Icon id="chevron" size={15} />
             </button>
             {acct && (
               <div className="tn__pop" role="menu">
-                <div className="tn__who"><span>{initial}</span><div><b>{user.name}</b><small>{user.email}</small></div></div>
+                <div className="tn__who"><span data-logo={user.logo ? true : undefined}>{user.logo ? <img src={user.logo} alt="" width={36} height={36} /> : initial}</span><div><b>{user.name}</b><small>{user.email}</small></div></div>
                 <p className="tn__area">{area}{place.sub ? ` · ${place.sub}` : ""}</p>
                 <Link href="/" role="menuitem"><Icon id="home" size={17} /> Gloma Online home</Link>
                 <form action={signOutAction}><button type="submit" role="menuitem"><Icon id="logout" size={17} /> Sign out</button></form>
@@ -128,7 +121,7 @@ export default function TopShell({ area, place, user, nav, root, banner, childre
             })}
           </nav>
           <div className="tn__panelfoot">
-            <div className="tn__who"><span>{initial}</span><div><b>{user.name}</b><small>{user.email}</small></div></div>
+            <div className="tn__who"><span data-logo={user.logo ? true : undefined}>{user.logo ? <img src={user.logo} alt="" width={36} height={36} /> : initial}</span><div><b>{user.name}</b><small>{user.email}</small></div></div>
             <form action={signOutAction}><button type="submit"><Icon id="logout" size={17} /> Sign out</button></form>
           </div>
         </div>

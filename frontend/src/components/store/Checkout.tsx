@@ -30,8 +30,12 @@ function check(f: F) {
 const newKey = () => (crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`).replace(/[^A-Za-z0-9-]/g, "");
 
 /** `deliveryCharge`: rupees per order, as set by Gloma Online; null while ordering isn't open. */
-export default function Checkout({ deliveryCharge }: { deliveryCharge: number | null }) {
-  const { cart, shop, clear, setQty, refresh, ready } = useStore();
+export default function Checkout({ deliveryCharge, only }: { deliveryCharge: number | null; only?: string }) {
+  const { cart: all, shop, clear, drop, setQty, refresh, ready } = useStore();
+  // "Order now" on a product opens checkout for that product alone; anything else in the cart stays there for later.
+  const single = !!only && all.some((l) => l.key === only);
+  const cart = single ? all.filter((l) => l.key === only) : all;
+  const others = all.length - cart.length;
   const router = useRouter();
   const [f, setF] = useState<F>(EMPTY);
   const [errors, setErrors] = useState<Partial<Record<keyof F, string>>>({});
@@ -58,8 +62,8 @@ export default function Checkout({ deliveryCharge }: { deliveryCharge: number | 
 
   useEffect(() => { if (state.cart) refresh(state.cart); }, [state.cart, refresh]);
   useEffect(() => {
-    if (state.done && state.next) { clear(); router.replace(state.next); }
-  }, [state, clear, router]);
+    if (state.done && state.next) { if (single) drop([only!]); else clear(); router.replace(state.next); }
+  }, [state, clear, drop, single, only, router]);
 
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -181,6 +185,9 @@ export default function Checkout({ deliveryCharge }: { deliveryCharge: number | 
 
         <aside className="s-receipt co-sum" aria-label="Order summary">
           <div className="s-receipt__head"><b>Your order</b><span>{items} item{items === 1 ? "" : "s"}</span></div>
+          {single && others > 0 && (
+            <p className="co-only"><Icon id="bag" size={15} /><span>Only this product. Your cart has {others} other item{others === 1 ? "" : "s"}, kept for later. <Link href="/checkout">Check out everything</Link></span></p>
+          )}
           <ul className="s-receipt__lines">
             {cart.map((l) => (
               <li key={l.key} className="s-receipt__line" style={{ ["--tint" as string]: l.tint }} data-problem={l.problem ?? undefined}>

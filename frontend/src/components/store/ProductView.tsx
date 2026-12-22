@@ -10,7 +10,7 @@ import ShareTiles from "@/components/seller/ShareTiles";
 import type { ResellerShare } from "@/server/marketplace/viewer";
 import { ORIGINS } from "@/store/data";
 import { marginPct, rs, type StoreItem } from "@/store/item";
-import { useStore } from "@/store/state";
+import { lineKey, useStore } from "@/store/state";
 import Stars from "./Stars";
 import ProductReviews from "./ProductReviews";
 import type { ReviewSummary } from "@/server/reviews/service";
@@ -94,7 +94,7 @@ export default function ProductView({ p, related, back, reseller = null, supplie
   };
   const buy = (go: boolean) => {
     add(lineFor(p, v), qty);
-    if (go) return router.push("/checkout");
+    if (go) return router.push(`/checkout?item=${encodeURIComponent(lineKey(lineFor(p, v)))}`); // "Order now": this product only
     setAdded(true); setBump((b) => b + 1); setDrawer(true); window.setTimeout(() => setAdded(false), 1600);
   };
 
