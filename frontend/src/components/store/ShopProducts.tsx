@@ -20,6 +20,7 @@ export default function ShopProducts({ featured, rest }: { featured: StoreItem[]
           {["", ...cats].map((c) => <button key={c} type="button" aria-pressed={picked ? c === cat : !c} onClick={() => setCat(c)}>{c || "All"}<span>{c ? all.filter((p) => p.categoryLabel === c).length : all.length}</span></button>)}
         </div>
       )}
+      <div className="sf-list" key={cat}>
       {picked ? (
         <section aria-labelledby="sf-cat"><h2 id="sf-cat" className="sf-h">{cat}</h2><Grid items={shown} /></section>
       ) : (
@@ -28,6 +29,7 @@ export default function ShopProducts({ featured, rest }: { featured: StoreItem[]
           {rest.length > 0 && <section aria-labelledby="sf-all"><h2 id="sf-all" className="sf-h">{featured.length ? "More products" : "All products"}</h2><Grid items={rest} priority={!featured.length} /></section>}
         </>
       )}
+      </div>
     </>
   );
 }

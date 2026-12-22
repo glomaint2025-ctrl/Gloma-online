@@ -59,6 +59,7 @@ export default function ProductCard({ p, priority = false }: { p: StoreItem; wid
     <article className="pc2" data-out={inStock.length === 0}>
       <div className="pc2__img">
         <ProductImg p={p} sizes="(max-width: 900px) 50vw, 25vw" priority={priority} />
+        {p.images[1] && <img className="pc2__alt" src={`${p.images[1].base}-sm.webp`} alt="" width={p.images[1].w} height={p.images[1].h} loading="lazy" decoding="async" />}
         {inStock.length === 0 ? <span className="pc2__tag">Sold out</span>
           : off > 0 ? <span className="pc2__tag pc2__tag--off">Save {off}%</span>
           : p.stock <= 5 && <span className="pc2__tag">Only {p.stock} left</span>}
@@ -79,7 +80,7 @@ export default function ProductCard({ p, priority = false }: { p: StoreItem; wid
           {!p.shop ? <Link className="s-btn s-btn--line" href={p.href} aria-label={`Open ${p.name}`}>View product</Link>
             : inStock.length === 0 ? <Link className="s-btn s-btn--line" href={p.href} aria-label={`${p.name} is sold out`}>View product</Link>
             : single ? (
-              <button className={`s-btn ${done ? "pc2__done" : "s-btn--ink"}`} type="button" onClick={onAdd} aria-label={done ? `${p.name} added to cart` : `Add ${p.name} to cart`}><Icon id={done ? "check" : "bag"} size={17} /> {done ? "Added" : "Add to cart"}</button>
+              <button className={`s-btn ${done ? "pc2__done" : "s-btn--ink"}`} type="button" onClick={onAdd} aria-label={done ? `${p.name} added to cart` : `Add ${p.name} to cart`}><Icon id={done ? "check" : "bag"} size={17} key={String(done)} /> {done ? "Added" : "Add to cart"}</button>
             ) : <Link className="s-btn s-btn--ink" href={p.href} aria-label={`Choose an option of ${p.name}`}>Choose option</Link>}
         </div>
       </div>

@@ -1629,3 +1629,46 @@ button.ap-cover, .ap-x { cursor: pointer; }
 .ms-prods > p { display: grid; justify-items: start; gap: .8rem; padding: 1rem; border-radius: 14px; border: 1.5px dashed var(--rule-strong); font-size: .88rem; color: var(--muted); }
 @media (max-width: 1180px) and (min-width: 700px) { .ms-prods ul { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
+/* ---------- Shop page: motion ---------- */
+@keyframes sfUp { from { opacity: 0; transform: translateY(18px); } }
+@keyframes sfPop { from { opacity: 0; transform: scale(.82) rotate(-6deg); } }
+@keyframes sfPic { from { opacity: 0; transform: translateY(24px) scale(.94); } }
+@keyframes sfGlow { 50% { background-position: 30% 20%, 0 0; } }
+@keyframes sfBadge { 40% { transform: scale(1.45); } }
+@keyframes sfTick { from { opacity: 0; transform: scale(.4) rotate(-40deg); } }
+@keyframes sfIn { from { opacity: 0; transform: translateY(22px); } }
+@media (prefers-reduced-motion: no-preference) {
+  .sf-hero { background-size: 160% 160%, 100% 100%; background-position: 100% 0, 0 0; animation: sfGlow 14s ease-in-out infinite; }
+  .sf-hero[data-cover="true"] { animation: none; }
+  .sf-hero__cover { animation: sfCover 1.4s var(--ease) both; }
+  .sf-logo { animation: sfPop .7s var(--ease) both .05s; }
+  .sf-hero h1 { animation: sfUp .7s var(--ease) both .12s; }
+  .sf-hero__text > p { animation: sfUp .7s var(--ease) both .22s; }
+  .sf-contacts li { animation: sfUp .6s var(--ease) both; }
+  .sf-contacts li:nth-child(1) { animation-delay: .3s; } .sf-contacts li:nth-child(2) { animation-delay: .36s; } .sf-contacts li:nth-child(3) { animation-delay: .42s; } .sf-contacts li:nth-child(n+4) { animation-delay: .48s; }
+  .sf-pics a { animation: sfPic .8s var(--ease) both; }
+  .sf-pics a:nth-child(1) { animation-delay: .2s; } .sf-pics a:nth-child(2) { animation-delay: .32s; } .sf-pics a:nth-child(3) { animation-delay: .44s; }
+  .sf-facts li { animation: sfUp .6s var(--ease) both; }
+  .sf-facts li:nth-child(1) { animation-delay: .35s; } .sf-facts li:nth-child(2) { animation-delay: .43s; } .sf-facts li:nth-child(3) { animation-delay: .51s; }
+  .sf-facts li svg { transition: transform .4s var(--ease); }
+  .sf-facts li:hover svg { transform: translateY(-3px) scale(1.12); }
+  /* Cards rise in as they scroll into view; when a category is picked, they arrive one after another. */
+  .sf-list { animation: sfFade .45s var(--ease) both; }
+  .sf-list .pc2 { animation: sfIn .55s var(--ease) both; }
+  .sf-list .s-grid > :nth-child(2) { animation-delay: .06s; } .sf-list .s-grid > :nth-child(3) { animation-delay: .12s; } .sf-list .s-grid > :nth-child(4) { animation-delay: .18s; }
+  @supports (animation-timeline: view()) {
+    .sf-list .pc2 { animation: sfIn linear both; animation-timeline: view(); animation-range: entry 0% entry 45%; animation-delay: 0s; }
+  }
+  .pc2__foot .s-btn svg { animation: sfTick .35s var(--ease) both; }
+  .s-badge { animation: sfBadge .45s var(--ease); }
+  .src-cats button { transition: background-color .25s, color .25s, border-color .25s, transform .25s var(--ease); }
+  .src-cats button:active { transform: scale(.95); }
+  .sf-policies div { transition: transform .35s var(--ease), box-shadow .35s; }
+  .sf-policies div:hover { transform: translateY(-3px); box-shadow: var(--shadow); }
+}
+@keyframes sfCover { from { opacity: 0; transform: scale(1.08); } }
+.pc2__img .pc2__alt { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .45s, transform .7s var(--ease); }
+@media (hover: hover) { .pc2:hover .pc2__alt { opacity: 1; transform: scale(1.05); } }
+.pc2__foot .s-btn:active { transform: scale(.96); }
+
+@keyframes sfFade { from { opacity: 0; transform: translateY(10px); } }

@@ -81,7 +81,7 @@ export default function StoreHeader() {
         )}
         {(!canBrowse || count > 0) && <button className="s-iconbtn" type="button" onClick={() => setDrawer(true)} aria-label={`Open cart, ${count} item${count === 1 ? "" : "s"}`}>
           <Icon id="bag" size={20} />
-          {ready && count > 0 && <span className="s-badge" aria-hidden="true">{count}</span>}
+          {ready && count > 0 && <span className="s-badge" aria-hidden="true" key={count}>{count}</span>}
         </button>}
       </div>
     </header>
