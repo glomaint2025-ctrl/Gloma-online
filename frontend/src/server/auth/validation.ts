@@ -11,6 +11,22 @@ export const phoneSchema = z.string().trim()
   .transform((p) => p.replace(/[\s-]/g, ""))
   .refine((p) => /^(?:\+94|0)7\d{8}$/.test(p), "Enter a Sri Lankan mobile number, e.g. 07X XXX XXXX.");
 
+/** Sri Lankan NIC: old (9 digits + V/X) or new (12 digits). */
+export const nicSchema = z.string().trim().toUpperCase()
+  .transform((s) => s.replace(/\s+/g, ""))
+  .refine((s) => /^(?:\d{9}[VX]|\d{12})$/.test(s), "Enter your NIC number, e.g. 901234567V or 199012345678.");
+
+export const SELL_CHANNELS = ["Facebook", "WhatsApp", "TikTok", "Instagram", "Website", "OnlineXco"] as const;
+export const FULFILMENT = ["supplier_direct", "gloma_fulfilment"] as const;
+
+export const bankSchema = z.object({
+  bankName: z.string().trim().min(2, "Enter the bank name.").max(80),
+  branchName: z.string().trim().min(2, "Enter the branch name.").max(80),
+  accountName: z.string().trim().min(2, "Enter the account holder's name.").max(120),
+  accountNumber: z.string().transform((s) => s.replace(/\s+/g, "")).refine((s) => /^[0-9A-Za-z-]{6,26}$/.test(s), "Enter a valid account number (6–26 characters)."),
+});
+export type BankInput = z.infer<typeof bankSchema>;
+
 export const handleSchema = z.string().trim().toLowerCase()
   .regex(/^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/, "Use 3–40 letters, numbers or hyphens (not at the start or end).");
 
@@ -25,6 +41,10 @@ export const sellerSignupSchema = z.object({
   shopName: z.string().trim().min(3, "Shop names need at least 3 characters.").max(60),
   handle: z.string().optional(), // made by the server from the shop name
   district: z.enum(DISTRICTS, { error: "Choose your district." }),
+  nic: nicSchema,
+  address: z.string().trim().min(5, "Enter your address.").max(300),
+  sellChannels: z.array(z.enum(SELL_CHANNELS)).min(1, "Pick at least one place you will sell."),
+  bank: bankSchema.optional(), // can be added later, before the first withdrawal
   acceptTerms: z.literal(true, { error: "Please accept the reseller terms to continue." }),
 });
 
@@ -39,7 +59,7 @@ export const slugifyHandle = (s: string) => s.toLowerCase().normalize("NFKD").re
 export function fieldErrors(err: z.ZodError): Record<string, string> {
   const out: Record<string, string> = {};
   for (const i of err.issues) {
-    const k = String(i.path[0] ?? "_");
+    const k = String((i.path[0] === "bank" ? i.path[1] : i.path[0]) ?? "_"); // bank.x errors show on the x field
     out[k] ??= i.message;
   }
   return out;
@@ -55,5 +75,12 @@ export const supplierSignupSchema = z.object({
   registrationNo: z.string().trim().max(60).optional().default(""),
   district: z.enum(DISTRICTS, { error: "Choose your district." }),
   address: z.string().trim().min(5, "Enter your business address.").max(300),
-  acceptTerms: z.literal(true, { error: "Please accept the supplier terms to continue." }),
+  fulfilment: z.enum(FULFILMENT, { error: "Choose how your orders are shipped." }),
+  warehouseAddress: z.string().trim().max(300).optional().default(""),
+  warehouseDistrict: z.string().trim().optional().default(""),
+  bank: bankSchema,
+  acceptTerms: z.literal(true, { error: "Please accept the supplier agreement to continue." }),
+}).superRefine((d, c) => {
+  if (d.fulfilment === "supplier_direct" && d.warehouseAddress.length < 5) c.addIssue({ code: "custom", path: ["warehouseAddress"], message: "Enter the address your orders ship from." });
+  if (d.fulfilment === "supplier_direct" && !(DISTRICTS as readonly string[]).includes(d.warehouseDistrict)) c.addIssue({ code: "custom", path: ["warehouseDistrict"], message: "Choose the warehouse district." });
 });

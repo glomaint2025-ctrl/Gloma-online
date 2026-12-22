@@ -148,6 +148,13 @@
       "when": 1797585500000,
       "tag": "0020_reseller_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797672000000,
+      "tag": "0021_signup_details",
+      "breakpoints": true
     }
   ]
 }

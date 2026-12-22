@@ -3,7 +3,7 @@
  */
 import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import type { Db } from "../db/open";
-import { auditLogs, shops, userRoles, users } from "../db/schema";
+import { auditLogs, sellerProfiles, shops, userRoles, users } from "../db/schema";
 import { audit, invalidateAllSessions, queueEmail, setUserStatus, type Ctx } from "../auth/service";
 import { BusinessError, need, type Actor } from "../auth/actor";
 import { activateUsers } from "./accounts";
@@ -63,8 +63,8 @@ const SHOP_TRANSITIONS = {
 
 export async function listShops(db: Db, actor: Actor, status?: string) {
   need(actor, "sellers.review");
-  return db.select({ id: shops.id, name: shops.name, handle: shops.handle, status: shops.status, createdAt: shops.createdAt, owner: users.fullName, email: users.email })
-    .from(shops).innerJoin(users, eq(users.id, shops.ownerUserId))
+  return db.select({ id: shops.id, name: shops.name, handle: shops.handle, status: shops.status, createdAt: shops.createdAt, owner: users.fullName, email: users.email, phone: users.phone, nic: sellerProfiles.nic, district: sellerProfiles.district, channels: sellerProfiles.sellChannels })
+    .from(shops).innerJoin(users, eq(users.id, shops.ownerUserId)).leftJoin(sellerProfiles, eq(sellerProfiles.userId, shops.ownerUserId))
     .where(status ? eq(shops.status, status as typeof shops.$inferSelect.status) : undefined)
     .orderBy(sql`CASE WHEN ${shops.status} = 'pending_approval' THEN 0 ELSE 1 END`, desc(shops.createdAt)).limit(200);
 }

@@ -6,7 +6,8 @@
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "../db/open";
 import { organizations, supplierDocuments, userRoles, users } from "../db/schema";
-import { audit, issueToken, normalizeEmail, normalizePhone, queueEmail, rateLimit, type Ctx } from "../auth/service";
+import { audit, issueToken, normalizeEmail, normalizePhone, queueEmail, rateLimit, signupBank, type Ctx } from "../auth/service";
+import { bankAccounts } from "../db/schema/finance";
 import { hashPassword } from "../lib/crypto";
 import { BusinessError, need, needOrg, type Actor } from "../auth/actor";
 import { hasPermission } from "../auth/rbac";
@@ -15,7 +16,11 @@ import { activateUsers } from "../admin/accounts";
 export type SupplierSignup = {
   fullName: string; email: string; phone: string; password: string;
   businessName: string; legalName?: string; registrationNo?: string; district: string; address: string; acceptTerms: boolean;
+  fulfilment?: "supplier_direct" | "gloma_fulfilment"; warehouseAddress?: string; warehouseDistrict?: string;
+  bank?: { bankName: string; branchName: string; accountName: string; accountNumber: string };
 };
+
+export const SUPPLIER_AGREEMENT_VERSION = "2026-12-draft";
 
 export async function registerSupplier(db: Db, input: SupplierSignup, ctx: Ctx, opts: { appUrl: string }) {
   const now = ctx.now ?? new Date();
@@ -32,7 +37,12 @@ export async function registerSupplier(db: Db, input: SupplierSignup, ctx: Ctx, 
       const [o] = await tx.insert(organizations).values({
         name: input.businessName.trim(), legalName: input.legalName?.trim() || null, registrationNo: input.registrationNo?.trim() || null,
         contactEmail: email, contactPhone: normalizePhone(input.phone), district: input.district, address: input.address.trim(),
+        ownerName: input.fullName.trim(), fulfilment: input.fulfilment ?? null,
+        warehouseAddress: input.fulfilment === "supplier_direct" ? input.warehouseAddress?.trim() || null : null,
+        warehouseDistrict: input.fulfilment === "supplier_direct" ? input.warehouseDistrict || null : null,
+        agreementAcceptedAt: now, agreementVersion: SUPPLIER_AGREEMENT_VERSION,
       }).returning({ id: organizations.id });
+      if (input.bank) await tx.insert(bankAccounts).values({ ownerType: "organization", ownerId: o.id, ...signupBank(input.bank), updatedBy: u.id });
       await tx.insert(userRoles).values({ userId: u.id, role: "supplier_owner", organizationId: o.id });
       return { userId: u.id, organizationId: o.id };
     });

@@ -2624,3 +2624,40 @@ button.ap-cover, .ap-x { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .s-auth__box:not(.si), .s-auth__box:not(.si)::before, .au-step { animation: none; } .au-steps li::before { transition: none; } }
 .au-steps li { white-space: nowrap; min-width: 0; }
 @media (max-width: 480px) { .au-steps { gap: .35rem; } .au-steps li { font-size: .72rem; gap: .3rem; } .au-steps li span { width: 22px; height: 22px; } }
+/* Sign-up details: two-up fields, chips, choice cards */
+.au-step { display: grid; } .au-step[hidden] { display: none; }
+.au-nav { display: flex; gap: .6rem; margin-top: .3rem; } .au-nav .s-btn--ink { flex: 1; }
+.au-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0 .8rem; }
+.au-steps--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.au-steps em { font-style: normal; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 480px) { .au-steps--4 li:not([data-state="now"]) em { display: none; } }
+.au-chips, .au-cards { border: 0; margin: 0; padding: 0; min-width: 0; }
+.au-chips legend, .au-cards legend { padding: 0; margin-bottom: .55rem; font-size: .9rem; font-weight: 600; color: var(--ink); }
+.au-chips > div { display: flex; flex-wrap: wrap; gap: .5rem; }
+.au-chips label { position: relative; display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; padding: 0 .95rem; border-radius: 999px; border: 1.5px solid var(--rule); background: #fafbfc; font-size: .88rem; font-weight: 500; cursor: pointer; transition: border-color .2s, background .2s, color .2s, transform .15s; }
+.au-chips label:hover { border-color: #0f2950; }
+.au-chips label[data-on="true"] { border-color: #0f2950; background: #0f2950; color: #fff; }
+.au-chips label[data-on="true"] svg { color: #f0ca7d; }
+.au-chips label:active { transform: scale(.96); }
+.au-chips input, .au-cards input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.au-chips label:has(input:focus-visible), .au-cards label:has(input:focus-visible) { outline: 3px solid rgba(217, 162, 67, .6); outline-offset: 2px; }
+.au-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .7rem; }
+.au-cards legend { grid-column: 1 / -1; }
+.au-cards label { position: relative; display: grid; gap: .3rem; align-content: start; padding: 1rem; border-radius: 16px; border: 1.5px solid var(--rule); background: #fafbfc; cursor: pointer; transition: border-color .2s, box-shadow .2s, transform .2s; }
+.au-cards label svg { color: #0f2950; }
+.au-cards label b { font-size: .92rem; }
+.au-cards label small { color: var(--muted); font-size: .8rem; line-height: 1.45; }
+.au-cards label:hover { transform: translateY(-2px); }
+.au-cards label[data-on="true"] { border-color: #0f2950; background: #fff; box-shadow: 0 0 0 4px rgba(15, 41, 80, .1); }
+.au-cards label[data-on="true"]::after { content: "✓"; position: absolute; top: .7rem; right: .8rem; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #0f2950; color: #f0ca7d; font-size: .75rem; }
+.au-cards .s-field__err { grid-column: 1 / -1; }
+.au-reveal { display: grid; gap: 1rem; animation: siIn .35s cubic-bezier(.2, .8, .2, 1) both; }
+.au-note { display: flex; gap: .45rem; align-items: flex-start; margin: 0; font-size: .8rem; color: var(--muted); }
+.au-note svg { color: #1a8a54; flex: none; margin-top: .1rem; }
+.au-later { display: flex; gap: .55rem; align-items: flex-start; margin: 0; padding: .9rem 1rem; border-radius: 14px; background: #fff7e6; color: #6b4a12; font-size: .88rem; line-height: 1.5; }
+.au-later svg { flex: none; margin-top: .15rem; }
+.au-sub { margin: -.5rem 0 0; font-size: .85rem; color: var(--muted); }
+.au-how { list-style: none; display: flex; flex-wrap: wrap; gap: .35rem; margin: 0 0 1.4rem; padding: 0; counter-reset: h; }
+.au-how li { counter-increment: h; display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .7rem .3rem .3rem; border-radius: 999px; background: #f1f4f9; font-size: .78rem; font-weight: 600; color: #0f2950; }
+.au-how li::before { content: counter(h); display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #0f2950; color: #f0ca7d; font-size: .7rem; }
+@media (prefers-reduced-motion: reduce) { .au-reveal { animation: none; } .au-cards label:hover { transform: none; } }

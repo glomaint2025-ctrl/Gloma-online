@@ -37,7 +37,11 @@ export default async function SupplierDetail({ params }: { params: Promise<{ id:
               <dt>Registration no.</dt><dd>{org.registrationNo ?? "—"}</dd>
               <dt>District</dt><dd>{org.district ?? "—"}</dd>
               <dt>Address</dt><dd>{org.address ?? "—"}</dd>
+              <dt>Owner</dt><dd>{org.ownerName ?? "—"}</dd>
               <dt>Contact</dt><dd>{org.contactEmail} · {org.contactPhone}</dd>
+              <dt>Delivery</dt><dd>{org.fulfilment === "supplier_direct" ? "Ships from own warehouse" : org.fulfilment === "gloma_fulfilment" ? "Stores stock at Gloma warehouse" : "—"}</dd>
+              {org.fulfilment === "supplier_direct" && <><dt>Warehouse</dt><dd>{org.warehouseAddress ?? "—"}{org.warehouseDistrict ? `, ${org.warehouseDistrict}` : ""}</dd></>}
+              <dt>Agreement</dt><dd>{org.agreementAcceptedAt ? `Accepted ${fmtDateTime(org.agreementAcceptedAt)} (${org.agreementVersion})` : "—"}</dd>
               <dt>Applied</dt><dd>{fmtDateTime(org.createdAt)}</dd>
               {org.statusReason && <><dt>Last reason</dt><dd>{org.statusReason}</dd></>}
             </dl>

@@ -5,6 +5,8 @@
 import { and, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { auditLogs, authTokens, emailOutbox, organizations, rateLimits, sellerProfiles, sessions, shopHandleAliases, shops, userRoles, users } from "../db/schema";
+import { bankAccounts } from "../db/schema/finance";
+import { sealAccountNumber } from "../finance/bank-number";
 import { emailProvider } from "../env";
 import { decrypt, dummyHash, encrypt, hashPassword, needsRehash, randomToken, sha256, verifyPassword } from "../lib/crypto";
 import { sendEmail } from "../lib/email";
@@ -154,9 +156,16 @@ export async function invalidateAllSessions(db: Db, userId: string) {
 
 // ---------------------------------------------------------------- seller registration
 
+/** Bank details given at sign-up, cleaned, with the account number sealed like every other saved account. */
+export function signupBank(b: { bankName: string; branchName: string; accountName: string; accountNumber: string }) {
+  return { bankName: b.bankName.trim(), branchName: b.branchName.trim(), accountName: b.accountName.trim(), accountNumber: sealAccountNumber(b.accountNumber.replace(/\s+/g, "")) };
+}
+
 export type SellerSignup = {
   fullName: string; email: string; phone: string; password: string;
   shopName: string; handle?: string; district?: string; acceptTerms: boolean;
+  nic?: string; address?: string; sellChannels?: string[];
+  bank?: { bankName: string; branchName: string; accountName: string; accountNumber: string };
 };
 
 export const RESERVED_HANDLES = new Set([
@@ -219,8 +228,9 @@ export async function registerSeller(db: Db, input: SellerSignup, ctx: Ctx, opts
   for (let attempt = 0; ; attempt++) try {
     const out = await db.transaction(async (tx) => {
       const [u] = await tx.insert(users).values({ email, passwordHash, fullName: input.fullName.trim(), phone: normalizePhone(input.phone), status: "pending_verification" }).returning({ id: users.id });
-      await tx.insert(sellerProfiles).values({ userId: u.id, district: input.district ?? null, termsAcceptedAt: now, termsVersion: TERMS_VERSION });
+      await tx.insert(sellerProfiles).values({ userId: u.id, district: input.district ?? null, nic: input.nic ?? null, address: input.address?.trim() || null, sellChannels: input.sellChannels ?? [], termsAcceptedAt: now, termsVersion: TERMS_VERSION });
       const [s] = await tx.insert(shops).values({ ownerUserId: u.id, name: input.shopName.trim(), handle, status: opts.autoApprove ? "approved" : "pending_approval" }).returning({ id: shops.id });
+      if (input.bank) await tx.insert(bankAccounts).values({ ownerType: "shop", ownerId: s.id, ...signupBank(input.bank), updatedBy: u.id });
       await tx.insert(userRoles).values({ userId: u.id, role: "seller", shopId: s.id });
       return { userId: u.id, shopId: s.id };
     });

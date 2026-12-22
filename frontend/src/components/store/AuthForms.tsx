@@ -5,11 +5,11 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import Logo from "@/components/ui/Logo";
 import { ArrowRight, Icon } from "@/components/ui/Icons";
 import {
-  changePasswordAction, previewHandleAction, forgotPasswordAction, verifyEmailAction, registerSellerAction, resendVerificationAction, resetPasswordAction, signInAction, verifyMfaAction,
+  changePasswordAction, forgotPasswordAction, verifyEmailAction, registerSellerAction, resendVerificationAction, resetPasswordAction, signInAction, verifyMfaAction,
   type FormState,
 } from "@/server/auth/actions";
-import { DISTRICTS, emailSchema, passwordSchema, phoneSchema, slugifyHandle } from "@/server/auth/validation";
-import { site, type AuthScene } from "@/config/site";
+import { bankSchema, DISTRICTS, emailSchema, nicSchema, passwordSchema, phoneSchema, SELL_CHANNELS } from "@/server/auth/validation";
+import type { AuthScene } from "@/config/site";
 import AuthArt from "./AuthArt";
 import PasswordInput from "./PasswordInput";
 
@@ -124,14 +124,35 @@ export function SignIn({ next, notice, initialError, googleEnabled }: { next?: s
   );
 }
 
-const STEP_OF: Record<string, number> = { fullName: 0, email: 0, phone: 0, password: 0, shopName: 1, handle: 1, district: 1, acceptTerms: 2 };
+const STEP_OF: Record<string, number> = { fullName: 0, email: 0, phone: 0, nic: 0, password: 0, shopName: 1, handle: 1, district: 1, address: 1, sellChannels: 1, bankName: 2, branchName: 2, accountName: 2, accountNumber: 2, acceptTerms: 3 };
+const STEPS = ["You", "Shop", "Bank", "Confirm"] as const;
+const CHANNEL_ICON: Record<(typeof SELL_CHANNELS)[number], string> = { Facebook: "facebook", WhatsApp: "phone", TikTok: "sparkle", Instagram: "camera", Website: "globe", OnlineXco: "store" };
+const BANKS = ["Bank of Ceylon", "People's Bank", "Commercial Bank", "Hatton National Bank", "Sampath Bank", "Seylan Bank", "National Savings Bank", "Nations Trust Bank", "DFCC Bank", "NDB Bank", "Pan Asia Bank", "Union Bank", "Amana Bank", "Cargills Bank", "HSBC", "Standard Chartered"];
+
+/** Bank details fields, shared by the reseller and supplier sign-ups. */
+export function BankFields({ prefix, v, errs, set }: { prefix: string; v?: Record<string, string>; errs: Record<string, string>; set?: (k: "bankName" | "branchName" | "accountName" | "accountNumber") => (e: React.ChangeEvent<HTMLInputElement>) => void }) {
+  const ctl = (k: "bankName" | "branchName" | "accountName" | "accountNumber") => (set ? { value: v?.[k] ?? "", onChange: set(k) } : { defaultValue: v?.[k] ?? "" });
+  return (
+    <>
+      <datalist id={`${prefix}-banks`}>{BANKS.map((b) => <option key={b} value={b} />)}</datalist>
+      <div className="au-two">
+        <Field id={`${prefix}-bank`} label="Bank" error={errs.bankName}><input id={`${prefix}-bank`} name="bankName" list={`${prefix}-banks`} placeholder="e.g. Commercial Bank" {...ctl("bankName")} aria-invalid={!!errs.bankName} /></Field>
+        <Field id={`${prefix}-branch`} label="Branch" error={errs.branchName}><input id={`${prefix}-branch`} name="branchName" placeholder="e.g. Kandy" {...ctl("branchName")} aria-invalid={!!errs.branchName} /></Field>
+      </div>
+      <Field id={`${prefix}-accname`} label="Account holder's name" error={errs.accountName}><input id={`${prefix}-accname`} name="accountName" autoComplete="off" {...ctl("accountName")} aria-invalid={!!errs.accountName} /></Field>
+      <Field id={`${prefix}-accno`} label="Account number" error={errs.accountNumber}><input id={`${prefix}-accno`} name="accountNumber" inputMode="numeric" autoComplete="off" {...ctl("accountNumber")} aria-invalid={!!errs.accountNumber} /></Field>
+      <p className="au-note"><Icon id="shield" size={14} /> Your account number is stored encrypted. Only Gloma Online finance staff can see it, to pay you.</p>
+    </>
+  );
+}
 
 export function CreateShop() {
   const [state, action, pending] = useActionState(registerSellerAction, empty);
   const [step, setStep] = useState(0);
-  const [v, setV] = useState({ fullName: "", email: "", phone: "", password: "", shopName: "", handle: "", district: "" });
+  const [v, setV] = useState({ fullName: "", email: "", phone: "", nic: "", password: "", shopName: "", district: "", address: "", bankName: "", branchName: "", accountName: "", accountNumber: "" });
+  const [channels, setChannels] = useState<string[]>([]);
+  const [bankLater, setBankLater] = useState(false);
   const [local, setLocal] = useState<Record<string, string>>({});
-  const [linkBusy, setLinkBusy] = useState(false);
   const errs = { ...(state.fields ?? {}), ...local };
   const top = useRef<HTMLDivElement>(null);
 
@@ -142,73 +163,81 @@ export function CreateShop() {
     if (state.values) setV((o) => ({ ...o, ...state.values }));
   }, [state]);
 
-  const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+  const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const val = e.target.value;
     setV((o) => ({ ...o, [k]: val }));
     setLocal((o) => { const n = { ...o }; delete n[k]; return n; });
   };
+  const toggle = (c: string) => { setChannels((o) => (o.includes(c) ? o.filter((x) => x !== c) : [...o, c])); setLocal((o) => { const n = { ...o }; delete n.sellChannels; return n; }); };
 
-  // The shop link is made from the name on the server; show the one it would give (debounced).
-  useEffect(() => {
-    if (step !== 1) return;
-    const name = v.shopName.trim();
-    if (name.length < 3) { setV((o) => ({ ...o, handle: "" })); return; }
-    setLinkBusy(true);
-    const t = setTimeout(() => {
-      previewHandleAction(name).then((r) => setV((o) => ({ ...o, handle: "handle" in r ? r.handle : slugifyHandle(name) }))).catch(() => {}).finally(() => setLinkBusy(false));
-    }, 350);
-    return () => clearTimeout(t);
-  }, [v.shopName, step]);
-
-  const go = (n: number) => { setStep(n); top.current?.scrollIntoView({ block: "start" }); };
-
-  const next0 = () => {
+  const go = (n: number) => { setStep(n); top.current?.scrollIntoView({ block: "start", behavior: "smooth" }); };
+  const check = (n: number) => {
     const e: Record<string, string> = {};
-    if (v.fullName.trim().length < 2) e.fullName = "Enter your name.";
-    const em = emailSchema.safeParse(v.email); if (!em.success) e.email = em.error.issues[0].message;
-    const ph = phoneSchema.safeParse(v.phone); if (!ph.success) e.phone = ph.error.issues[0].message;
-    const pw = passwordSchema.safeParse(v.password); if (!pw.success) e.password = pw.error.issues[0].message;
-    setLocal(e); if (!Object.keys(e).length) go(1);
+    if (n === 0) {
+      if (v.fullName.trim().length < 2) e.fullName = "Enter your name.";
+      const em = emailSchema.safeParse(v.email); if (!em.success) e.email = em.error.issues[0].message;
+      const ph = phoneSchema.safeParse(v.phone); if (!ph.success) e.phone = ph.error.issues[0].message;
+      const ni = nicSchema.safeParse(v.nic); if (!ni.success) e.nic = ni.error.issues[0].message;
+      const pw = passwordSchema.safeParse(v.password); if (!pw.success) e.password = pw.error.issues[0].message;
+    } else if (n === 1) {
+      if (v.shopName.trim().length < 3) e.shopName = "Shop names need at least 3 characters.";
+      if (!v.district) e.district = "Choose your district.";
+      if (v.address.trim().length < 5) e.address = "Enter your address.";
+      if (!channels.length) e.sellChannels = "Pick at least one place you will sell.";
+    } else if (n === 2 && !bankLater) {
+      const b = bankSchema.safeParse(v);
+      if (!b.success) for (const i of b.error.issues) e[String(i.path[0])] ??= i.message;
+    }
+    setLocal(e); if (!Object.keys(e).length) go(n + 1);
   };
-  const next1 = () => {
-    const e: Record<string, string> = {};
-    if (v.shopName.trim().length < 3) e.shopName = "Shop names need at least 3 characters.";
-    if (!v.district) e.district = "Choose your district.";
-    setLocal(e); if (!Object.keys(e).length) go(2);
-  };
+  const nav = (n: number, label = "Continue") => (
+    <div className="au-nav">
+      {n > 0 && <button className="s-btn s-btn--line" type="button" onClick={() => go(n - 1)}>Back</button>}
+      <button className="s-btn s-btn--ink" type="button" onClick={() => check(n)}>{label} <ArrowRight size={16} /></button>
+    </div>
+  );
 
   return (
     <div className="s-auth__box" ref={top}>
-      <ol className="au-steps" aria-label={`Step ${step + 1} of 3`}>
-        {(["You", "Your shop", "Confirm"] as const).map((t, i) => (
+      <ol className="au-steps au-steps--4" aria-label={`Step ${step + 1} of ${STEPS.length}`}>
+        {STEPS.map((t, i) => (
           <li key={t} data-state={i < step ? "done" : i === step ? "now" : "next"} aria-current={i === step ? "step" : undefined}>
-            <span>{i < step ? <Icon id="check" size={14} /> : i + 1}</span>{t}
+            <span>{i < step ? <Icon id="check" size={14} /> : i + 1}</span><em>{t}</em>
           </li>
         ))}
       </ol>
-      <form className="s-form" action={action} noValidate onSubmit={(e) => { if (step < 2) { e.preventDefault(); if (step === 0) next0(); else next1(); } }}>
-        <div className="au-step" style={{ display: step === 0 ? "grid" : "none" }}>
+      <form className="s-form" action={action} noValidate onSubmit={(e) => { if (step < 3) { e.preventDefault(); check(step); } }}>
+        <div className="au-step" hidden={step !== 0}>
           <span className="au-ic" aria-hidden="true"><Icon id="user" size={22} /></span>
           <h1>Create your own shop</h1>
-          <p>No stock to buy. Pick products, share them, and earn from each sale. Reseller shops need Gloma Online approval before you can sign in.</p>
-          <Field id="cs-name" label="Your name" error={errs.fullName}><input id="cs-name" name="fullName" autoComplete="name" value={v.fullName} onChange={set("fullName")} aria-invalid={!!errs.fullName} /></Field>
-          <Field id="cs-email" label="Email" error={errs.email} hint="We send a link to confirm it."><input id="cs-email" name="email" type="email" autoComplete="email" value={v.email} onChange={set("email")} aria-invalid={!!errs.email} /></Field>
-          <Field id="cs-phone" label="Mobile number" error={errs.phone}><input id="cs-phone" name="phone" inputMode="tel" autoComplete="tel" placeholder="07X XXX XXXX" value={v.phone} onChange={set("phone")} aria-invalid={!!errs.phone} /></Field>
+          <p>No stock to buy. Pick products, share them, and earn from each sale.</p>
+          <Field id="cs-name" label="Your full name" error={errs.fullName} hint="As on your NIC."><input id="cs-name" name="fullName" autoComplete="name" value={v.fullName} onChange={set("fullName")} aria-invalid={!!errs.fullName} /></Field>
+          <div className="au-two">
+            <Field id="cs-phone" label="Mobile number" error={errs.phone}><input id="cs-phone" name="phone" inputMode="tel" autoComplete="tel" placeholder="07X XXX XXXX" value={v.phone} onChange={set("phone")} aria-invalid={!!errs.phone} /></Field>
+            <Field id="cs-nic" label="NIC number" error={errs.nic}><input id="cs-nic" name="nic" autoComplete="off" placeholder="200012345678" value={v.nic} onChange={set("nic")} aria-invalid={!!errs.nic} /></Field>
+          </div>
+          <Field id="cs-email" label="Email" error={errs.email} hint="We send a link to confirm it."><input id="cs-email" name="email" type="email" autoComplete="email" placeholder="you@example.com" value={v.email} onChange={set("email")} aria-invalid={!!errs.email} /></Field>
           <div className="s-field"><label htmlFor="cs-pw">Password</label><PasswordInput meter id="cs-pw" name="password" autoComplete="new-password" value={v.password} onChange={set("password")} aria-invalid={!!errs.password} />{errs.password ? <span className="s-field__err" role="alert">{errs.password}</span> : <span className="s-field__hint">At least 10 characters, with a number or symbol.</span>}</div>
-          <button className="s-btn s-btn--ink s-btn--block" type="button" onClick={next0}>Continue <ArrowRight size={16} /></button>
+          {nav(0)}
         </div>
 
-        <div className="au-step" style={{ display: step === 1 ? "grid" : "none" }}>
+        <div className="au-step" hidden={step !== 1}>
           <span className="au-ic" aria-hidden="true"><Icon id="store" size={22} /></span>
-          <h1>Name your shop</h1>
-          <p>Customers see this name. We make your shop link from it.</p>
+          <h1>About your shop</h1>
+          <p>Customers see your shop name.</p>
           <Field id="cs-shop" label="Shop name" error={errs.shopName}><input id="cs-shop" name="shopName" value={v.shopName} onChange={set("shopName")} placeholder="e.g. Nadee Online Mart" aria-invalid={!!errs.shopName} /></Field>
-          <div className="s-linkprev cs-link" aria-live="polite">
-            <Icon id="link" size={16} />
-            <span><small>Your shop link</small><b>{site.url.replace(/^https?:\/\//, "")}/s/{v.handle || "your-shop-name"}</b></span>
-            {linkBusy && <i className="cs-link__busy" aria-hidden="true" />}
-          </div>
-          <p className="cs-link__note"><Icon id="shield" size={14} /> Made from your shop name, so it is always clean and safe. If the name is taken we add a number. If you rename your shop later, the link follows and old links still work.</p>
+          <fieldset className="au-chips" aria-invalid={!!errs.sellChannels}>
+            <legend>Where will you sell?</legend>
+            <div>
+              {SELL_CHANNELS.map((c) => (
+                <label key={c} data-on={channels.includes(c)}>
+                  <input type="checkbox" name="sellChannels" value={c} checked={channels.includes(c)} onChange={() => toggle(c)} />
+                  <Icon id={CHANNEL_ICON[c]} size={16} />{c}
+                </label>
+              ))}
+            </div>
+            {errs.sellChannels && <span className="s-field__err" role="alert">{errs.sellChannels}</span>}
+          </fieldset>
           <div className="s-field">
             <label htmlFor="cs-district">District</label>
             <select id="cs-district" name="district" value={v.district} onChange={set("district")} aria-invalid={!!errs.district}>
@@ -217,22 +246,40 @@ export function CreateShop() {
             </select>
             {errs.district && <span className="s-field__err" role="alert">{errs.district}</span>}
           </div>
-          <div style={{ display: "flex", gap: ".6rem" }}>
-            <button className="s-btn s-btn--line" type="button" onClick={() => go(0)}>Back</button>
-            <button className="s-btn s-btn--ink" type="button" style={{ flex: 1 }} onClick={next1}>Continue</button>
-          </div>
+          <Field id="cs-addr" label="Your address" error={errs.address}><input id="cs-addr" name="address" autoComplete="street-address" placeholder="No, street, city" value={v.address} onChange={set("address")} aria-invalid={!!errs.address} /></Field>
+          {nav(1)}
         </div>
 
-        <div className="au-step" style={{ display: step === 2 ? "grid" : "none" }}>
+        <div className="au-step" hidden={step !== 2}>
+          <span className="au-ic" aria-hidden="true"><Icon id="wallet" size={22} /></span>
+          <h1>Getting paid</h1>
+          <p>Your earnings are paid to this account when you withdraw.</p>
+          {bankLater ? (
+            <p className="au-later"><Icon id="clock" size={16} /> You can add your bank account later from <b>My shop → Earnings</b>, before your first withdrawal.</p>
+          ) : (
+            <BankFields prefix="cs" v={v} errs={errs} set={set} />
+          )}
+          <label className="s-check au-skip">
+            <input type="checkbox" checked={bankLater} onChange={(e) => { setBankLater(e.target.checked); setLocal({}); }} />
+            <span>I'll add my bank account later</span>
+          </label>
+          {bankLater && ["bankName", "branchName", "accountName", "accountNumber"].map((k) => <input key={k} type="hidden" name={k} value="" />)}
+          {nav(2)}
+        </div>
+
+        <div className="au-step" hidden={step !== 3}>
           <span className="au-ic" aria-hidden="true"><Icon id="check" size={22} /></span>
           <h1>Check and create</h1>
+          <p>Gloma Online checks new shops before they open. We email you when yours is approved.</p>
           <dl className="s-review">
             <div><dt>Name</dt><dd>{v.fullName}</dd></div>
-            <div><dt>Email</dt><dd>{v.email}</dd></div>
             <div><dt>Mobile</dt><dd>{v.phone}</dd></div>
+            <div><dt>Email</dt><dd>{v.email}</dd></div>
+            <div><dt>NIC</dt><dd>{v.nic.toUpperCase()}</dd></div>
             <div><dt>Shop</dt><dd>{v.shopName}</dd></div>
-            <div><dt>Link</dt><dd className="mono">/s/{v.handle}</dd></div>
+            <div><dt>Sells on</dt><dd>{channels.join(", ")}</dd></div>
             <div><dt>District</dt><dd>{v.district}</dd></div>
+            <div><dt>Bank</dt><dd>{bankLater || !v.accountNumber ? "Add later" : `${v.bankName} ••••${v.accountNumber.replace(/\s+/g, "").slice(-4)}`}</dd></div>
           </dl>
           <label className="s-check">
             <input type="checkbox" name="acceptTerms" aria-invalid={!!errs.acceptTerms} />
@@ -240,9 +287,9 @@ export function CreateShop() {
           </label>
           {errs.acceptTerms && <Alert>{errs.acceptTerms}</Alert>}
           {state.error && <Alert>{state.error}</Alert>}
-          <div style={{ display: "flex", gap: ".6rem" }}>
-            <button className="s-btn s-btn--line" type="button" onClick={() => go(1)}>Back</button>
-            <button className="s-btn s-btn--ink" type="submit" style={{ flex: 1 }} disabled={pending} aria-busy={pending}>{pending ? <><span className="si-spin" aria-hidden="true" /> Creating…</> : <>Create my shop <ArrowRight size={16} /></>}</button>
+          <div className="au-nav">
+            <button className="s-btn s-btn--line" type="button" onClick={() => go(2)}>Back</button>
+            <button className="s-btn s-btn--ink" type="submit" disabled={pending} aria-busy={pending}>{pending ? <><span className="si-spin" aria-hidden="true" /> Creating…</> : <>Create my shop <ArrowRight size={16} /></>}</button>
           </div>
         </div>
       </form>

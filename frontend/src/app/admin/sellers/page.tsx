@@ -23,7 +23,9 @@ export default async function Sellers({ searchParams }: { searchParams: Promise<
           <tbody>{rows.map((s) => (
             <tr key={s.id}>
               <td><b>{s.name}</b><br /><span className="mono" style={{ color: "var(--muted)" }}>/s/{s.handle}</span></td>
-              <td>{s.owner}<br /><span style={{ color: "var(--muted)" }}>{s.email}</span></td>
+              <td>{s.owner}<br /><span style={{ color: "var(--muted)" }}>{s.email}{s.phone ? ` · ${s.phone}` : ""}</span>
+                {(s.nic || s.district) && <><br /><span style={{ color: "var(--muted)", fontSize: ".82rem" }}>{[s.nic && `NIC ${s.nic}`, s.district].filter(Boolean).join(" · ")}</span></>}
+                {s.channels && s.channels.length > 0 && <><br /><span style={{ color: "var(--muted)", fontSize: ".82rem" }}>Sells on {s.channels.join(", ")}</span></>}</td>
               <td><Status value={s.status} /></td>
               <td style={{ whiteSpace: "nowrap" }}>{fmtDate(s.createdAt)}</td>
               <td style={{ minWidth: "14rem" }}>
