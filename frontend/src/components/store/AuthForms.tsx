@@ -11,12 +11,16 @@ import {
 import { DISTRICTS, emailSchema, passwordSchema, phoneSchema, slugifyHandle } from "@/server/auth/validation";
 import { site, type AuthScene } from "@/config/site";
 import AuthArt from "./AuthArt";
+import PasswordInput from "./PasswordInput";
 
 export function AuthShell({ title, points, scene, children }: { title: string; points: string[]; scene?: AuthScene; children: React.ReactNode }) {
   return (
     <div className="s-auth">
       <AuthArt title={title} points={points} scene={scene} />
-      <main id="main" className="s-auth__panel">{children}</main>
+      <main id="main" className="s-auth__panel">
+        <Link href="/" className="si-back" aria-label="Back to Gloma Online" title="Back to Gloma Online"><Icon id="arrowLeft" size={20} /></Link>
+        {children}
+      </main>
     </div>
   );
 }
@@ -60,7 +64,6 @@ export function SignIn({ next, notice, initialError, googleEnabled }: { next?: s
   const onKey = (e: React.KeyboardEvent<HTMLInputElement>) => setCaps(e.getModifierState?.("CapsLock") ?? false);
   return (
     <div className="s-auth__box si">
-      <Link href="/" className="si-back" aria-label="Back to Gloma Online" title="Back to Gloma Online"><Icon id="arrowLeft" size={20} /></Link>
       <div className="si-card">
         <header className="si-head">
           <span className="si-wave" aria-hidden="true">👋</span>
@@ -176,21 +179,28 @@ export function CreateShop() {
 
   return (
     <div className="s-auth__box" ref={top}>
-      <div className="s-progress" aria-hidden="true">{[0, 1, 2].map((i) => <span key={i} data-on={i <= step} />)}</div>
-      <p className="s-label">Step {step + 1} of 3</p>
+      <ol className="au-steps" aria-label={`Step ${step + 1} of 3`}>
+        {(["You", "Your shop", "Confirm"] as const).map((t, i) => (
+          <li key={t} data-state={i < step ? "done" : i === step ? "now" : "next"} aria-current={i === step ? "step" : undefined}>
+            <span>{i < step ? <Icon id="check" size={14} /> : i + 1}</span>{t}
+          </li>
+        ))}
+      </ol>
       <form className="s-form" action={action} noValidate onSubmit={(e) => { if (step < 2) { e.preventDefault(); if (step === 0) next0(); else next1(); } }}>
-        <div style={{ display: step === 0 ? "grid" : "none", gap: "1rem" }}>
-          <h1 style={{ marginTop: ".4rem" }}>Create your own shop</h1>
+        <div className="au-step" style={{ display: step === 0 ? "grid" : "none" }}>
+          <span className="au-ic" aria-hidden="true"><Icon id="user" size={22} /></span>
+          <h1>Create your own shop</h1>
           <p>No stock to buy. Pick products, share them, and earn from each sale. Reseller shops need Gloma Online approval before you can sign in.</p>
           <Field id="cs-name" label="Your name" error={errs.fullName}><input id="cs-name" name="fullName" autoComplete="name" value={v.fullName} onChange={set("fullName")} aria-invalid={!!errs.fullName} /></Field>
           <Field id="cs-email" label="Email" error={errs.email} hint="We send a link to confirm it."><input id="cs-email" name="email" type="email" autoComplete="email" value={v.email} onChange={set("email")} aria-invalid={!!errs.email} /></Field>
           <Field id="cs-phone" label="Mobile number" error={errs.phone}><input id="cs-phone" name="phone" inputMode="tel" autoComplete="tel" placeholder="07X XXX XXXX" value={v.phone} onChange={set("phone")} aria-invalid={!!errs.phone} /></Field>
-          <Field id="cs-pw" label="Password" error={errs.password} hint="At least 10 characters, with a number or symbol."><input id="cs-pw" name="password" type="password" autoComplete="new-password" value={v.password} onChange={set("password")} aria-invalid={!!errs.password} /></Field>
+          <div className="s-field"><label htmlFor="cs-pw">Password</label><PasswordInput meter id="cs-pw" name="password" autoComplete="new-password" value={v.password} onChange={set("password")} aria-invalid={!!errs.password} />{errs.password ? <span className="s-field__err" role="alert">{errs.password}</span> : <span className="s-field__hint">At least 10 characters, with a number or symbol.</span>}</div>
           <button className="s-btn s-btn--ink s-btn--block" type="button" onClick={next0}>Continue <ArrowRight size={16} /></button>
         </div>
 
-        <div style={{ display: step === 1 ? "grid" : "none", gap: "1rem" }}>
-          <h1 style={{ marginTop: ".4rem" }}>Name your shop</h1>
+        <div className="au-step" style={{ display: step === 1 ? "grid" : "none" }}>
+          <span className="au-ic" aria-hidden="true"><Icon id="store" size={22} /></span>
+          <h1>Name your shop</h1>
           <p>Customers see this name. We make your shop link from it.</p>
           <Field id="cs-shop" label="Shop name" error={errs.shopName}><input id="cs-shop" name="shopName" value={v.shopName} onChange={set("shopName")} placeholder="e.g. Nadee Online Mart" aria-invalid={!!errs.shopName} /></Field>
           <div className="s-linkprev cs-link" aria-live="polite">
@@ -213,8 +223,9 @@ export function CreateShop() {
           </div>
         </div>
 
-        <div style={{ display: step === 2 ? "grid" : "none", gap: "1rem" }}>
-          <h1 style={{ marginTop: ".4rem" }}>Check and create</h1>
+        <div className="au-step" style={{ display: step === 2 ? "grid" : "none" }}>
+          <span className="au-ic" aria-hidden="true"><Icon id="check" size={22} /></span>
+          <h1>Check and create</h1>
           <dl className="s-review">
             <div><dt>Name</dt><dd>{v.fullName}</dd></div>
             <div><dt>Email</dt><dd>{v.email}</dd></div>
@@ -231,7 +242,7 @@ export function CreateShop() {
           {state.error && <Alert>{state.error}</Alert>}
           <div style={{ display: "flex", gap: ".6rem" }}>
             <button className="s-btn s-btn--line" type="button" onClick={() => go(1)}>Back</button>
-            <button className="s-btn s-btn--ink" type="submit" style={{ flex: 1 }} disabled={pending} aria-busy={pending}>{pending ? "Creating…" : "Create my shop"}</button>
+            <button className="s-btn s-btn--ink" type="submit" style={{ flex: 1 }} disabled={pending} aria-busy={pending}>{pending ? <><span className="si-spin" aria-hidden="true" /> Creating…</> : <>Create my shop <ArrowRight size={16} /></>}</button>
           </div>
         </div>
       </form>
@@ -255,18 +266,18 @@ export function ForgotPassword() {
   const [state, action, pending] = useActionState(forgotPasswordAction, empty);
   return (
     <div className="s-auth__box">
-      <p className="s-label">Account help</p>
-      <h1 style={{ marginTop: ".4rem" }}>Reset your password</h1>
+      <span className="au-ic" aria-hidden="true"><Icon id="shield" size={22} /></span>
+      <h1>Forgot your password?</h1>
       {state.done ? (
         <Alert tone="ok">If an account uses that email, we have sent a reset link. It works for one hour.</Alert>
       ) : (
         <form className="s-form" action={action} noValidate>
           <p>Enter your account email. We will send you a link to choose a new password.</p>
-          <Field id="fp-email" label="Email" error={state.fields?.email}><input id="fp-email" name="email" type="email" autoComplete="email" /></Field>
+          <Field id="fp-email" label="Email" error={state.fields?.email}><input id="fp-email" name="email" type="email" autoComplete="email" placeholder="you@example.com" /></Field>
           <Submit pending={pending}>Send reset link</Submit>
         </form>
       )}
-      <p className="s-auth__alt"><Link href="/signin">Back to sign in</Link></p>
+      <p className="s-auth__alt">Remembered it? <Link href="/signin">Back to sign in</Link></p>
     </div>
   );
 }
@@ -276,12 +287,12 @@ export function ResetPassword({ token }: { token: string }) {
   const f = state.fields ?? {};
   return (
     <div className="s-auth__box">
-      <p className="s-label">Account help</p>
-      <h1 style={{ marginTop: ".4rem" }}>Choose a new password</h1>
+      <span className="au-ic" aria-hidden="true"><Icon id="shield" size={22} /></span>
+      <h1>Choose a new password</h1>
       <form className="s-form" action={action} noValidate>
         <input type="hidden" name="token" value={token} />
-        <Field id="rp-pw" label="New password" error={f.password} hint="At least 10 characters, with a number or symbol."><input id="rp-pw" name="password" type="password" autoComplete="new-password" /></Field>
-        <Field id="rp-confirm" label="Type it again" error={f.confirm}><input id="rp-confirm" name="confirm" type="password" autoComplete="new-password" /></Field>
+        <div className="s-field"><label htmlFor="rp-pw">New password</label><PasswordInput meter id="rp-pw" name="password" autoComplete="new-password" />{f.password ? <span className="s-field__err" role="alert">{f.password}</span> : <span className="s-field__hint">At least 10 characters, with a number or symbol.</span>}</div>
+        <div className="s-field"><label htmlFor="rp-confirm">Type it again</label><PasswordInput id="rp-confirm" name="confirm" autoComplete="new-password" />{f.confirm && <span className="s-field__err" role="alert">{f.confirm}</span>}</div>
         {state.error && <Alert>{state.error} <Link href="/forgot-password">Get a new link</Link></Alert>}
         <Submit pending={pending}>Save password</Submit>
         <p style={{ fontSize: ".85rem", color: "var(--muted)" }}>This signs you out on every device.</p>
@@ -300,8 +311,8 @@ export function ChangePassword({ forced }: { forced: boolean }) {
       <h1 style={{ marginTop: ".4rem" }}>{forced ? "Choose your own password" : "Change your password"}</h1>
       {forced && <p>You signed in with a temporary password from Gloma Online. Choose a password only you know to continue.</p>}
       <form className="s-form" action={action} noValidate>
-        <Field id="cp-pw" label="New password" error={f.password} hint="At least 10 characters, with a number or symbol."><input id="cp-pw" name="password" type="password" autoComplete="new-password" /></Field>
-        <Field id="cp-confirm" label="Type it again" error={f.confirm}><input id="cp-confirm" name="confirm" type="password" autoComplete="new-password" /></Field>
+        <div className="s-field"><label htmlFor="cp-pw">New password</label><PasswordInput meter id="cp-pw" name="password" autoComplete="new-password" />{f.password ? <span className="s-field__err" role="alert">{f.password}</span> : <span className="s-field__hint">At least 10 characters, with a number or symbol.</span>}</div>
+        <div className="s-field"><label htmlFor="cp-confirm">Type it again</label><PasswordInput id="cp-confirm" name="confirm" autoComplete="new-password" />{f.confirm && <span className="s-field__err" role="alert">{f.confirm}</span>}</div>
         {state.error && <Alert>{state.error}</Alert>}
         <Submit pending={pending}>Save password</Submit>
         <p style={{ fontSize: ".85rem", color: "var(--muted)" }}>This signs you out on your other devices.</p>
