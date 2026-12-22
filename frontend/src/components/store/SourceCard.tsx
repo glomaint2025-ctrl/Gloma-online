@@ -1,5 +1,6 @@
 import Link from "next/link";
 import ListingDialog from "@/components/seller/ListingDialog";
+import ShareTools from "@/components/seller/ShareTools";
 import { dialogProduct } from "@/components/seller/dialog-product";
 import { Icon } from "@/components/ui/Icons";
 import { hasCataloguePage, type DiscoverItem } from "@/server/marketplace/service";
@@ -8,7 +9,9 @@ import { rs } from "@/store/item";
 const money = (cents: number | null) => (cents === null ? "—" : rs(cents / 100));
 
 /** One product a reseller can pick: photo, what they pay, what it sells for and what they keep. `shop` is null for staff. */
-export default function SourceCard({ p, shop, showSupplier, priority }: { p: DiscoverItem; shop: { id: string; handle: string } | null; showSupplier: boolean; priority: boolean }) {
+export type SourcePost = { name: string; url: string; price: string; description: string };
+
+export default function SourceCard({ p, shop, showSupplier, priority, post }: { p: DiscoverItem; shop: { id: string; handle: string } | null; showSupplier: boolean; priority: boolean; post?: SourcePost }) {
   const cover = p.images[0];
   const href = hasCataloguePage(p) ? `/shop/${p.slug}` : null;
   const second = p.images[1];
@@ -33,7 +36,8 @@ export default function SourceCard({ p, shop, showSupplier, priority }: { p: Dis
           <div className="sc__earn"><dt>You earn</dt><dd>{money(p.profitCents)}</dd></div>
         </dl>
         <div className="sc__foot">
-          {p.inShop && href ? <Link className="s-btn s-btn--line s-btn--sm" href={href}><Icon id="share" size={15} /> Share</Link>
+          {p.inShop && post ? <ShareTools name={post.name} url={post.url} price={post.price} text={`${post.name}: ${post.price}`} description={post.description} photos={p.images.map((i) => `/media/products/${i.id}`)} label="Post and sell" line />
+            : p.inShop && href ? <Link className="s-btn s-btn--line s-btn--sm" href={href}><Icon id="share" size={15} /> Share</Link>
             : p.inShop ? <Link className="s-btn s-btn--line s-btn--sm" href="/seller/products">My products</Link>
               : p.smartFromCents === null ? <span className="sc__soon">Price coming soon</span>
                 : shop ? <ListingDialog mode="add" shopId={shop.id} handle={shop.handle} product={dialogProduct(p)} label="Add to my shop" /> : null}

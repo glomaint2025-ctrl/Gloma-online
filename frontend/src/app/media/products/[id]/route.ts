@@ -27,7 +27,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       // Approved photos never change under the same id (new photos get new ids), so they can be cached for long.
       "Cache-Control": img.isPublic ? "public, max-age=86400, stale-while-revalidate=604800" : "private, max-age=300",
       "X-Content-Type-Options": "nosniff",
-      ...(download ? { "Content-Disposition": `attachment; filename="smarttime-${id.slice(0, 8)}.webp"` } : {}),
+      ...(download ? { "Content-Disposition": `attachment; filename="gloma-${id.slice(0, 8)}.webp"` } : {}),
     },
   });
 }

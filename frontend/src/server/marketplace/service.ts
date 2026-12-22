@@ -9,7 +9,7 @@
 import { and, asc, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import type { Db } from "../db/open";
 import {
-  categories, inventoryBalances, listingPrices, organizations, productImages, products, productVariants, shopListings, shops, warehouses,
+  categories, inventoryBalances, listingPrices, organizations, productImages, products, productVariants, shopListings, shopSavedSuppliers, shops, warehouses,
 } from "../db/schema";
 import { audit, type Ctx } from "../auth/service";
 import { BusinessError, type Actor } from "../auth/actor";
@@ -332,4 +332,29 @@ export async function marketplaceCatalogue(db: Db, f: { slug?: string; search?: 
     const variants = p.variants.filter(hasRetail);
     return variants.length ? [{ ...p, variants }] : [];
   });
+}
+
+/* ---------- Saved suppliers (a reseller's bookmarks on the catalogue) ---------- */
+
+export async function savedSuppliers(db: Db, actor: Actor, shopId: string): Promise<string[]> {
+  await shopFor(db, actor, shopId, "seller.access");
+  const rows = await db.select({ id: shopSavedSuppliers.organizationId }).from(shopSavedSuppliers)
+    .where(eq(shopSavedSuppliers.shopId, shopId)).orderBy(asc(shopSavedSuppliers.createdAt));
+  return rows.map((r) => r.id);
+}
+
+/** Saves or forgets a supplier for this shop. Only suppliers that exist can be saved. Returns whether it is now saved. */
+export async function setSavedSupplier(db: Db, actor: Actor, shopId: string, organizationId: string, save: boolean): Promise<boolean> {
+  await shopFor(db, actor, shopId, "seller.access");
+  if (!/^[0-9a-f-]{36}$/.test(organizationId)) throw new BusinessError("That supplier was not found.", "not_found");
+  if (!save) {
+    await db.delete(shopSavedSuppliers).where(and(eq(shopSavedSuppliers.shopId, shopId), eq(shopSavedSuppliers.organizationId, organizationId)));
+    return false;
+  }
+  const [org] = await db.select({ id: organizations.id }).from(organizations).where(eq(organizations.id, organizationId));
+  if (!org) throw new BusinessError("That supplier was not found.", "not_found");
+  const n = await db.select({ n: sql<number>`count(*)::int` }).from(shopSavedSuppliers).where(eq(shopSavedSuppliers.shopId, shopId));
+  if ((n[0]?.n ?? 0) >= 200) throw new BusinessError("You can save up to 200 suppliers.", "invalid");
+  await db.insert(shopSavedSuppliers).values({ shopId, organizationId }).onConflictDoNothing();
+  return true;
 }

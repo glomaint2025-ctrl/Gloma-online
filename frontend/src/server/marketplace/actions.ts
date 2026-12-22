@@ -104,3 +104,13 @@ export async function removeShopImageAction(_: FormState, fd: FormData): Promise
     refresh(String(fd.get("handle") ?? ""));
   });
 }
+
+/** Saves or forgets a supplier on the catalogue. Returns whether it is saved, or an error to show. */
+export async function saveSupplierAction(shopId: string, organizationId: string, save: boolean): Promise<{ saved?: boolean; error?: string }> {
+  const r = await attempt(async () => {
+    const saved = await svc.setSavedSupplier(await getDb(), await currentActor("seller.access"), String(shopId), String(organizationId), !!save);
+    return { done: true, code: saved ? "saved" : "forgotten" };
+  });
+  if (r.error) return { error: r.error };
+  return { saved: r.code === "saved" };
+}

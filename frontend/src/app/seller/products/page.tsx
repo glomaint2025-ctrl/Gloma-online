@@ -112,7 +112,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                     )}
                     <div className="lp-item__acts">
                       {p && m.visible && shop.status === "approved" && (
-                        <ShareTools name={name} url={url} text={`${name}: ${r(lead.priceCents)}`} description={m.listing.description || p.description} photos={p.images.map((i) => `/media/products/${i.id}`)} />
+                        <ShareTools name={name} url={url} price={lead.priceCents === null ? undefined : r(lead.priceCents)} text={`${name}: ${r(lead.priceCents)}`} description={m.listing.description || p.description} photos={p.images.map((i) => `/media/products/${i.id}`)} />
                       )}
                       {dp && !readOnly && dp.variants.length > 0 && <ListingDialog mode="edit" shopId={shop.id} handle={shop.handle} product={dp} listing={m.listing} label="Edit price" />}
                       {!readOnly && (

@@ -127,6 +127,9 @@ async function signIn(page, email, password) {
       const card = sel.locator(".lp-item", { hasText: "Retro Desk Fan" });
       await card.getByRole("button", { name: /^share /i }).click();
       expect((await card.locator(".lp-share input").inputValue()).endsWith("/s/test-shop/table-fan"), "share link points at the reseller's shop");
+      await sel.locator("dialog.pk[open] .pk-text").waitFor(); // the post kit: photos, a ready post, then the link
+      expect((await sel.locator("dialog.pk[open] .pk-text").inputValue()).includes("/s/test-shop/table-fan"), "the ready post carries the shop link");
+      await sel.locator("dialog.pk[open] .pk-more summary").click();
       await card.getByRole("link", { name: "WhatsApp" }).waitFor();
       await card.getByRole("link", { name: /facebook/i }).waitFor();
       await sel.goto(`${BASE}/seller/products?tab=mine`);
@@ -155,7 +158,8 @@ async function signIn(page, email, password) {
       const item = sel.locator(".lp-item", { hasText: "Cool Breeze" });
       const wa = await item.locator("a[href^='https://wa.me/']").first().getAttribute("href");
       expect(decodeURIComponent(wa).includes("/s/test-shop/table-fan"), "WhatsApp link: " + wa);
-      const dl = await item.locator("a[href*='download=1']").first().getAttribute("href");
+      // The post kit saves photos from the full file (?download=1), turned into JPG in the browser.
+      const dl = (await item.locator(".pk-photos img").first().getAttribute("src")).replace(/-sm\.webp$/, "") + "?download=1";
       const r = await sel.request.get(new URL(dl, BASE).toString());
       expect(r.ok() && /attachment/.test(r.headers()["content-disposition"] ?? ""), "photo download " + r.status());
     });

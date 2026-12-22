@@ -2,14 +2,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import LiveFilter from "@/components/admin/LiveFilter";
 import CatalogueClosed from "@/components/store/CatalogueClosed";
-import SourceCard from "@/components/store/SourceCard";
+import SaveSupplier from "@/components/seller/SaveSupplier";
+import SupplierPicker from "@/components/seller/SupplierPicker";
+import SourceCard, { type SourcePost } from "@/components/store/SourceCard";
+import { site } from "@/config/site";
 import { ArrowRight, Icon } from "@/components/ui/Icons";
 import { sellerShops } from "@/server/auth/current";
 import { actorOf } from "@/server/auth/guard";
 import { getAuth } from "@/server/auth/session";
 import { listCategories } from "@/server/catalog/service";
 import { getDb } from "@/server/db/client";
-import { discover, hasCataloguePage, type DiscoverItem, type DiscoverSort } from "@/server/marketplace/service";
+import { discover, hasCataloguePage, myListings, savedSuppliers, type DiscoverItem, type DiscoverSort } from "@/server/marketplace/service";
 import { viewerMayBrowse } from "@/server/marketplace/viewer";
 import { ORIGINS, type Origin } from "@/store/data";
 import { rs } from "@/store/item";
@@ -51,6 +54,20 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
     q || cat || inStock || sort !== "new" ? discover(db, actor, shop?.id ?? null, { search: q, categorySlug: cat || undefined, sort, inStockOnly: inStock }) : null,
     listCategories(db, { activeOnly: true }),
   ]);
+  const saved = shop ? await savedSuppliers(db, actor, shop.id).catch(() => [] as string[]) : [];
+  const savedSet = new Set(saved);
+  // Products already in the shop get the post kit: the shop's own link and price, ready to share.
+  const posts = new Map<string, SourcePost>();
+  if (shop?.status === "approved") {
+    for (const m of await myListings(db, actor, shop.id).catch(() => [])) {
+      if (!m.product || !m.visible) continue;
+      const low = m.rows.map((x) => x.priceCents).filter((x): x is number => x !== null).sort((a, b) => a - b)[0];
+      posts.set(m.product.id, {
+        name: m.listing.title || m.productName, url: `${site.url}/s/${shop.handle}/${m.product.slug}`,
+        price: low === undefined ? "" : `${m.rows.length > 1 ? "from " : ""}${rs(low / 100)}`, description: m.listing.description || m.product.description,
+      });
+    }
+  }
   const suppliers = bySupplier(all);
   const supplier = suppliers.find((s) => s.id === one(sp.supplier)) ?? null;
   const found = (matched ?? all).filter((p) => (!supplier || p.organizationId === supplier.id) && (!origin || p.origin === origin));
@@ -70,6 +87,12 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
     for (const [k, v] of Object.entries({ q, cat, origin, supplier: supplier?.id ?? "", sort: sort === "new" ? "" : sort, stock: inStock ? "1" : "", ...patch })) if (v) n.set(k, v);
     return n.size ? `/shop?${n}` : "/shop";
   };
+  const pick = suppliers.map((s) => ({
+    id: s.id, name: s.name, count: s.items.length, href: href({ supplier: s.id }),
+    inStock: s.items.filter((p) => p.totalStock > 0).length,
+    bestEarnCents: Math.max(0, ...s.items.map((p) => p.profitCents ?? 0)) || null,
+    pics: s.items.filter((p) => p.images[0]).slice(0, 3).map((p) => `/media/products/${p.images[0].id}-sm.webp`),
+  }));
 
   return (
     <div className="src">
@@ -118,21 +141,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
           </nav>
         )}
 
-        {/* With one supplier there is nothing to choose between. */}
-        {suppliers.length > 1 && (
-          <nav className="src-sups" aria-label="Suppliers">
-            <Link href={href({ supplier: "" })} className="src-sup src-sup--all" aria-current={!supplier ? "true" : undefined} scroll={false}>
-              <span className="src-sup__mark"><Icon id="grid" size={20} /></span><span><b>All suppliers</b><small>{count(all.length)}</small></span>
-            </Link>
-            {suppliers.map((s) => (
-              <Link key={s.id} href={href({ supplier: s.id })} className="src-sup" aria-current={supplier?.id === s.id ? "true" : undefined} scroll={false}>
-                <span className="src-sup__mark">{s.name.slice(0, 1).toUpperCase()}</span>
-                <span><b>{s.name}</b><small>{count(s.items.length)}</small></span>
-                <span className="src-sup__pics" aria-hidden="true">{s.items.filter((p) => p.images[0]).slice(0, 3).map((p) => <img key={p.id} src={`/media/products/${p.images[0].id}-sm.webp`} alt="" width={40} height={40} loading="lazy" />)}</span>
-              </Link>
-            ))}
-          </nav>
-        )}
+        {suppliers.length > 0 && <SupplierPicker suppliers={pick} current={supplier?.id ?? null} allHref={href({ supplier: "" })} total={all.length} shopId={canAdd?.id ?? shop?.id ?? null} saved={saved} />}
 
         <div className="src-chips">
           <div className="src-seg" role="group" aria-label="Origin">
@@ -146,7 +155,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
         {found.length === 0 ? (
           <div className="s-empty"><h2>{all.length ? "Nothing matches yet" : "No products yet"}</h2><p>{all.length ? "Try another word, or clear the filters." : "Products appear here once Gloma Online approves them."}</p></div>
         ) : sort !== "new" ? (
-          <ul className="src-grid" aria-label="Products you can sell">{found.map((p, i) => <SourceCard key={p.id} p={p} shop={canAdd} showSupplier priority={i < 4} />)}</ul>
+          <ul className="src-grid" aria-label="Products you can sell">{found.map((p, i) => <SourceCard key={p.id} p={p} shop={canAdd} showSupplier priority={i < 4} post={posts.get(p.id)} />)}</ul>
         ) : groups.map((g, n) => {
           const shown = supplier ? g.items : g.items.slice(0, PER_SUPPLIER);
           return (
@@ -157,9 +166,12 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
                   <h2 id={`sup-${g.id}`}>{g.name}</h2>
                   <p><Icon id="shield" size={15} /> Approved by Gloma Online · {count(g.items.length)}</p>
                 </div>
-                {shown.length < g.items.length && <Link className="s-btn s-btn--line s-btn--sm" href={href({ supplier: g.id })}>See all {g.items.length} <ArrowRight size={16} /></Link>}
+                <div className="src-group__acts">
+                  {shop && <SaveSupplier shopId={shop.id} id={g.id} name={g.name} saved={savedSet.has(g.id)} big />}
+                  {shown.length < g.items.length && <Link className="s-btn s-btn--line s-btn--sm" href={href({ supplier: g.id })}>See all {g.items.length} <ArrowRight size={16} /></Link>}
+                </div>
               </header>
-              <ul className="src-grid">{shown.map((p, i) => <SourceCard key={p.id} p={p} shop={canAdd} showSupplier={false} priority={n === 0 && i < 4} />)}</ul>
+              <ul className="src-grid">{shown.map((p, i) => <SourceCard key={p.id} p={p} shop={canAdd} showSupplier={false} priority={n === 0 && i < 4} post={posts.get(p.id)} />)}</ul>
             </section>
           );
         })}

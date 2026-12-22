@@ -73,3 +73,10 @@ export const listingPrices = pgTable("listing_prices", {
   primaryKey({ columns: [t.listingId, t.variantId] }),
   check("listing_prices_positive", sql`${t.priceCents} > 0`),
 ]);
+
+/** Suppliers a reseller keeps for later on the catalogue (a bookmark; changes nothing they can sell). */
+export const shopSavedSuppliers = pgTable("shop_saved_suppliers", {
+  shopId: uuid("shop_id").notNull().references(() => shops.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  createdAt: ts("created_at").notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.shopId, t.organizationId] })]);
