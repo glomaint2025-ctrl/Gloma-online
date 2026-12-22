@@ -59,7 +59,7 @@ export default function Nav() {
   }, [open]);
 
   return (
-    <header className={`nav${scrolled ? " nav--scrolled" : ""}${open ? " nav--open" : ""}`}>
+    <header className={`nav${scrolled ? " nav--scrolled" : ""}${open ? " nav--open" : ""}`} onClick={(e) => { if (open && e.target === e.currentTarget) setOpen(false); }}>
       <div className="nav__bar">
         <a href="#top" className="nav__logo">
           <Logo />

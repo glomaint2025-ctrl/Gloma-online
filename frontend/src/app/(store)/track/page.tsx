@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import BackToShop from "@/components/store/BackToShop";
 import TrackForm from "@/components/store/TrackForm";
 import { Icon } from "@/components/ui/Icons";
 
@@ -16,6 +17,7 @@ export default function Track() {
     <div className="s-wrap">
       <div className="tk">
         <section className="tk__intro">
+          <BackToShop />
           <p className="kicker">Order tracking</p>
           <h1>Where is my order?</h1>
           <p className="tk__lead">Type your order number and phone number to see where your parcel is now. You don&apos;t need an account.</p>

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import Logo from "@/components/ui/Logo";
-import { ArrowRight, Icon } from "@/components/ui/Icons";
+import { ArrowRight, Close, Icon, Menu } from "@/components/ui/Icons";
 import { useStore } from "@/store/state";
 import { signOutAction } from "@/server/auth/actions";
 
@@ -21,7 +21,9 @@ export default function StoreHeader() {
   const shop = tracking ? null : lastShop;
   // Resellers and staff search the catalogue; a customer searches the shop they came to.
   const home = canBrowse ? "/shop" : shop ? `/s/${shop.handle}` : null;
-  const nav = canBrowse ? NAV : [...(shop ? [{ href: `/s/${shop.handle}`, label: "All products" }] : [tracking ? { href: "/", label: "Home" } : { href: "/create-shop", label: "Sell with us" }]), { href: "/track", label: "Track order" }];
+  // On tracking pages the way back is to the shop this browser came from, named as a link only (not as this page's shop).
+  const back = tracking && !canBrowse && lastShop ? { href: `/s/${lastShop.handle}`, label: `Back to ${lastShop.name}` } : null;
+  const nav = canBrowse ? NAV : [...(back ? [back] : shop ? [{ href: `/s/${shop.handle}`, label: "All products" }] : [tracking ? { href: "/", label: "Home" } : { href: "/create-shop", label: "Sell with us" }]), { href: "/track", label: "Track order" }];
   const router = useRouter();
   const origin = useSearchParams().get("origin");
   const current = (href: string) => (path === "/shop" ? href === (origin === "local" ? "/shop?origin=local" : "/shop") : href === path);
@@ -32,6 +34,15 @@ export default function StoreHeader() {
     window.addEventListener("scroll", on, { passive: true });
     return () => window.removeEventListener("scroll", on);
   }, []);
+  // Customers on a phone: the links sit under a menu button (shown by CSS only on small screens).
+  const [menu, setMenu] = useState(false);
+  useEffect(() => { setMenu(false); }, [path]);
+  useEffect(() => {
+    if (!menu) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setMenu(false); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [menu]);
   const overHero = path === "/shop" && canBrowse && !scrolled; // glass over the catalogue's dark top
   const [q, setQ] = useState("");
   const [session, setSession] = useState<{ signedIn: boolean; home?: string; label?: string } | null>(null);
@@ -44,14 +55,14 @@ export default function StoreHeader() {
   }, []);
 
   return (
-    <header className={`s-head${overHero ? " s-head--over" : ""}`}>
+    <header className={`s-head${overHero ? " s-head--over" : ""}${menu ? " s-head--menu" : ""}`} onClick={(e) => { if (menu && e.target === e.currentTarget) setMenu(false); }}>
       <div className="s-head__row">
         {!canBrowse && shop
           ? <Link className="s-head__shop" href={`/s/${shop.handle}`}><b>{shop.name}</b><small>on Gloma Online</small></Link>
           : <Link href="/" aria-label="Gloma Online home"><Logo /></Link>}
-        <nav className={`s-head__nav${canBrowse ? "" : " s-head__nav--customer"}`} aria-label="Store">
+        <nav className={`s-head__nav${canBrowse ? "" : " s-head__nav--customer"}${back ? " s-head__nav--back" : ""}`} aria-label="Store">
           {nav.map((n) => (
-            <Link key={n.href} href={n.href} aria-current={current(n.href) ? "page" : undefined}>{n.label}</Link>
+            <Link key={n.href} href={n.href} aria-current={current(n.href) ? "page" : undefined}>{n === back && <Icon id="arrowLeft" size={15} />}{n.label}</Link>
           ))}
         </nav>
         {home && path !== "/shop" && !tracking && <form
@@ -84,7 +95,20 @@ export default function StoreHeader() {
           <Icon id="bag" size={20} />
           {ready && count > 0 && <span className="s-badge" aria-hidden="true" key={count}>{count}</span>}
         </button>}
+        {!canBrowse && (
+          <button className="s-head__menu" type="button" aria-expanded={menu} aria-controls="s-menu" onClick={() => setMenu((m) => !m)}>
+            {menu ? <Close size={21} /> : <Menu size={21} />}<span className="sr-only">{menu ? "Close menu" : "Open menu"}</span>
+          </button>
+        )}
       </div>
+      {!canBrowse && (
+        <nav id="s-menu" className="s-head__panel" aria-label="Menu" hidden={!menu}>
+          {lastShop && <Link href={`/s/${lastShop.handle}`} aria-current={path === `/s/${lastShop.handle}` ? "page" : undefined}><Icon id="store" size={20} /><span>{tracking ? `Back to ${lastShop.name}` : "All products"}{!tracking && <small>{lastShop.name}</small>}</span><ArrowRight size={17} /></Link>}
+          <Link href="/track" aria-current={path === "/track" ? "page" : undefined}><Icon id="truck" size={20} /><span>Track your order<small>With your order number and phone</small></span><ArrowRight size={17} /></Link>
+          {!lastShop && <Link href="/"><Icon id="home" size={20} /><span>Gloma Online home</span><ArrowRight size={17} /></Link>}
+          {!lastShop && <Link href="/create-shop"><Icon id="sparkle" size={20} /><span>Sell with us<small>Open your own shop</small></span><ArrowRight size={17} /></Link>}
+        </nav>
+      )}
     </header>
   );
 }

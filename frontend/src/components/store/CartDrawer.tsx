@@ -15,7 +15,7 @@ export default function CartDrawer() {
   useEffect(() => {
     if (!drawer) return;
     const prev = document.activeElement as HTMLElement | null;
-    panel.current?.querySelector<HTMLElement>("button")?.focus();
+    panel.current?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setDrawer(false);
       if (e.key === "Tab" && panel.current) {
@@ -30,38 +30,45 @@ export default function CartDrawer() {
     return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = ""; prev?.focus(); };
   }, [drawer, setDrawer]);
 
+  const items = lines.reduce((s, l) => s + l.qty, 0);
   return (
     <>
       <div className="s-scrim" data-open={drawer} onClick={() => setDrawer(false)} aria-hidden="true" />
-      <aside ref={panel} className="s-drawer" data-open={drawer} role="dialog" aria-modal="true" aria-label="Cart" inert={!drawer}>
-        <div className="s-drawer__head">
-          <h2>Your cart <span className="mono" style={{ color: "var(--muted)", fontSize: ".9rem" }}>({lines.reduce((s, l) => s + l.qty, 0)})</span></h2>
-          <button className="s-iconbtn" type="button" onClick={() => setDrawer(false)} aria-label="Close cart"><Icon id="arrowLeft" size={18} /></button>
+      <aside ref={panel} className="s-drawer cd" data-open={drawer} role="dialog" aria-modal="true" aria-labelledby="cd-h" tabIndex={-1} inert={!drawer}>
+        <div className="cd-head">
+          <span className="cd-head__icon"><Icon id="bag" size={20} /></span>
+          <div>
+            <h2 id="cd-h">Your cart</h2>
+            <p>{items === 0 ? "Nothing in it yet" : `${items} item${items === 1 ? "" : "s"}`}{shop && <> · {shop.name}</>}</p>
+          </div>
+          <button className="cd-close" type="button" onClick={() => setDrawer(false)} aria-label="Close cart"><Icon id="close" size={20} /></button>
         </div>
-        <div className="s-drawer__body">
+        <div className="cd-body">
           {lines.length === 0 ? (
-            <div className="s-empty" style={{ marginTop: "1rem" }}>
-              <h2>Your cart is empty</h2>
-              <p>{shop ? "Tap the cart on any product to add it." : "Open the link the shop sent you to start."}</p>
-              {shop && <Link className="s-btn s-btn--ink s-btn--sm" href={`/s/${shop.handle}`} onClick={() => setDrawer(false)} style={{ marginTop: "1.2rem" }}>Go to {shop.name}</Link>}
+            <div className="cd-empty">
+              <span><Icon id="bag" size={30} /></span>
+              <h3>Your cart is empty</h3>
+              <p>{shop ? "Add something you like and it will wait here." : "Open the link the shop sent you to start."}</p>
+              {shop && <Link className="cd-go" href={`/s/${shop.handle}`} onClick={() => setDrawer(false)}>See {shop.name} <Icon id="arrowLeft" size={16} /></Link>}
             </div>
           ) : (
-            <ul>
+            <ul className="cd-list">
               {lines.map((l) => (
-                <li key={l.key} className="s-line" style={{ ["--tint" as string]: l.tint }}>
-                  {l.img ? <img src={l.img} alt="" width={76} height={92} /> : <span className="s-noimg" style={{ width: 76, height: 92 }} />}
-                  <div>
-                    <Link className="s-line__name" href={l.href} onClick={() => setDrawer(false)}>{l.name}</Link>
-                    {(l.option || l.shop) && <span className="s-line__meta">{[l.option, l.shop && `from /s/${l.shop}`].filter(Boolean).join(" · ")}</span>}
-                    <div className="s-line__row">
-                      <div className="s-qty s-qty--sm">
-                        <button type="button" onClick={() => setQty(l.key, l.qty - 1)} aria-label={`One less ${l.name}`}><Icon id="minus" size={14} /></button>
-                        <output aria-live="polite">{l.qty}</output>
-                        <button type="button" onClick={() => setQty(l.key, l.qty + 1)} aria-label={`One more ${l.name}`}><Icon id="plus" size={14} /></button>
+                <li key={l.key} className="cd-line" style={{ ["--tint" as string]: l.tint }}>
+                  <Link className="cd-line__img" href={l.href} onClick={() => setDrawer(false)} tabIndex={-1} aria-hidden="true">
+                    {l.img ? <img src={l.img} alt="" width={84} height={84} /> : <span className="s-noimg" />}
+                  </Link>
+                  <div className="cd-line__main">
+                    <Link className="cd-line__name" href={l.href} onClick={() => setDrawer(false)}>{l.name}</Link>
+                    {l.option && <span className="cd-line__opt">{l.option}</span>}
+                    <div className="cd-line__row">
+                      <div className="co-qty cd-qty">
+                        <button type="button" onClick={() => (l.qty > 1 ? setQty(l.key, l.qty - 1) : remove(l.key))} aria-label={l.qty > 1 ? `One less ${l.name}` : `Remove ${l.name}`}><Icon id={l.qty > 1 ? "minus" : "trash"} size={15} /></button>
+                        <span aria-live="polite">{l.qty}</span>
+                        <button type="button" onClick={() => setQty(l.key, l.qty + 1)} aria-label={`One more ${l.name}`}><Icon id="plus" size={15} /></button>
                       </div>
-                      <b className="mono">{rs(Math.round(l.price * l.qty * 100) / 100)}</b>
+                      <b key={l.qty}>{rs(Math.round(l.price * l.qty * 100) / 100)}</b>
                     </div>
-                    <button className="s-line__rm" type="button" onClick={() => remove(l.key)}>Remove</button>
                   </div>
                 </li>
               ))}
@@ -69,12 +76,11 @@ export default function CartDrawer() {
           )}
         </div>
         {lines.length > 0 && (
-          <div className="s-sum">
-            <div><span>Subtotal</span><span className="mono">{rs(sub)}</span></div>
-            <div><span>Delivery (cash on delivery)</span><span>Shown at checkout</span></div>
-            <Link className="s-btn s-btn--ink s-btn--block" href="/checkout" onClick={() => setDrawer(false)} style={{ marginTop: ".6rem" }}>
-              Checkout <Icon id="check" size={16} />
-            </Link>
+          <div className="cd-foot">
+            <div className="cd-foot__row"><span>Subtotal</span><b key={sub}>{rs(sub)}</b></div>
+            <p className="cd-foot__note"><Icon id="truck" size={16} /> Delivery is added at checkout. You pay in cash when it arrives.</p>
+            <Link className="cd-pay" href="/checkout" onClick={() => setDrawer(false)}>Checkout <Icon id="arrowLeft" size={18} /></Link>
+            <button className="cd-more" type="button" onClick={() => setDrawer(false)}>Keep shopping</button>
           </div>
         )}
       </aside>
