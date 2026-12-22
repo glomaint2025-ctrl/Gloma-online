@@ -43,7 +43,7 @@ export const sellerSignupSchema = z.object({
   district: z.enum(DISTRICTS, { error: "Choose your district." }),
   nic: nicSchema,
   address: z.string().trim().min(5, "Enter your address.").max(300),
-  sellChannels: z.array(z.enum(SELL_CHANNELS)).min(1, "Pick at least one place you will sell."),
+  sellChannels: z.array(z.enum(SELL_CHANNELS)).optional().default([]), // asked later on My details, not at sign-up
   bank: bankSchema.optional(), // can be added later, before the first withdrawal
   acceptTerms: z.literal(true, { error: "Please accept the reseller terms to continue." }),
 });
@@ -100,6 +100,6 @@ export const sellerDetailsSchema = z.object({
   nic: nicSchema,
   address: z.string().trim().min(5, "Enter your address.").max(300),
   district: z.enum(DISTRICTS, { error: "Choose your district." }),
-  sellChannels: z.array(z.enum(SELL_CHANNELS)).min(1, "Pick at least one place you will sell."),
+  sellChannels: z.array(z.enum(SELL_CHANNELS)).optional().default([]), // asked later on My details, not at sign-up
 });
 export type SellerDetails = z.infer<typeof sellerDetailsSchema>;

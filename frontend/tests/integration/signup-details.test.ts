@@ -23,13 +23,15 @@ describe("sign-up details from the developer brief", () => {
     expect(nicSchema.safeParse("12345").success).toBe(false);
   });
 
-  it("a reseller needs NIC, address and a place to sell; bank is optional", () => {
+  it("a reseller needs NIC and address; where they sell and bank are optional", () => {
     const base = { fullName: "Nimal", email: "n@x.test", phone: "0771234567", password: "letters and 123", shopName: "Nimal Mart", district: "Kandy", acceptTerms: true };
     const bad = sellerSignupSchema.safeParse(base);
     expect(bad.success).toBe(false);
     const ok = sellerSignupSchema.safeParse({ ...base, nic: "901234567V", address: "12 Lake Rd, Kandy", sellChannels: ["Facebook", "TikTok"] });
     expect(ok.success).toBe(true);
     expect(sellerSignupSchema.safeParse({ ...base, nic: "901234567V", address: "12 Lake Rd, Kandy", sellChannels: ["Myspace"] }).success).toBe(false);
+    // Where they sell is asked later on My details, not at sign-up.
+    expect(sellerSignupSchema.safeParse({ ...base, nic: "901234567V", address: "12 Lake Rd, Kandy" }).success).toBe(true);
   });
 
   it("saves the reseller's NIC, channels and an encrypted bank account", async () => {

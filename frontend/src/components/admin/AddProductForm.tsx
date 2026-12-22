@@ -6,6 +6,7 @@ import { quickAddCategoryAction, staffAddProductAction } from "@/server/catalog/
 import { ActionForm, FieldError } from "./ActionForm";
 import { lkr } from "./money";
 import SupplierPicker from "./SupplierPicker";
+import SearchSelect from "@/components/ui/SearchSelect";
 
 type Row = { key: number; sku: string; optionLabel: string; cost: string; company: string; retail: string; original: string; weightGrams: string; stock: string };
 type Category = { id: string; name: string; parentName: string | null; top?: boolean };
@@ -223,9 +224,8 @@ export default function AddProductForm({ suppliers, categories, canStock, canAdd
         <div className="ap-stack">
           <div className="s-field"><label htmlFor="ap-name">Product name</label><input id="ap-name" name="name" maxLength={160} autoComplete="off" /><FieldError name="name" /></div>
           <div className="s-field"><label htmlFor="ap-cat">Category</label>
-            <select id="ap-cat" name="categoryId" value={cat} onChange={(e) => setCat(e.target.value)}><option value="">Choose…</option>
-              {cats.map((c) => <option key={c.id} value={c.id}>{c.parentName ? `${c.parentName} › ` : ""}{c.name}</option>)}
-            </select>
+            <SearchSelect id="ap-cat" name="categoryId" value={cat} onChange={setCat} placeholder="Type to find a category"
+              options={cats.map((c) => ({ value: c.id, label: c.name, sub: c.parentName ? `in ${c.parentName}` : "Main category" }))} />
             <FieldError name="categoryId" />
             {canAddCategory && <NewCategory mains={cats.filter((c) => c.top ?? !c.parentName)} onAdded={(c) => { setCats((a) => (a.some((x) => x.id === c.id) ? a : [...a, c])); setCat(c.id); }} />}
           </div>

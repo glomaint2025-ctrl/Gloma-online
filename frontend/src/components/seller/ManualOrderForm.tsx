@@ -22,35 +22,53 @@ function Thumb({ o, size = 48 }: { o?: ManualOption; size?: number }) {
 
 /** Choose a product by name or photo: a search box over the shop's own products. */
 function ProductPicker({ options, value, onPick, id }: { options: ManualOption[]; value: string; onPick: (o: ManualOption) => void; id: string }) {
+  // A type-to-search box: the chosen product shows until you click it, then you type to find another.
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
+  const [hi, setHi] = useState(0);
   const box = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
   const cur = options.find((o) => o.variantId === value);
   useEffect(() => {
     if (!open) return;
     const off = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
-    document.addEventListener("mousedown", off); document.addEventListener("keydown", esc);
-    return () => { document.removeEventListener("mousedown", off); document.removeEventListener("keydown", esc); };
+    document.addEventListener("mousedown", off);
+    return () => document.removeEventListener("mousedown", off);
   }, [open]);
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const list = options.filter((o) => words.every((w) => `${o.label} ${o.sku}`.toLowerCase().includes(w)));
+  const usable = list.filter((o) => o.stock > 0);
+  const pick = (o: ManualOption) => { onPick(o); setOpen(false); setQ(""); input.current?.blur(); };
+  const start = () => { if (!open) { setOpen(true); setQ(""); setHi(0); } };
+  const key = (e: React.KeyboardEvent) => {
+    if (e.key === "ArrowDown") { e.preventDefault(); start(); setHi((h) => Math.min(h + 1, usable.length - 1)); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setHi((h) => Math.max(h - 1, 0)); }
+    else if (e.key === "Enter") { e.preventDefault(); if (open && usable[hi]) pick(usable[hi]); }
+    else if (e.key === "Escape") { setOpen(false); setQ(""); }
+  };
+  const active = open ? usable[hi] : undefined;
   return (
-    <div className="mo-pick" ref={box}>
-      <button type="button" id={id} className="mo-pick__btn" aria-haspopup="listbox" aria-expanded={open} onClick={() => { setOpen((v) => !v); setQ(""); }}>
-        <Thumb o={cur} />
-        <span className="mo-pick__txt"><b>{cur?.name ?? "Choose a product"}</b>{cur && <small>{cur.option ? `${cur.option} · ` : ""}{cur.stock > 0 ? `${cur.stock} in stock` : "Sold out"}</small>}</span>
+    <div className="mo-pick" ref={box} data-open={open || undefined}>
+      <div className="mo-pick__btn" onClick={() => { start(); input.current?.focus(); }}>
+        {open ? <span className="mo-pick__ic" aria-hidden="true"><Icon id="search" size={18} /></span> : <Thumb o={cur} />}
+        <span className="mo-pick__txt">
+          <input ref={input} id={id} className="mo-pick__in" role="combobox" aria-expanded={open} aria-controls={`${id}-list`} aria-autocomplete="list"
+            aria-activedescendant={active ? `${id}-o-${active.variantId}` : undefined} autoComplete="off" spellCheck={false}
+            value={open ? q : cur?.name ?? ""} placeholder={open ? (cur ? `Type to find… (now: ${cur.name})` : "Type a product name") : "Choose a product"}
+            onFocus={start} onChange={(e) => { setQ(e.target.value); setHi(0); setOpen(true); }} onKeyDown={key} />
+          {!open && cur && <small>{cur.option ? `${cur.option} · ` : ""}{cur.stock > 0 ? `${cur.stock} in stock` : "Sold out"}</small>}
+          {open && <small>{list.length} of {options.length} products{q ? ` match “${q}”` : ""}</small>}
+        </span>
         <span className="mo-pick__chev" aria-hidden="true"><Icon id="arrowLeft" size={16} /></span>
-      </button>
+      </div>
       {open && (
         <div className="mo-pop">
-          <label className="mo-pop__search"><Icon id="search" size={17} /><span className="sr-only">Search your products</span>
-            <input autoFocus type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search your products" /></label>
-          <ul role="listbox" aria-label="Your products">
+          <ul role="listbox" id={`${id}-list`} aria-label="Your products">
             {list.length === 0 && <li className="mo-pop__none">No product matches “{q}”.</li>}
             {list.map((o) => (
               <li key={o.variantId}>
-                <button type="button" role="option" aria-selected={o.variantId === value} disabled={o.stock <= 0} onClick={() => { onPick(o); setOpen(false); }}>
+                <button type="button" role="option" id={`${id}-o-${o.variantId}`} tabIndex={-1} aria-selected={o.variantId === value} data-hi={active?.variantId === o.variantId || undefined}
+                  disabled={o.stock <= 0} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(o)}>
                   <Thumb o={o} size={42} />
                   <span><b>{o.name}</b><small>{o.option ? `${o.option} · ` : ""}{o.stock > 0 ? `${o.stock} in stock` : "Sold out"}</small></span>
                   <em>{rs(o.priceCents)}</em>

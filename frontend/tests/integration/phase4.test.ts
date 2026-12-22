@@ -353,7 +353,12 @@ describe("manual orders", () => {
     const alerts = await db.select().from(adminAlerts).where(eq(adminAlerts.orderId, o.id));
     expect(alerts.map((a) => a.kind).sort()).toEqual(["price_changed", "sale"]);
     expect(alerts.find((a) => a.kind === "price_changed")!.body).toMatch(/sold at Rs 3,500/);
+    // The reseller never names a supplier: the order goes to the product's supplier, and only after approval.
+    const inQueue = async () => (await svc.supplierQueue(db, ownerA, orgA, "to_pick")).groups.some((g) => g.g.orderId === o.id);
+    expect(await inQueue()).toBe(false);
     await svc.confirmOrder(db, supportA, o.id, ctx);
+    expect(await inQueue()).toBe(true);
+    expect((await svc.supplierQueue(db, ownerC, orgC, "to_pick")).groups.some((g) => g.g.orderId === o.id)).toBe(false);
     expect((await balance(watch.variantId)).reserved).toBe(reservedBefore + 2);
     const v = await svc.sellerOrder(db, sellerB, o.id);
     expect(v.money).toMatchObject({ salesCents: LKR(7000), smartCents: LKR(4400), grossCents: LKR(2600), estimatedCents: LKR(2250) });

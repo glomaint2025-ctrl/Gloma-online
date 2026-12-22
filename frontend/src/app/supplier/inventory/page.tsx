@@ -1,4 +1,5 @@
 import { supplierContext } from "@/server/auth/current";
+import SearchSelect from "@/components/ui/SearchSelect";
 import { inventoryFor, listWarehouses, movementsFor } from "@/server/inventory/service";
 import { adjustStockAction, saveWarehouseAction } from "@/server/inventory/actions";
 import { DISTRICTS } from "@/server/auth/validation";
@@ -52,7 +53,7 @@ export default async function Inventory() {
               <ActionForm action={adjustStockAction} reset>
                 <div className="p-row">
                   <div className="s-field"><label htmlFor="adj-v">Product variant</label>
-                    <select id="adj-v" name="variantId">{[...variants.entries()].map(([id, v]) => <option key={id} value={id}>{v.sku} · {v.product}{v.option ? ` (${v.option})` : ""}</option>)}</select></div>
+                    <SearchSelect id="adj-v" name="variantId" defaultValue={[...variants.keys()][0] ?? ""} placeholder="Type a product name or SKU" options={[...variants.entries()].map(([id, v]) => ({ value: id, label: `${v.product}${v.option ? ` (${v.option})` : ""}`, sub: v.sku }))} /></div>
                   <div className="s-field"><label htmlFor="adj-w">Warehouse</label>
                     <select id="adj-w" name="warehouseId">{active.map((w) => <option key={w.id} value={w.id}>{w.code} · {w.name}</option>)}</select></div>
                 </div>

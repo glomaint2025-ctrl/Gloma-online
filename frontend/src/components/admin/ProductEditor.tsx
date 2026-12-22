@@ -1,5 +1,6 @@
 "use client";
 
+import SearchSelect from "@/components/ui/SearchSelect";
 import { useState, useTransition } from "react";
 import { ActionForm, FieldError } from "./ActionForm";
 import { createProductAction, suggestCategoryAction, updateProductAction } from "@/server/catalog/actions";
@@ -35,10 +36,8 @@ export default function ProductEditor({ organizationId, product, categories, loc
         <div className="p-row">
           <div className="s-field">
             <label htmlFor="pe-cat">Category</label>
-            <select id="pe-cat" name="categoryId" value={cat} onChange={(e) => setCat(e.target.value)}>
-              <option value="">Choose…</option>
-              {cats.map((c) => <option key={c.id} value={c.id}>{c.parentName ? `${c.parentName} › ` : ""}{c.name}{c.pending ? " (waiting for approval)" : ""}</option>)}
-            </select>
+            <SearchSelect id="pe-cat" name="categoryId" value={cat} onChange={setCat} placeholder="Type to find a category"
+              options={cats.map((c) => ({ value: c.id, label: c.name, sub: [c.parentName ? `in ${c.parentName}` : "Main category", c.pending ? "waiting for approval" : ""].filter(Boolean).join(" · ") }))} />
             <FieldError name="categoryId" />
             {!staff && !locked && <SuggestCategory organizationId={organizationId} mains={cats.filter((c) => c.top && !c.pending)}
               onAdded={(c) => { setCats((a) => (a.some((x) => x.id === c.id) ? a : [...a, c])); setCat(c.id); }} />}

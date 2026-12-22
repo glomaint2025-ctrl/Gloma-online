@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { generateCopyAction, type AiCopyState } from "@/server/ai/actions";
+import SearchSelect from "@/components/ui/SearchSelect";
 
 type ProductOption = {
   productId: string;
@@ -46,21 +47,11 @@ export default function AiStudioView({ products }: { products: ProductOption[] }
           <h2 style={{ fontSize: "1.15rem", fontWeight: 600, margin: ".25rem 0 .85rem" }}>Create marketing copy</h2>
           <form action={action} style={{ display: "grid", gap: ".75rem" }}>
             {products.length > 0 && (
-              <label style={{ display: "grid", gap: ".25rem", fontSize: ".88rem" }}>
-                <span>Pick a catalogue product (optional)</span>
-                <select
-                  value={selectedId}
-                  onChange={(e) => setSelectedId(e.target.value)}
-                  style={{ padding: ".6rem .8rem", borderRadius: 10, border: "1px solid var(--rule-strong)", background: "#fff" }}
-                >
-                  <option value="">Custom product…</option>
-                  {products.map((p) => (
-                    <option key={p.productId} value={p.productId}>
-                      {p.name} ({p.availableStock} in stock)
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div style={{ display: "grid", gap: ".25rem", fontSize: ".88rem" }}>
+                <label htmlFor="ai-product">Pick a catalogue product (optional)</label>
+                <SearchSelect id="ai-product" value={selectedId} onChange={setSelectedId} emptyLabel="Custom product…" placeholder="Type a product name"
+                  options={products.map((p) => ({ value: p.productId, label: p.name, sub: `${p.availableStock} in stock · ${fmt(p.retailCents)}` }))} />
+              </div>
             )}
             <input type="hidden" name="slug" value={selected?.slug ?? ""} />
             <input type="hidden" name="warranty" value={selected?.warranty ?? ""} />

@@ -8,7 +8,7 @@ import {
   changePasswordAction, forgotPasswordAction, verifyEmailAction, registerSellerAction, resendVerificationAction, resetPasswordAction, signInAction, verifyMfaAction,
   type FormState,
 } from "@/server/auth/actions";
-import { bankSchema, DISTRICTS, emailSchema, nicSchema, passwordSchema, phoneSchema, SELL_CHANNELS } from "@/server/auth/validation";
+import { bankSchema, DISTRICTS, emailSchema, nicSchema, passwordSchema, phoneSchema } from "@/server/auth/validation";
 import type { AuthScene } from "@/config/site";
 import AuthArt from "./AuthArt";
 import PasswordInput from "./PasswordInput";
@@ -126,9 +126,8 @@ export function SignIn({ next, notice, initialError, googleEnabled }: { next?: s
   );
 }
 
-const STEP_OF: Record<string, number> = { fullName: 0, email: 0, phone: 0, nic: 0, password: 0, shopName: 1, handle: 1, district: 1, address: 1, sellChannels: 1, bankName: 2, branchName: 2, accountName: 2, accountNumber: 2, acceptTerms: 3 };
+const STEP_OF: Record<string, number> = { fullName: 0, email: 0, phone: 0, nic: 0, password: 0, shopName: 1, handle: 1, district: 1, address: 1, bankName: 2, branchName: 2, accountName: 2, accountNumber: 2, acceptTerms: 3 };
 const STEPS = ["You", "Shop", "Bank", "Confirm"] as const;
-const CHANNEL_ICON: Record<(typeof SELL_CHANNELS)[number], string> = { Facebook: "facebook", WhatsApp: "phone", TikTok: "sparkle", Instagram: "camera", Website: "globe", OnlineXco: "store" };
 const BANKS = ["Bank of Ceylon", "People's Bank", "Commercial Bank", "Hatton National Bank", "Sampath Bank", "Seylan Bank", "National Savings Bank", "Nations Trust Bank", "DFCC Bank", "NDB Bank", "Pan Asia Bank", "Union Bank", "Amana Bank", "Cargills Bank", "HSBC", "Standard Chartered"];
 
 /** Bank details fields, shared by the reseller and supplier sign-ups. */
@@ -152,7 +151,6 @@ export function CreateShop() {
   const [state, action, pending] = useActionState(registerSellerAction, empty);
   const [step, setStep] = useState(0);
   const [v, setV] = useState({ fullName: "", email: "", phone: "", nic: "", password: "", shopName: "", district: "", address: "", bankName: "", branchName: "", accountName: "", accountNumber: "" });
-  const [channels, setChannels] = useState<string[]>([]);
   const [bankLater, setBankLater] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [local, setLocal] = useState<Record<string, string>>({});
@@ -171,7 +169,6 @@ export function CreateShop() {
     setV((o) => ({ ...o, [k]: val }));
     setLocal((o) => { const n = { ...o }; delete n[k]; return n; });
   };
-  const toggle = (c: string) => { setChannels((o) => (o.includes(c) ? o.filter((x) => x !== c) : [...o, c])); setLocal((o) => { const n = { ...o }; delete n.sellChannels; return n; }); };
 
   const go = (n: number) => { setStep(n); top.current?.scrollIntoView({ block: "start", behavior: "smooth" }); };
   const check = (n: number) => {
@@ -186,7 +183,6 @@ export function CreateShop() {
       if (v.shopName.trim().length < 3) e.shopName = "Shop names need at least 3 characters.";
       if (!v.district) e.district = "Choose your district.";
       if (v.address.trim().length < 5) e.address = "Enter your address.";
-      if (!channels.length) e.sellChannels = "Pick at least one place you will sell.";
     } else if (n === 2 && !bankLater) {
       const b = bankSchema.safeParse(v);
       if (!b.success) for (const i of b.error.issues) e[String(i.path[0])] ??= i.message;
@@ -229,18 +225,6 @@ export function CreateShop() {
           <h1>About your shop</h1>
           <p>Customers see your shop name.</p>
           <Field id="cs-shop" label="Shop name" error={errs.shopName}><input id="cs-shop" name="shopName" value={v.shopName} onChange={set("shopName")} placeholder="e.g. Nadee Online Mart" aria-invalid={!!errs.shopName} /></Field>
-          <fieldset className="au-chips" aria-invalid={!!errs.sellChannels}>
-            <legend>Where will you sell?</legend>
-            <div>
-              {SELL_CHANNELS.map((c) => (
-                <label key={c} data-on={channels.includes(c)}>
-                  <input type="checkbox" name="sellChannels" value={c} checked={channels.includes(c)} onChange={() => toggle(c)} />
-                  <Icon id={CHANNEL_ICON[c]} size={16} />{c}
-                </label>
-              ))}
-            </div>
-            {errs.sellChannels && <span className="s-field__err" role="alert">{errs.sellChannels}</span>}
-          </fieldset>
           <div className="s-field">
             <label htmlFor="cs-district">District</label>
             <select id="cs-district" name="district" value={v.district} onChange={set("district")} aria-invalid={!!errs.district}>
@@ -280,7 +264,6 @@ export function CreateShop() {
             <div><dt>Email</dt><dd>{v.email}</dd></div>
             <div><dt>NIC</dt><dd>{v.nic.toUpperCase()}</dd></div>
             <div><dt>Shop</dt><dd>{v.shopName}</dd></div>
-            <div><dt>Sells on</dt><dd>{channels.join(", ")}</dd></div>
             <div><dt>District</dt><dd>{v.district}</dd></div>
             <div><dt>Bank</dt><dd>{bankLater || !v.accountNumber ? "Add later" : `${v.bankName} ••••${v.accountNumber.replace(/\s+/g, "").slice(-4)}`}</dd></div>
           </dl>
