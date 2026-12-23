@@ -28,6 +28,17 @@ Pexels License summary (https://www.pexels.com/license/, checked 3 Dec 2026):
 
 **People in footage:** several clips show people (couriers, warehouse staff, a home seller). Pexels allows this use. They must not be presented as Smarttime staff or customers, and the page does not caption them as such.
 
+## Product show on the landing page (`public/showcase`)
+
+Backgrounds removed. `desk-lamp` and `smartwatch` come from the product photos below. The others were downloaded from Pexels on 23 Dec 2026 (Pexels License):
+
+| File | Pexels photo |
+|---|---|
+| `handbag.webp` | https://www.pexels.com/photo/10919291/ |
+| `headphones.webp` | https://www.pexels.com/photo/30428610/ |
+| `shoe.webp` | https://www.pexels.com/photo/7873486/ |
+| `speaker.webp` | https://www.pexels.com/photo/20323501/ |
+
 ## Product photos (store + seller redesign)
 
 All 39 product photos are Pexels photos, found through Brave on pexels.com and resized to WebP at 1200 px and 600 px (`public/products/<slug>.webp`, `<slug>-sm.webp`). They illustrate **sample products** only; they are not photos of real Smarttime stock.

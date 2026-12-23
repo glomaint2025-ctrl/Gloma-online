@@ -160,11 +160,11 @@ export const site = {
     cta: { label: "Create your own shop", href: SIGNUP },
     items: [
       { img: "desk-lamp", w: 446, h: 813, word: "Lamp", name: "Mushroom desk lamp", copy: "Warm light for desks and bedrooms.", bg: "#0f2950", on: "light", size: 0.96 },
-      { img: "sunglasses", w: 900, h: 655, word: "Shades", name: "Sunglasses", copy: "Small to post and easy to match with any outfit.", bg: "#e3b557", on: "dark", size: 0.86 },
-      { img: "smartwatch", w: 517, h: 554, word: "Watch", name: "Smart watch", copy: "Fitness and style on one strap.", bg: "#1f4476", on: "light", size: 0.8 },
-      { img: "indoor-camera", w: 420, h: 778, word: "Camera", name: "Indoor Wi-Fi camera", copy: "Helps families keep an eye on home.", bg: "#d8bd8b", on: "dark", size: 0.88 },
-      { img: "table-fan", w: 456, h: 799, word: "Breeze", name: "Retro desk fan", copy: "For warm afternoons at home or work.", bg: "#0b2244", on: "light", size: 0.92 },
-      { img: "perfume", w: 794, h: 900, word: "Scent", name: "Eau de parfum", copy: "A gift people buy all year.", bg: "#f3e7cf", on: "dark", size: 0.86 },
+      { img: "headphones", w: 1000, h: 980, word: "Music", name: "Over-ear headphones", copy: "For music, calls and travel.", bg: "#e3b557", on: "dark", size: 0.88 },
+      { img: "handbag", w: 732, h: 938, word: "Bags", name: "Leather handbag", copy: "Room for the day, right for work.", bg: "#1f4476", on: "light", size: 0.92 },
+      { img: "shoe", w: 567, h: 1000, word: "Shoes", name: "Casual leather shoes", copy: "Everyday pairs that go with jeans.", bg: "#f3e7cf", on: "dark", size: 1.04 },
+      { img: "speaker", w: 998, h: 945, word: "Sound", name: "Smart speaker", copy: "Big sound from a small speaker.", bg: "#0b2244", on: "light", size: 0.8 },
+      { img: "smartwatch", w: 517, h: 554, word: "Watch", name: "Smart watch", copy: "Fitness and style on one strap.", bg: "#d8bd8b", on: "dark", size: 0.82 },
     ],
   },
 
