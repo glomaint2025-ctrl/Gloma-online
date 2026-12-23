@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import AccountPayoutsView from "@/components/finance/AccountPayoutsView";
+import SellerPayouts from "@/components/seller/SellerPayouts";
 import { requirePermission } from "@/server/auth/session";
 import { getDb } from "@/server/db/client";
 import { getAccountBalances, getBankAccount, listOwnerLedger, listOwnerWithdrawals } from "@/server/finance/service";
+import { UNREADABLE } from "@/server/finance/bank-number";
 import { requestSellerWithdrawalAction, saveSellerBankAction } from "@/server/finance/actions";
 
 export const metadata: Metadata = { title: "Earnings & Withdrawals" };
@@ -23,13 +24,11 @@ export default async function SellerPayoutsPage() {
   ]);
 
   return (
-    <AccountPayoutsView
-      title="Earnings & Withdrawals"
-      subtitle="Delivered COD orders move from Pending to Available once Gloma Online confirms bank settlement from the courier."
+    <SellerPayouts
       balances={balances}
-      bank={bank ? { bankName: bank.bankName, branchName: bank.branchName, accountName: bank.accountName, accountNumber: bank.accountNumber } : null}
+      bank={bank ? { bankName: bank.bankName, branchName: bank.branchName, accountName: bank.accountName, accountNumber: bank.accountNumber === UNREADABLE ? "" : bank.accountNumber } : null}
       withdrawals={withdrawals.map((w) => ({ ...w, createdAt: w.createdAt.toISOString(), paidAt: w.paidAt?.toISOString() ?? null }))}
-      ledger={ledger.map((l) => ({ ...l, createdAt: l.createdAt.toISOString() }))}
+      ledger={ledger.filter((l) => l.bucket === "available").map((l) => ({ ...l, createdAt: l.createdAt.toISOString() }))}
       saveBankAction={saveSellerBankAction}
       requestWithdrawalAction={requestSellerWithdrawalAction}
     />

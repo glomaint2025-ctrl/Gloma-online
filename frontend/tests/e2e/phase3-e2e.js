@@ -105,7 +105,7 @@ async function signIn(page, email, password) {
       await sel.goto(`${BASE}/shop?sort=profit`);
       expect(await sel.locator(".sc").count() === 39, "all 39 products should be listed");
       await sel.goto(`${BASE}/shop`);
-      expect(await sel.locator(".src-group > header h2").count() >= 1, "products should be grouped by supplier");
+      expect(await sel.locator(".src-group").count() === 0, "resellers never see products grouped by supplier");
       await sel.goto(`${BASE}/shop?q=desk+fan`);
       const row = sel.locator(".sc", { hasText: "Retro Desk Fan" });
       await row.waitFor();
@@ -146,6 +146,7 @@ async function signIn(page, email, password) {
       const item = sel.locator(".lp-item", { hasText: "Retro Desk Fan" });
       await item.getByRole("button", { name: /edit retro desk fan/i }).click();
       const dlg = sel.getByRole("dialog", { name: /edit retro desk fan/i });
+      await dlg.locator(".rh-ld__more summary").click();
       await dlg.locator("input[name=title]").fill("Retro Desk Fan, Cool Breeze");
       await dlg.locator("input[name=featured]").check();
       await dlg.getByRole("button", { name: /^save$/i }).click();
@@ -195,6 +196,7 @@ async function signIn(page, email, password) {
     await step("Removing a product takes it off the storefront", async () => {
       await sel.goto(`${BASE}/seller/products?tab=mine`);
       sel.once("dialog", (d) => d.accept());
+      await sel.locator(".lp-item", { hasText: "Cool Breeze" }).locator("summary").click();
       await sel.getByRole("button", { name: /remove retro desk fan from your shop/i }).click();
       await sel.locator(".lp-item", { hasText: "Cool Breeze" }).waitFor({ state: "detached", timeout: 15000 });
       expect((await fetch(`${BASE}/s/test-shop/table-fan`)).status === 404, "removed product still reachable in the shop");

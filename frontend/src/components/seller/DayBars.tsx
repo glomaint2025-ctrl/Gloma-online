@@ -15,8 +15,8 @@ export function lastDays(rows: { day: string; n: number; cents: number | string 
 }
 
 /** Made-up earnings for an empty chart, so a new reseller sees what it will look like. Same every load. */
-const SAMPLE = [1200, 0, 2400, 1800, 3100, 900, 2600, 4200, 3300, 0, 5100, 3800, 6200, 4700];
-const SAMPLE_N = [1, 0, 2, 1, 2, 1, 2, 3, 2, 0, 3, 2, 4, 3];
+export const SAMPLE = [1200, 0, 2400, 1800, 3100, 900, 2600, 4200, 3300, 0, 5100, 3800, 6200, 4700];
+export const SAMPLE_N = [1, 0, 2, 1, 2, 1, 2, 3, 2, 0, 3, 2, 4, 3];
 
 /** One bar per day that grows in, with the amount and order count on hover or focus. With no earnings yet it shows a labelled, animated sample. */
 export default function DayBars({ days, empty }: { days: Day[]; empty: string }) {

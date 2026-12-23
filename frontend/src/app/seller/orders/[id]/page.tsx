@@ -29,11 +29,11 @@ export default async function SellerOrder({ params, searchParams }: { params: Pr
 
   return (
     <>
-      <p style={{ marginBottom: ".8rem" }}><Link href="/seller/orders" className="d-link-btn">← All orders</Link></p>
-      <div className="d-top">
+      <div className="rh-ph rh-od">
         <div>
-          <p className="s-label">{CHANNEL_LABEL[o.channel as Channel]} · {when(o.placedAt)}</p>
-          <h1 className="mono" style={{ letterSpacing: "-.02em" }}>{o.reference}</h1>
+          <Link href="/seller/orders" className="rh-back"><Icon id="arrowLeft" size={16} /> All orders</Link>
+          <p>{CHANNEL_LABEL[o.channel as Channel]} · {when(o.placedAt)}</p>
+          <h1>{o.reference}</h1>
           <p><OrderPill status={status} /> <span className="o-sub" style={{ display: "inline", marginLeft: ".4rem" }}>{status === "cancelled" ? `Reason: ${o.cancelReason}` : paymentLabel(o.paymentStatus)}</span></p>
         </div>
       </div>

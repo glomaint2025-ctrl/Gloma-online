@@ -84,6 +84,7 @@ export default function ShopStudio({ shop, url, initial, products }: { shop: Sho
       <aside className="ms-side">
         <section className="d-card ms-view" aria-labelledby="pv-h" style={{ ["--brand" as string]: draft.brandColor }}>
           <div className="d-card__head"><h2 id="pv-h">What customers see</h2>{shop.approved && <Link href={`/s/${shop.handle}`}>Open my shop <ArrowRight size={14} /></Link>}</div>
+          <div className="rh-phone">
           <div className="ms-pv">
             <div className="ms-pv__cover">{shop.cover && <img src={shop.cover} alt="" />}</div>
             <div className="ms-pv__in">
@@ -111,6 +112,7 @@ export default function ShopStudio({ shop, url, initial, products }: { shop: Sho
             ) : (
               <p>Customers see your products here. Pick some from the catalogue and set your prices. <Link className="s-btn s-btn--ink s-btn--sm" href="/shop"><Icon id="plus" size={15} /> Find products</Link></p>
             )}
+          </div>
           </div>
         </section>
         <ShopLink url={url} name={saved.name} approved={shop.approved} />

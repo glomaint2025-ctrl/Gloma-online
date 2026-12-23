@@ -105,8 +105,14 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
   }));
 
   return (
-    <div className="src">
-      <section className="src-hero" aria-labelledby="src-title">
+    <div className={staff ? "src" : "src rh-src"}>
+      {!staff && (
+        <div className="rh-ph">
+          <h1>Find something to sell</h1>
+          <p>You see what you pay and what you earn before you sell. {shop && <Link href="/seller/products">{all.filter((p) => p.inShop).length} in your shop</Link>}</p>
+        </div>
+      )}
+      {staff && <section className="src-hero" aria-labelledby="src-title">
         <div className="s-wrap src-hero__in">
           <div>
           <p className="kicker">For {shop?.name ?? "resellers"}</p>
@@ -114,7 +120,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
           <p className="src-hero__lead">Add products to your shop without buying stock. You see what you pay and what you earn before you sell.</p>
           <dl className="src-hero__stats">
             <div><dt>Products</dt><dd>{all.length}</dd></div>
-            {staff ? <div><dt>Suppliers</dt><dd>{suppliers.length}</dd></div> : <div><dt>Categories</dt><dd>{inCategory.size}</dd></div>}
+            <div><dt>Suppliers</dt><dd>{suppliers.length}</dd></div>
             {shop && <div><dt>In your shop</dt><dd><Link href="/seller/products">{all.filter((p) => p.inShop).length}</Link></dd></div>}
           </dl>
           </div>
@@ -132,9 +138,9 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
             </div>
           )}
         </div>
-      </section>
+      </section>}
 
-      <div className="s-wrap src-body">
+      <div className={staff ? "s-wrap src-body" : "src-body"}>
         <LiveFilter action="/shop" label="Find products" className="src-bar">
           <label className="gx-search"><Icon id="search" size={18} /><span className="sr-only">Search products</span><input name="q" type="search" defaultValue={q} placeholder="Search products or brands" /></label>
           <select name="sort" aria-label="Show" defaultValue={sort === "new" ? "" : sort}>{SORTS.map((s) => <option key={s.id} value={s.id === "new" ? "" : s.id}>{s.label}</option>)}</select>

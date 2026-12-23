@@ -4,17 +4,20 @@ import LiveFilter from "@/components/admin/LiveFilter";
 import { Icon } from "@/components/ui/Icons";
 import { OrderPill } from "@/components/orders/Pills";
 import { sellerContext } from "@/server/auth/current";
+import { orderPhotos } from "@/server/orders/photos";
 import { sellerOrders, type OrderTab } from "@/server/orders/service";
 import { CHANNEL_LABEL, type Channel } from "@/server/orders/machine";
 import { formatLkr } from "@/server/lib/money";
 
 export const metadata: Metadata = { title: "Orders" };
 
-const TABS: { key: OrderTab; label: string; ic: string }[] = [
-  { key: "all", label: "All", ic: "grid" }, { key: "confirm", label: "Awaiting approval", ic: "clock" }, { key: "active", label: "In progress", ic: "box" },
-  { key: "dispatched", label: "On the way", ic: "truck" }, { key: "problems", label: "Delivery problems", ic: "shield" }, { key: "delivered", label: "Delivered", ic: "check" },
-  { key: "cancelled", label: "Cancelled", ic: "close" },
+const TABS: { key: OrderTab; label: string }[] = [
+  { key: "all", label: "All orders" }, { key: "confirm", label: "Awaiting approval" }, { key: "active", label: "In progress" }, { key: "dispatched", label: "On the way" },
+  { key: "delivered", label: "Delivered" }, { key: "problems", label: "Delivery problems" }, { key: "cancelled", label: "Cancelled" },
 ];
+/** How far along an order is, out of 4: approved, packed, sent, delivered. */
+const stepOf = (s: string) => (["delivered", "completed"].includes(s) ? 4 : ["dispatched", "in_transit", "out_for_delivery", "delivery_failed", "return_requested", "returning", "returned", "refunded"].includes(s) ? 3 : ["confirmed", "stock_reserved", "processing", "packed", "ready_for_dispatch"].includes(s) ? 2 : 1);
+const BAD = ["out_of_stock", "delivery_failed", "return_requested", "returning", "returned", "refunded"];
 const when = (d: Date) => d.toLocaleString("en-GB", { timeZone: "Asia/Colombo", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string }> }) {
@@ -25,45 +28,28 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const { list, counts } = await sellerOrders(db, actor, shop.id, { tab, q: sp.q });
   const qs = (t: OrderTab) => `/seller/orders?tab=${t}${sp.q ? `&q=${encodeURIComponent(sp.q)}` : ""}`;
 
-  const live = list.filter(({ o }) => o.status !== "cancelled");
-  const earn = live.reduce((t, { f }) => t + (f.sellerEstimatedCents ?? 0), 0);
-  const stats = [
-    { label: "Awaiting approval", n: counts.confirm, ic: "clock", tab: "confirm" as OrderTab },
-    { label: "On the way", n: counts.dispatched, ic: "truck", tab: "dispatched" as OrderTab },
-    { label: "Delivered", n: counts.delivered, ic: "check", tab: "delivered" as OrderTab },
-  ];
+  const earn = list.filter(({ o }) => o.status !== "cancelled").reduce((t, { f }) => t + (f.sellerEstimatedCents ?? 0), 0);
+  const photos = await orderPhotos(db, list.map(({ o }) => o.id));
   const canAdd = shop.status === "approved";
 
   return (
-    <div className="ol">
-      <section className="ol-hero" aria-labelledby="ol-title">
-        <div className="ol-hero__txt">
-          <p className="ol-kick"><Icon id="truck" size={15} /> {counts.all} order{counts.all === 1 ? "" : "s"}{counts.confirm ? ` · ${counts.confirm} awaiting approval` : ""}</p>
-          <h1 id="ol-title">Orders</h1>
-          <p>Orders from your shop and the ones you add yourself. Gloma Online checks every order, then it is packed and sent to the courier.</p>
-          {canAdd && <Link className="ol-new" href="/seller/orders/new"><span><Icon id="plus" size={16} /></span> New order</Link>}
-        </div>
-        <ul className="ol-stats">
-          {stats.map((x) => (
-            <li key={x.label}><Link href={qs(x.tab)}><span className="ol-stats__ic"><Icon id={x.ic} size={18} /></span><b>{x.n}</b><small>{x.label}</small></Link></li>
-          ))}
-          <li className="ol-stats__earn"><div><span className="ol-stats__ic"><Icon id="wallet" size={18} /></span><b>{formatLkr(earn)}</b><small>Est. earnings{tab !== "all" ? " (this list)" : ""}</small></div></li>
-        </ul>
-      </section>
-
-      <div className="ol-bar">
-        <nav className="ol-tabs" aria-label="Order lists">
-          {TABS.map((t) => (
-            <Link key={t.key} href={qs(t.key)} aria-current={t.key === tab ? "page" : undefined} data-alert={t.key === "problems" && counts.problems > 0}>
-              <Icon id={t.ic} size={15} />{t.label}<span className="ol-tabs__n">{counts[t.key]}</span>
-            </Link>
-          ))}
-        </nav>
-        <LiveFilter action="/seller/orders" label="Search orders" className="ol-search">
-          <input type="hidden" name="tab" value={tab} />
-          <label className="gx-search"><Icon id="search" size={18} /><span className="sr-only">Search orders</span><input name="q" type="search" defaultValue={sp.q ?? ""} placeholder="Order number, customer name or phone" /></label>
-        </LiveFilter>
+    <div className="rh-orders">
+      <div className="rh-ph">
+        <h1>Orders</h1>
+        {canAdd && <Link className="rh-btn rh-btn--gold" href="/seller/orders/new"><Icon id="plus" size={18} /> New order</Link>}
       </div>
+
+      <nav className="rh-stops" aria-label="Order lists">
+        {TABS.map((t) => (
+          <Link key={t.key} href={qs(t.key)} scroll={false} aria-current={t.key === tab ? "page" : undefined} data-alert={(t.key === "problems" && counts.problems > 0) || undefined}>
+            <b className="rh-num">{counts[t.key]}</b>{t.label}
+          </Link>
+        ))}
+      </nav>
+      <LiveFilter action="/seller/orders" label="Search orders" className="rh-find">
+        <input type="hidden" name="tab" value={tab} />
+        <label className="gx-search"><Icon id="search" size={18} /><span className="sr-only">Search orders</span><input name="q" type="search" defaultValue={sp.q ?? ""} placeholder="Order number, customer name or phone" /></label>
+      </LiveFilter>
 
       {list.length === 0 ? (
         <div className="ol-empty">
@@ -78,21 +64,35 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           ) : <div className="ol-empty__acts"><Link className="s-btn s-btn--line" href="/seller/orders">Show all orders</Link></div>}
         </div>
       ) : (
-        <ul className="ol-list">
-          {list.map(({ o, f, items }, i) => (
-            <li key={o.id} style={{ ["--i" as string]: Math.min(i, 12) }}>
-              <Link className="ol-row" href={`/seller/orders/${o.id}`}>
-                <span className="ol-row__av" aria-hidden="true">{(o.customerName || "?").slice(0, 1).toUpperCase()}</span>
-                <span className="ol-row__who"><b>{o.customerName}</b><small>{o.city}, {o.district}</small></span>
-                <span className="ol-row__what"><b>{items[0]?.qty} × {items[0]?.name}</b><small>{items.length > 1 ? `and ${items.length - 1} more · ` : ""}{o.reference} · {when(o.placedAt)} · {CHANNEL_LABEL[o.channel as Channel]}</small></span>
-                <span className="ol-row__money"><b>{formatLkr(o.totalCents)}</b><small className={o.status === "cancelled" ? "" : "up"}>{o.status === "cancelled" ? "No earnings" : `You earn ${formatLkr(f.sellerEstimatedCents)}`}</small></span>
-                <span className="ol-row__st"><OrderPill status={o.status} /></span>
-                <span className="ol-row__go" aria-hidden="true"><Icon id="arrowLeft" size={16} /></span>
-              </Link>
-            </li>
-          ))}
+        <ul className="rh-olist">
+          {list.map(({ o, f, items }) => {
+            const step = stepOf(o.status), bad = BAD.includes(o.status), off = o.status === "cancelled";
+            return (
+              <li key={o.id}>
+                <details className="rh-oc" name="order">
+                  <summary>
+                    {photos.has(o.id) ? <img src={`/media/products/${photos.get(o.id)}-sm.webp`} alt="" width={76} height={76} loading="lazy" /> : <span className="rh-ph0"><Icon id="box" size={24} /></span>}
+                    <span className="rh-oc__who"><b>{o.customerName}</b><small>{items[0]?.qty} × {items[0]?.name}{items.length > 1 && ` and ${items.length - 1} more`}</small></span>
+                    <span className="rh-oc__st"><OrderPill status={o.status} />{!off && <span className="rh-prog" data-bad={bad || undefined} aria-hidden="true">{[1, 2, 3, 4].map((k) => <i key={k} data-on={k <= step || undefined} />)}</span>}</span>
+                    <span className="rh-r"><b>{formatLkr(o.totalCents)}</b><small className={off ? undefined : "rh-earn"}>{off ? "No earnings" : `You earn ${formatLkr(f.sellerEstimatedCents)}`}</small></span>
+                    <span className="rh-oc__chev"><Icon id="chevron" size={18} /></span>
+                  </summary>
+                  <div className="rh-oc__more">
+                    <dl>
+                      <div><dt>Order</dt><dd>{o.reference}</dd></div>
+                      <div><dt>Placed</dt><dd>{when(o.placedAt)}</dd></div>
+                      <div><dt>Deliver to</dt><dd>{o.city}, {o.district}</dd></div>
+                      <div><dt>Came from</dt><dd>{CHANNEL_LABEL[o.channel as Channel]}</dd></div>
+                    </dl>
+                    <Link className="rh-btn rh-btn--ink rh-btn--sm" href={`/seller/orders/${o.id}`} aria-label={`Open order ${o.reference}`}>Open order</Link>
+                  </div>
+                </details>
+              </li>
+            );
+          })}
         </ul>
       )}
+      {earn > 0 && <p className="rh-sum">Est. earnings in this list <b>{formatLkr(earn)}</b></p>}
       <p className="lp-foot">Est. earnings = your price − Company price − delivery cost, as worked out when the order was placed.</p>
     </div>
   );

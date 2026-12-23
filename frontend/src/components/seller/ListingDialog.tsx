@@ -1,5 +1,6 @@
 "use client";
 
+import "@/styles/reseller.css";
 import { useEffect, useRef, useState } from "react";
 import { ActionForm, FieldError, useFormResult } from "@/components/admin/ActionForm";
 import { Icon } from "@/components/ui/Icons";
@@ -42,7 +43,7 @@ export default function ListingDialog({ mode, shopId, handle, product, listing, 
           <Icon id={mode === "add" ? "plus" : "sliders"} size={15} /> {label ?? (mode === "add" ? "Add" : "Edit")}
         </button>
       )}
-      <dialog ref={ref} className="d-dialog" aria-label={t} onClick={(e) => { if (e.target === ref.current) close(); }}>
+      <dialog ref={ref} className="d-dialog rh-ld" aria-label={t} onClick={(e) => { if (e.target === ref.current) close(); }}>
         <ActionForm action={mode === "add" ? addListingAction : updateListingAction} className="d-dialog__in">
           <CloseOnDone close={close} />
           <input type="hidden" name="shopId" value={shopId} />
@@ -50,46 +51,40 @@ export default function ListingDialog({ mode, shopId, handle, product, listing, 
           <input type="hidden" name="productId" value={product.id} />
           {listing && <input type="hidden" name="listingId" value={listing.id} />}
           <input type="hidden" name="prices" value={JSON.stringify(product.variants.map((v) => ({ variantId: v.id, price: prices[v.id] ?? "" })))} />
-          <div className="s-drawer__head">
-            <div>
-              <p className="s-label">{mode === "add" ? "Add to my shop" : "My shop"}</p>
-              <h2 style={{ fontWeight: 600 }}>{mode === "add" ? "Set your prices" : "Edit product"}</h2>
-            </div>
-            <button className="s-iconbtn" type="button" onClick={close} aria-label="Close"><Icon id="arrowLeft" size={18} /></button>
-          </div>
-          <div className="d-dialog__body" style={{ display: "grid", gap: "1rem", alignContent: "start" }}>
-            <div className="pe-item">
-              {product.thumb ? <img src={product.thumb} alt="" width={64} height={64} /> : <span className="p-thumb" />}
-              <div><b>{product.name}</b><span className="mono">{product.variants.length} option{product.variants.length === 1 ? "" : "s"}</span></div>
-            </div>
+          <button className="rh-x" type="button" onClick={close} aria-label="Close"><Icon id="close" size={20} /></button>
+          <div className="rh-ld__img">{product.thumb ? <img src={product.thumb} alt="" /> : <Icon id="box" size={40} />}</div>
+          <div className="d-dialog__body">
+            <h2>{product.name}</h2>
             {product.variants.map((v, i) => {
               const n = Number(prices[v.id]);
               const ok = Number.isFinite(n) && n > 0;
-              const prof = ok ? n - v.smart : null;
+              const prof = ok ? Math.round((n - v.smart) * 100) / 100 : null;
+              const min = Math.ceil(v.lowest / 10) * 10, max = Math.ceil(Math.max((v.recommended ?? 0) * 1.4, (v.price ?? 0) * 1.2, v.lowest * 1.3) / 50) * 50;
+              const set = (x: string) => setPrices((p) => ({ ...p, [v.id]: x }));
               return (
                 <fieldset key={v.id} className="lp-var">
-                  <legend>{v.label}<span className="mono"> · {v.stock > 0 ? `${v.stock} in stock` : "out of stock"}</span></legend>
-                  <dl className="lp-facts">
-                    <div><dt>Company price</dt><dd className="mono">{rs(v.smart)}</dd></div>
-                    <div><dt>Lowest allowed</dt><dd className="mono">{rs(v.lowest)}</dd></div>
-                    <div><dt>Suggested retail</dt><dd className="mono">{v.recommended !== null ? rs(v.recommended) : "—"}</dd></div>
-                  </dl>
+                  <legend className={product.variants.length > 1 ? undefined : "sr-only"}>{v.label}<span> · {v.stock > 0 ? `${v.stock} in stock` : "out of stock"}</span></legend>
+                  <p className="rh-ld__earn" aria-live="polite"><span>You earn on each sale</span><b className="rh-num" data-loss={(prof !== null && prof < 0) || undefined}>{prof === null ? "—" : prof < 0 ? `−${rs(-prof)}` : rs(prof)}</b></p>
+                  <input className="rh-range" type="range" min={min} max={Math.max(max, min + 50)} step={10} value={ok ? n : min} onChange={(e) => set(e.target.value)} aria-label="Slide to change your price" />
                   <div className="s-field">
                     <label htmlFor={`lp-${product.id}-${i}`}>Your selling price (Rs)</label>
-                    <input id={`lp-${product.id}-${i}`} inputMode="decimal" value={prices[v.id] ?? ""} onChange={(e) => setPrices((p) => ({ ...p, [v.id]: e.target.value }))}
+                    <input id={`lp-${product.id}-${i}`} inputMode="decimal" value={prices[v.id] ?? ""} onChange={(e) => set(e.target.value)}
                       aria-invalid={ok && n < v.lowest} />
                     {ok && n < v.lowest && <span className="s-field__err">Below the lowest allowed price ({rs(v.lowest)}).</span>}
                   </div>
-                  <p className="lp-profit" aria-live="polite">
-                    Your margin per sale: <b className="mono">{prof !== null && prof >= 0 ? `${rs(Math.round(prof * 100) / 100)} · ${Math.round((prof / n) * 100)}%` : "—"}</b>
-                    <small>Before delivery and other fees.</small>
-                  </p>
+                  <dl className="lp-facts">
+                    <div><dt>You pay</dt><dd>{rs(v.smart)}</dd></div>
+                    <div><dt>Lowest allowed</dt><dd>{rs(v.lowest)}</dd></div>
+                    <div><dt>Suggested price</dt><dd>{v.recommended !== null ? rs(v.recommended) : "—"}</dd></div>
+                  </dl>
                 </fieldset>
               );
             })}
+            <p className="rh-ld__note">Before delivery and other fees.</p>
             <FieldError name="prices" />
             {mode === "edit" && listing && (
-              <>
+              <details className="rh-ld__more">
+                <summary>Title, description and stock <Icon id="chevron" size={16} /></summary>
                 <div className="s-field">
                   <label htmlFor={`lt-${listing.id}`}>Title in your shop <span style={{ fontWeight: 400, color: "var(--muted)" }}>(optional)</span></label>
                   <input id={`lt-${listing.id}`} name="title" defaultValue={listing.title ?? ""} maxLength={160} placeholder={product.name} />
@@ -105,10 +100,10 @@ export default function ListingDialog({ mode, shopId, handle, product, listing, 
                   <FieldError name="stockLimit" />
                 </div>
                 <label className="lp-check"><input type="checkbox" name="featured" defaultChecked={listing.featured} /> Feature at the top of my shop</label>
-              </>
+              </details>
             )}
           </div>
-          <div className="s-sum" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: ".6rem" }}>
+          <div className="s-sum">
             <button className="s-btn s-btn--line s-btn--sm" type="button" onClick={close}>Cancel</button>
             <button className="s-btn s-btn--ink s-btn--sm" type="submit"><Icon id="check" size={15} /> {mode === "add" ? "Add to my shop" : "Save"}</button>
           </div>

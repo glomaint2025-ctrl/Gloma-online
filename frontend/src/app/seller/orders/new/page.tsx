@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Icon } from "@/components/ui/Icons";
 import ManualOrderForm from "@/components/seller/ManualOrderForm";
 import { sellerContext } from "@/server/auth/current";
 import { bankDetails, deliverySettings, manualOrderOptions } from "@/server/orders/service";
@@ -14,10 +15,9 @@ export default async function NewOrder() {
   const [options, s, bal, bank] = await Promise.all([manualOrderOptions(db, actor, shop.id), deliverySettings(db), getAccountBalances(db, "shop", shop.id), bankDetails(db)]);
   return (
     <>
-      <p style={{ marginBottom: ".8rem" }}><Link href="/seller/orders" className="d-link-btn">← All orders</Link></p>
-      <div className="d-top">
+      <div className="rh-ph">
         <div>
-          <p className="s-label">Manual order</p>
+          <Link href="/seller/orders" className="rh-back"><Icon id="arrowLeft" size={16} /> All orders</Link>
           <h1>New order</h1>
           <p>For orders you took on WhatsApp, Facebook, Instagram, TikTok, by phone or in person. Products come from your shop.</p>
         </div>

@@ -105,9 +105,10 @@ async function signIn(page, email, password) {
       await signIn(sel, "seller@dev.smarttime.test", "Dev-seller-2026!");
       await sel.waitForURL(`${BASE}/seller`, { timeout: 20000 });
       await sel.goto(`${BASE}/seller/orders?tab=confirm`);
-      const row = sel.locator("tr", { hasText: ref });
+      const row = sel.locator(".rh-oc", { hasText: ref });
       await row.waitFor();
       expect((await row.innerText()).includes("Rs 800"), "estimated earnings should be Rs 5,450 − Rs 4,300 − Rs 350 = Rs 800");
+      await row.locator("summary").click();
       await row.getByRole("link", { name: ref }).click();
       await sel.waitForURL(/\/seller\/orders\/[0-9a-f-]{36}$/);
       sellerOrderUrl = sel.url();
@@ -196,7 +197,7 @@ async function signIn(page, email, password) {
       await sel.getByText("Awaiting approval").first().waitFor();
       expect((await sel.locator(".o-money .total").innerText()).includes("Rs 1,050"), "server estimate should be Rs 1,050");
       await sel.goto(`${BASE}/seller/orders`);
-      expect(await sel.locator("tbody tr").count() === 2, "seller should have 2 orders");
+      expect(await sel.locator(".rh-oc").count() === 2, "seller should have 2 orders");
       await adm.goto(`${BASE}/admin/alerts`);
       await adm.getByText("Test Shop (sample) lowered the price").first().waitFor();
     });

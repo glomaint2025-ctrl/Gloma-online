@@ -2,6 +2,7 @@
 
 import { createContext, useContext } from "react";
 import TopShell from "@/components/ui/TopShell";
+import SellerTabs from "./SellerTabs";
 
 export type SellerAccount = { name: string; email: string; shop: { name: string; handle: string; status: string; logo?: string | null; color?: string | null } | null; toConfirm: number };
 
@@ -24,6 +25,7 @@ export default function SellerShell({ account, children }: { account: SellerAcco
   const NAV = nav(account.toConfirm).map((n) => ({ ...n, countLabel: n.count ? `${n.count} awaiting approval` : undefined }));
   return (
     <AccountCtx.Provider value={account}>
+      <div className="rh">
       <TopShell area="Reseller hub" root="/seller" nav={NAV} help="/seller/help"
         place={{ name: account.shop?.name ?? "Reseller hub", sub: account.shop ? `/s/${account.shop.handle}` : undefined }}
         user={{ name: account.name, email: account.email, logo: account.shop?.logo }}
@@ -35,6 +37,8 @@ export default function SellerShell({ account, children }: { account: SellerAcco
         ) : undefined}>
         {children}
       </TopShell>
+      <SellerTabs toConfirm={account.toConfirm} canAdd={account.shop?.status === "approved"} />
+      </div>
     </AccountCtx.Provider>
   );
 }

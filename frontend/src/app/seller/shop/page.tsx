@@ -19,7 +19,7 @@ export default async function ShopPage() {
   const v = `?v=${shop.updatedAt.getTime()}`;
   return (
     <>
-      <div className="d-top">
+      <div className="rh-ph">
         <div>
           <h1>My shop <span className="ms-status" data-live={shop.status === "approved"}>{STATUS[shop.status] ?? "Waiting for approval"}</span></h1>
           <p>Set up how your shop looks. The preview changes as you type; customers see it after you save.</p>

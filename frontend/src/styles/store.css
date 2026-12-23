@@ -1931,11 +1931,6 @@ button.ap-cover, .ap-x { cursor: pointer; }
 .rv-hero__top { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem 1.5rem; }
 .rv-hi { font-size: .95rem; color: rgba(255, 255, 255, .75); }
 .rv-hero h1 { font-size: clamp(1.7rem, 3.4vw, 2.5rem); font-weight: 600; letter-spacing: -.03em; line-height: 1.1; color: #fff; margin: .15rem 0 .7rem; }
-.rv-link { display: inline-flex; align-items: center; gap: .55rem; max-width: 100%; padding: .3rem .3rem .3rem .85rem; border-radius: 14px; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .14); color: #f0ca7d; }
-.rv-link a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #fff; font-size: .9rem; }
-.rv-link a:hover { text-decoration: underline; }
-.rv-link button { flex: none; display: inline-flex; align-items: center; gap: .35rem; min-height: 36px; padding: 0 .8rem; border: 0; border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-size: .82rem; font-weight: 600; cursor: pointer; }
-.rv-link button[data-done="true"] { background: #7fe0b0; }
 .rv-acts { display: flex; flex-wrap: wrap; gap: .5rem; }
 .rv-btn { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 44px; padding: 0 1.05rem; border-radius: 14px; border: 1px solid rgba(255, 255, 255, .22); background: rgba(255, 255, 255, .06); color: #fff; font-size: .9rem; font-weight: 600; white-space: nowrap; transition: background-color .2s, transform .25s var(--ease), filter .2s; }
 .rv-btn:hover { background: rgba(255, 255, 255, .14); transform: translateY(-2px); }
@@ -2032,7 +2027,7 @@ button.ap-cover, .ap-x { cursor: pointer; }
   .rv-money { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .6rem; } .rv-money > div { padding: .85rem .9rem; }
   .rv-pipe { gap: .6rem; } .rv-pipe a { grid-template-columns: 1fr; padding: .85rem; } .rv-pipe__icon { grid-row: auto; width: 38px; height: 38px; margin-bottom: .3rem; }
   .rv-orders a { grid-template-columns: auto minmax(0, 1fr) auto; } .rv-orders .rv-pill { grid-column: 2; grid-row: 2; justify-self: start; } .rv-orders__amt { grid-row: 1 / 3; grid-column: 3; }
-  .rv-bars { height: 160px; } .rv-link { width: 100%; }
+  .rv-bars { height: 160px; }
 }
 @keyframes rvBar { from { transform: scaleY(0); } }
 @keyframes rvGrow { from { transform: scaleX(0); } }
