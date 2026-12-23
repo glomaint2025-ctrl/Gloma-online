@@ -24,9 +24,9 @@ export const metadata: Metadata = {
     siteName: site.name,
     title: "Gloma Online | Start selling online without the stock",
     description: site.description,
-    images: [{ url: "/og.jpg", width: 1200, height: 630, alt: "Gloma Online: start selling online without the stock" }],
+    images: [{ url: "/og-gloma.jpg", width: 1200, height: 630, alt: "Gloma Online: start selling online without the stock" }],
   },
-  twitter: { card: "summary_large_image", images: ["/og.jpg"] },
+  twitter: { card: "summary_large_image", images: ["/og-gloma.jpg"] },
 };
 
 export const viewport: Viewport = { themeColor: "#081830", width: "device-width", initialScale: 1 };

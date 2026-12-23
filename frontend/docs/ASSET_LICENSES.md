@@ -92,7 +92,7 @@ Rejected for visible third-party brands: a Hikvision-branded camera, JBL and Bos
 | File | Source | Status |
 |---|---|---|
 | `public/brand/smarttime-logo.png`, `mark.png`, `logo-sm.png`, `src/app/icon.png` | Cut out from the official logo at https://smarttime.lk/images/logonew.png | The client's own brand. Replace with original vector files if available. |
-| `public/og.jpg` | Screenshot of this page's hero (contains a frame of Pexels 4281239) | Own design + Pexels License |
+| `public/og-gloma.jpg` | Link preview photo: Gloma Online logo and name on a plain background | Own design |
 
 ## Fonts and libraries
 
