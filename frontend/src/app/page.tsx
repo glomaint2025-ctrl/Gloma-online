@@ -1,6 +1,7 @@
 import Nav from "@/components/layout/Nav";
 import Footer from "@/components/layout/Footer";
 import Hero from "@/components/sections/Hero";
+import Showcase from "@/components/sections/Showcase";
 import Features from "@/components/sections/Features";
 import SellerTools from "@/components/sections/SellerTools";
 import Categories from "@/components/sections/Categories";
@@ -20,6 +21,7 @@ export default function Home() {
       <Nav />
       <main id="main">
         <Hero />
+        <Showcase />
         <Features />
         <SellerTools />
         <Categories />
