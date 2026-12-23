@@ -14,7 +14,7 @@ What Phases 1 to 3 implement, and what is still open. Report anything that looks
 | Email verification | Required before first sign-in; token 48 h, single use, hash stored; confirmed by a button (link scanners can't use it up) |
 | Password reset | Token 1 h, single use; ends every session of the account |
 | Suspension | Suspended or disabled accounts are rejected at sign-in and every request; suspension ends their sessions |
-| Two-step verification | TOTP (RFC 6238) required for Super Admin, Platform Admin and Finance Officer; optional for others later. Secret encrypted with AES-256-GCM (`APP_ENCRYPTION_KEY`). Staff pages are unreachable until the code is verified for that session |
+| Two-step verification | **Temporarily off since 23 Dec 2026; set `ADMIN_TWO_STEP=on` to turn it back on.** When on: TOTP (RFC 6238) required for Super Admin, Platform Admin and Finance Officer; optional for others later. Secret encrypted with AES-256-GCM (`APP_ENCRYPTION_KEY`). Staff pages are unreachable until the code is verified for that session |
 | Redirects | Post-sign-in `next` accepts same-site paths only (no open redirect) |
 | CSRF | Server actions only accept same-origin POSTs (Next.js checks Origin); cookies are SameSite=Lax |
 

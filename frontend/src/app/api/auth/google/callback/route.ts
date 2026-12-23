@@ -4,7 +4,7 @@ import { getDb } from "@/server/db/client";
 import { sessions, users } from "@/server/db/schema";
 import { randomToken, sha256 } from "@/server/lib/crypto";
 import { approvalStatusFor, audit, grantsOf, SESSION_TTL_MS, STAFF_SESSION_TTL_MS } from "@/server/auth/service";
-import { homeFor, isStaff, requiresMfa } from "@/server/auth/rbac";
+import { homeFor, isStaff, needsCode } from "@/server/auth/rbac";
 import { SESSION_COOKIE } from "@/server/auth/session";
 
 export const dynamic = "force-dynamic";
@@ -98,7 +98,7 @@ export async function GET(req: NextRequest) {
       userAgent,
     });
 
-    const needsMfa = !!user.mfaEnabledAt || requiresMfa(grants);
+    const needsMfa = needsCode(user.mfaEnabledAt, grants);
     const destination = needsMfa ? "/signin/mfa" : homeFor(grants);
     const res = NextResponse.redirect(`${origin}${destination}`);
     res.cookies.delete("gloma_oauth_state");

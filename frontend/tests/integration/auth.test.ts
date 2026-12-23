@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { and, eq, sql } from "drizzle-orm";
 import { testDb } from "../support/db";
 import type { Db } from "@/server/db/client";
@@ -208,6 +208,16 @@ describe("staff MFA", () => {
 
     const second = await auth.signIn(db, "admin@example.test", "admin pass 123", ctx("10.3.0.2"));
     expect(second.ok && second.value.mfa).toBe("verify");
+  });
+  it("asks for no code while ADMIN_TWO_STEP is off, and does not count that sign-in as checked", async () => {
+    vi.stubEnv("ADMIN_TWO_STEP", "");
+    try {
+      const r = await auth.signIn(db, "admin@example.test", "admin pass 123", ctx("10.3.0.3"));
+      if (!r.ok) throw new Error(r.error);
+      expect(r.value.mfa).toBe("none");
+      expect((await auth.validateSession(db, r.value.token))?.session.mfaVerified).toBe(false); // asked for a code once it is on again
+      expect((await auth.signIn(db, "admin@example.test", "wrong pass 123", ctx("10.3.0.3"))).ok).toBe(false);
+    } finally { vi.unstubAllEnvs(); }
   });
 });
 

@@ -11,7 +11,7 @@ export default defineConfig({
   test: {
     include: ["tests/**/*.test.ts"],
     environment: "node",
-    env: { NODE_ENV: "test", SCRYPT_LOG_N: "12" },
+    env: { NODE_ENV: "test", SCRYPT_LOG_N: "12", ADMIN_TWO_STEP: "on" },
     testTimeout: 30_000,
     hookTimeout: 60_000,
   },

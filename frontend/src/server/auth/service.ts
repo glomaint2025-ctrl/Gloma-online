@@ -12,7 +12,7 @@ import { LEGAL } from "@/content/legal";
 import { emailProvider } from "../env";
 import { decrypt, dummyHash, encrypt, hashPassword, needsRehash, randomToken, sha256, verifyPassword } from "../lib/crypto";
 import { sendEmail } from "../lib/email";
-import { isRole, isStaff, requiresMfa, type Grant } from "./rbac";
+import { isRole, isStaff, needsCode, requiresMfa, type Grant } from "./rbac";
 import { newTotpSecret, otpauthUrl, verifyTotp } from "./totp";
 import { slugifyHandle } from "./validation";
 
@@ -331,8 +331,8 @@ export async function signIn(db: Db, emailRaw: string, password: string, ctx: Ct
   if (needsRehash(u.passwordHash)) await db.update(users).set({ passwordHash: await hashPassword(password) }).where(eq(users.id, u.id));
   const grants = await grantsOf(db, u.id);
   const staff = grants.some((g) => ["super_admin", "platform_admin", "finance_officer", "support_officer"].includes(g.role));
-  const mfa: SignInOutcome["mfa"] = u.mfaEnabledAt ? "verify" : requiresMfa(grants) ? "enroll" : "none";
-  const { token, expiresAt } = await createSession(db, u.id, ctx, { staff, mfaVerified: mfa === "none" });
+  const mfa: SignInOutcome["mfa"] = !needsCode(u.mfaEnabledAt, grants) ? "none" : u.mfaEnabledAt ? "verify" : "enroll";
+  const { token, expiresAt } = await createSession(db, u.id, ctx, { staff, mfaVerified: mfa === "none" && !requiresMfa(grants) });
   await db.update(users).set({ lastLoginAt: now }).where(eq(users.id, u.id));
   await audit(db, ctx, "auth.signin", { actor: u.id, targetType: "user", targetId: u.id, metadata: { mfa } });
   return ok({ token, expiresAt, userId: u.id, grants, mfa });

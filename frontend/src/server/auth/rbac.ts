@@ -83,6 +83,14 @@ export function canAccessShopOrStaff(grants: readonly Grant[], shopId: string, p
 }
 
 export const requiresMfa = (grants: readonly Grant[]) => grants.some((g) => MFA_REQUIRED_ROLES.includes(g.role));
+/**
+ * TEMPORARILY OFF (owner's decision, 23 Dec 2026): admins and finance sign in without an authenticator code.
+ * To turn it back on, set ADMIN_TWO_STEP=on (Vercel: Settings → Environment Variables, then redeploy). Authenticators already
+ * set up keep working, and admins who signed in meanwhile are asked for a code at once.
+ */
+const adminTwoStep = () => process.env.ADMIN_TWO_STEP === "on";
+/** Whether this person must give an authenticator code before they are fully signed in. */
+export const needsCode = (enabledAt: Date | null, grants: readonly Grant[]) => (requiresMfa(grants) ? adminTwoStep() : !!enabledAt);
 export const isStaff = (grants: readonly Grant[]) => grants.some((g) => STAFF_ROLES.includes(g.role));
 
 /** Where a user lands after signing in. */

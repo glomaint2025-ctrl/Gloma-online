@@ -3,7 +3,7 @@ import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDb } from "../db/client";
-import { hasPermission, homeFor, requiresMfa, type Permission } from "./rbac";
+import { hasPermission, homeFor, needsCode, type Permission } from "./rbac";
 import { validateSession, type Ctx } from "./service";
 
 /** `__Host-` cookies must be Secure and host-only; plain http://localhost cannot use them, so development uses a plain name. */
@@ -37,7 +37,7 @@ export const getAuth = cache(async () => {
   const db = await getDb();
   const v = await validateSession(db, token);
   if (!v) return null;
-  const mfaPending = !v.session.mfaVerified && (!!v.user.mfaEnabledAt || requiresMfa(v.grants));
+  const mfaPending = !v.session.mfaVerified && needsCode(v.user.mfaEnabledAt, v.grants);
   return { ...v, mfaPending };
 });
 export type Auth = NonNullable<Awaited<ReturnType<typeof getAuth>>>;
