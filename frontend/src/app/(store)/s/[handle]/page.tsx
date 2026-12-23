@@ -30,7 +30,7 @@ export default async function StorefrontPage({ params, searchParams }: { params:
   const q = ((Array.isArray(raw) ? raw[0] : raw) ?? "").trim().slice(0, 60);
   return (
     <>
-      <EnterShop handle={data.shop.handle} name={data.shop.name} />
+      <EnterShop handle={data.shop.handle} name={data.shop.name} logo={data.shop.logoKey && `/media/shops/${data.shop.id}/logo?v=${data.shop.updatedAt.getTime()}`} />
       <SellerStorefront shop={data.shop} items={data.items} q={q} />
     </>
   );

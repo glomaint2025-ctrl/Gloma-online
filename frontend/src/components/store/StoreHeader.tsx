@@ -68,7 +68,7 @@ export default function StoreHeader() {
       <div className="s-head__row">
         {showBack && <button type="button" className="s-head__back" onClick={goBack} aria-label="Go back"><Icon id="arrowLeft" size={19} /></button>}
         {!canBrowse && shop
-          ? <Link className="s-head__shop" href={`/s/${shop.handle}`}><b>{shop.name}</b><small>on Gloma Online</small></Link>
+          ? <Link className="s-head__shop" href={`/s/${shop.handle}`} data-logo={shop.logo ? true : undefined}>{shop.logo && <img className="sfa-logo" src={shop.logo} alt="" width={48} height={48} />}<b>{shop.name}</b><small>on Gloma Online</small></Link>
           : <Link href="/" aria-label="Gloma Online home"><Logo /></Link>}
         <nav className={`s-head__nav${canBrowse ? "" : " s-head__nav--customer"}${back ? " s-head__nav--back" : ""}`} aria-label="Store">
           {nav.map((n) => (

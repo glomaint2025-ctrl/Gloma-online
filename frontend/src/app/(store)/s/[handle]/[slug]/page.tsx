@@ -33,7 +33,7 @@ export default async function ShopProductPage({ params }: P) {
   }
   return (
     <>
-      <EnterShop handle={data.shop.handle} name={data.shop.name} />
+      <EnterShop handle={data.shop.handle} name={data.shop.name} logo={data.shop.logoKey && `/media/shops/${data.shop.id}/logo?v=${data.shop.updatedAt.getTime()}`} />
       <ShopProduct p={data.item} shop={{ handle: data.shop.handle, name: data.shop.name }} related={data.related} reseller={await resellerShare(data.item.slug)} reviews={await productReviewSummary(await getDb(), data.item.id)} />
     </>
   );

@@ -26,7 +26,7 @@ export type CartLine = {
 };
 export type NewLine = Omit<CartLine, "key" | "qty">;
 
-export type ShopRef = { handle: string; name: string };
+export type ShopRef = { handle: string; name: string; logo?: string | null };
 
 type Store = {
   ready: boolean;
@@ -90,7 +90,7 @@ export function StoreProvider({ children, canSeeSmart = false, canBrowse = false
       localStorage.removeItem("st-demo-v1"); // the earlier sample store's data
       const s = JSON.parse(localStorage.getItem(KEY) || "{}");
       if (Array.isArray(s.cart)) setCart(s.cart.filter(valid).slice(0, 50));
-      if (typeof s.shop?.handle === "string" && /^[a-z0-9-]{3,40}$/.test(s.shop.handle) && typeof s.shop.name === "string") setShop({ handle: s.shop.handle, name: s.shop.name });
+      if (typeof s.shop?.handle === "string" && /^[a-z0-9-]{3,40}$/.test(s.shop.handle) && typeof s.shop.name === "string") setShop({ handle: s.shop.handle, name: s.shop.name, logo: typeof s.shop.logo === "string" && s.shop.logo.startsWith("/media/shops/") ? s.shop.logo : null });
       if (typeof s.seller === "boolean") setSellerState(s.seller);
     } catch {}
     setReady(true);
@@ -122,7 +122,7 @@ export function StoreProvider({ children, canSeeSmart = false, canBrowse = false
       return { ...l, price: q.price ?? l.price, max: q.available, qty: q.available > 0 ? Math.min(l.qty, q.available, MAX_QTY) : l.qty, problem };
     }));
   }, []);
-  const enterShop = useCallback((s: ShopRef) => setShop((c) => (c?.handle === s.handle && c.name === s.name ? c : s)), []);
+  const enterShop = useCallback((s: ShopRef) => setShop((c) => (c?.handle === s.handle && c.name === s.name && c.logo === s.logo ? c : s)), []);
   const setSeller = useCallback((v: boolean) => setSellerState(v), []);
 
   const value = useMemo<Store>(() => ({
