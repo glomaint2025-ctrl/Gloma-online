@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import BackToShop from "@/components/store/BackToShop";
 import TrackForm from "@/components/store/TrackForm";
 import { Icon } from "@/components/ui/Icons";
@@ -28,7 +29,7 @@ export default function Track() {
         <section className="tk__form" aria-labelledby="tk-h">
           <h2 id="tk-h">Find your order</h2>
           <TrackForm />
-          <p className="tk__help"><Icon id="phone" size={18} /><span>Can&apos;t find your order number? Ask the shop you ordered from.</span></p>
+          <p className="tk__help"><Icon id="help" size={18} /><span><span>Can&apos;t find your order number? Ask the shop you ordered from.</span> <Link href="/help">Or ask Gloma Online</Link></span></p>
         </section>
       </div>
     </div>

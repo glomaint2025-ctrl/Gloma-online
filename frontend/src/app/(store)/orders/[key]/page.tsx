@@ -93,6 +93,7 @@ export default async function CustomerOrder({ params }: { params: Promise<{ key:
                   {o.seller.email && <> · <a href={`mailto:${o.seller.email}?subject=${encodeURIComponent(`Order ${o.reference}`)}`}>Email</a></>}
                 </p>
               )}
+              <p className="s-order__help"><Link href={`/help?order=${encodeURIComponent(o.reference)}`}>Still need help? Ask Gloma Online</Link></p>
             </section>
           );
         })}

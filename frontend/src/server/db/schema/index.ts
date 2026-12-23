@@ -7,3 +7,4 @@ export * from "./files";
 export * from "./finance";
 export * from "./returns";
 export * from "./integrations";
+export * from "./support";

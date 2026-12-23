@@ -5,6 +5,7 @@ import { requirePermission } from "@/server/auth/session";
 import { STAFF_ROLES, hasPermission } from "@/server/auth/rbac";
 import { getDb } from "@/server/db/client";
 import { unreadAlertCount } from "@/server/admin/alerts";
+import { newHelpCount } from "@/server/support/service";
 import { adminNavigationFor } from "@/server/admin/access";
 import { orders } from "@/server/db/schema";
 import { inArray, sql } from "drizzle-orm";
@@ -16,13 +17,14 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const roles = [...new Set(auth.grants.filter((g) => STAFF_ROLES.includes(g.role)).map((g) => g.role.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase())))];
   const orderStaff = hasPermission(auth.grants, "orders.support");
   const db = await getDb();
-  const [alerts, [pending]] = orderStaff ? await Promise.all([
+  const [alerts, [pending], help] = orderStaff ? await Promise.all([
     unreadAlertCount(db),
     db.select({ n: sql<number>`count(*)::int` }).from(orders).where(inArray(orders.status, ["pending_confirmation", "out_of_stock"])),
-  ]) : [0, [{ n: 0 }]];
+    newHelpCount(db),
+  ]) : [0, [{ n: 0 }], 0];
   return (
     <TopShell area="Gloma Online admin" root="/admin" place={{ name: "Admin", sub: roles.join(" · ") || undefined }}
-      user={{ name: auth.user.fullName, email: auth.user.email }} nav={adminNavigationFor(auth.grants, { alerts, toApprove: pending.n })}>
+      user={{ name: auth.user.fullName, email: auth.user.email }} nav={adminNavigationFor(auth.grants, { alerts, toApprove: pending.n, help })}>
       {children}
     </TopShell>
   );

@@ -903,6 +903,8 @@
 .al__head { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; }
 .al__kind { font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
 .al--new .al__kind::after { content: " · new"; color: #e0453a; }
+.al--Customer { border-left-color: #d9a243; } .al--Reseller { border-left-color: #0a8a1f; } .al--Supplier { border-left-color: #0f2950; }
+.al__facts { margin: 0; font-size: .9rem; color: var(--ink); display: flex; flex-wrap: wrap; gap: .2rem 1.1rem; overflow-wrap: anywhere; } .al--help .al__body { overflow-wrap: anywhere; font-size: .95rem; color: var(--ink); padding: .5rem 0; }
 .al__title { margin: 0; font-weight: 700; font-size: 1.02rem; }
 .al__body { margin: 0; white-space: pre-wrap; font-size: .9rem; color: #444; }
 .al__profit { align-self: center; background: #0a8a1f; color: #fff; font-size: .82rem; padding: .3rem .6rem; border-radius: 10px; }
@@ -1376,6 +1378,7 @@ button.ap-cover, .ap-x { cursor: pointer; }
 .tk-spin { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid currentColor; border-right-color: transparent; animation: tkSpin .8s linear infinite; }
 @keyframes tkSpin { to { transform: rotate(1turn); } }
 .tk__help { display: flex; gap: .7rem; margin-top: 1.6rem; padding-top: 1.2rem; border-top: 1px solid var(--rule); font-size: .88rem; color: var(--muted); }
+.tk__help a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .tk__help svg { flex: none; margin-top: .15rem; color: var(--blue-700); }
 @media (max-width: 860px) {
   .tk { grid-template-columns: minmax(0, 1fr); border-radius: 22px; }
