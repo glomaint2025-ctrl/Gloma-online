@@ -52,7 +52,7 @@ export default async function Verification() {
                     </select>
                   </div>
                   <div className="s-field">
-                    <label htmlFor="doc-file">File (PDF, JPG or PNG, up to 10 MB)</label>
+                    <label htmlFor="doc-file">File (JPG or PNG photo, or a PDF up to 4 MB)</label>
                     <input id="doc-file" name="file" type="file" accept="application/pdf,image/jpeg,image/png" />
                     <FieldError name="file" />
                   </div>

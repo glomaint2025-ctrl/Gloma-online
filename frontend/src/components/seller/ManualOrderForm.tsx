@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { startTransition, useActionState, useEffect, useRef, useState } from "react";
+import { startTransition, useTransition, useActionState, useEffect, useRef, useState } from "react";
+import { fitUpload } from "@/lib/fit-upload";
 import { Icon } from "@/components/ui/Icons";
 import { DISTRICTS } from "@/store/districts";
 import { manualOrderAction } from "@/server/orders/actions";
@@ -93,7 +94,10 @@ export default function ManualOrderForm({ shopId, options, delivery, balanceCent
   const [slip, setSlip] = useState<File | null>(null);
   const [copied, setCopied] = useState(false);
   const router = useRouter();
-  const [state, run, pending] = useActionState(manualOrderAction, {});
+  const [state, run, sending] = useActionState(manualOrderAction, {});
+  const [preparing, prepare] = useTransition(); // a big slip photo is made smaller before it is sent
+  const [tooBig, setTooBig] = useState<string | null>(null);
+  const pending = sending || preparing;
   const [key] = useState(newKey);
   const first = options.find((o) => o.stock > 0) ?? options[0];
   const [lines, setLines] = useState<Line[]>(first ? [{ variantId: first.variantId, qty: "1", price: String(first.priceCents / 100) }] : []);
@@ -126,7 +130,12 @@ export default function ManualOrderForm({ shopId, options, delivery, balanceCent
     fd.set("shopId", shopId);
     fd.set("paymentMethod", pay);
     if (pay !== "bank_transfer") { fd.delete("slip"); fd.delete("paymentReference"); }
-    startTransition(() => run(fd));
+    const form = e.currentTarget;
+    setTooBig(null);
+    prepare(async () => {
+      const problem = await fitUpload(fd, form);
+      if (problem) setTooBig(problem); else startTransition(() => run(fd));
+    });
   };
 
   const input = (name: string, label: React.ReactNode, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
@@ -258,11 +267,11 @@ export default function ManualOrderForm({ shopId, options, delivery, balanceCent
                       </div>
                     ) : <p className="s-field__err">Gloma Online hasn&apos;t added its bank details yet. Choose another way to pay for now.</p>}
                     <label className="mp-drop" data-has={!!slip}>
-                      <input type="file" name="slip" accept="image/jpeg,image/png,application/pdf" onChange={(e) => setSlip(e.target.files?.[0] ?? null)} aria-invalid={!!f.slip} />
+                      <input type="file" name="slip" accept="image/jpeg,image/png,application/pdf" onChange={(e) => { setSlip(e.target.files?.[0] ?? null); setTooBig(null); }} aria-invalid={!!f.slip} />
                       <Icon id={slip ? "check" : "plus"} size={22} />
-                      <span>{slip ? <><b>{slip.name}</b><small>{(slip.size / 1024 / 1024).toFixed(1)} MB · tap to change</small></> : <><b>Upload the bank slip</b><small>Photo or PDF, up to 10 MB</small></>}</span>
+                      <span>{slip ? <><b>{slip.name}</b><small>{(slip.size / 1024 / 1024).toFixed(1)} MB · tap to change</small></> : <><b>Upload the bank slip</b><small>Photo, or a PDF up to 4 MB</small></>}</span>
                     </label>
-                    {f.slip && <span className="s-field__err" role="alert">{f.slip}</span>}
+                    {(tooBig || f.slip) && <span className="s-field__err" role="alert">{tooBig ?? f.slip}</span>}
                     {input("paymentReference", <>Transfer reference {opt}</>, { maxLength: 60, placeholder: "e.g. the number on the slip" })}
                   </>
                 )}

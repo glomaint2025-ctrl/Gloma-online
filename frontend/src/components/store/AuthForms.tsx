@@ -126,13 +126,13 @@ export function SignIn({ next, notice, initialError, googleEnabled }: { next?: s
   );
 }
 
-const STEP_OF: Record<string, number> = { fullName: 0, email: 0, phone: 0, nic: 0, password: 0, shopName: 1, handle: 1, district: 1, address: 1, bankName: 2, branchName: 2, accountName: 2, accountNumber: 2, acceptTerms: 3 };
+const STEP_OF: Record<string, number> = { fullName: 0, email: 0, phone: 0, nic: 0, password: 0, shopName: 1, handle: 1, district: 1, address: 1, bankName: 2, branchName: 2, accountName: 2, accountNumber: 2, accountNumberAgain: 2, acceptTerms: 3 };
 const STEPS = ["You", "Shop", "Bank", "Confirm"] as const;
 const BANKS = ["Bank of Ceylon", "People's Bank", "Commercial Bank", "Hatton National Bank", "Sampath Bank", "Seylan Bank", "National Savings Bank", "Nations Trust Bank", "DFCC Bank", "NDB Bank", "Pan Asia Bank", "Union Bank", "Amana Bank", "Cargills Bank", "HSBC", "Standard Chartered"];
 
 /** Bank details fields, shared by the reseller and supplier sign-ups. */
-export function BankFields({ prefix, v, errs, set }: { prefix: string; v?: Record<string, string>; errs: Record<string, string>; set?: (k: "bankName" | "branchName" | "accountName" | "accountNumber") => (e: React.ChangeEvent<HTMLInputElement>) => void }) {
-  const ctl = (k: "bankName" | "branchName" | "accountName" | "accountNumber") => (set ? { value: v?.[k] ?? "", onChange: set(k) } : { defaultValue: v?.[k] ?? "" });
+export function BankFields({ prefix, v, errs, set }: { prefix: string; v?: Record<string, string>; errs: Record<string, string>; set?: (k: "bankName" | "branchName" | "accountName" | "accountNumber" | "accountNumberAgain") => (e: React.ChangeEvent<HTMLInputElement>) => void }) {
+  const ctl = (k: "bankName" | "branchName" | "accountName" | "accountNumber" | "accountNumberAgain") => (set ? { value: v?.[k] ?? "", onChange: set(k) } : { defaultValue: v?.[k] ?? "" });
   return (
     <>
       <datalist id={`${prefix}-banks`}>{BANKS.map((b) => <option key={b} value={b} />)}</datalist>
@@ -142,6 +142,7 @@ export function BankFields({ prefix, v, errs, set }: { prefix: string; v?: Recor
       </div>
       <Field id={`${prefix}-accname`} label="Account holder's name" error={errs.accountName}><input id={`${prefix}-accname`} name="accountName" autoComplete="off" {...ctl("accountName")} aria-invalid={!!errs.accountName} /></Field>
       <Field id={`${prefix}-accno`} label="Account number" error={errs.accountNumber}><input id={`${prefix}-accno`} name="accountNumber" inputMode="numeric" autoComplete="off" {...ctl("accountNumber")} aria-invalid={!!errs.accountNumber} /></Field>
+      <Field id={`${prefix}-accno2`} label="Account number again" error={errs.accountNumberAgain} hint="Type it again, so your money goes to the right account."><input id={`${prefix}-accno2`} name="accountNumberAgain" inputMode="numeric" autoComplete="off" onPaste={(e) => e.preventDefault()} {...ctl("accountNumberAgain")} aria-invalid={!!errs.accountNumberAgain} /></Field>
       <p className="au-note"><Icon id="shield" size={14} /> Your account number is stored encrypted. Only Gloma Online finance staff can see it, to pay you.</p>
     </>
   );
@@ -150,7 +151,7 @@ export function BankFields({ prefix, v, errs, set }: { prefix: string; v?: Recor
 export function CreateShop() {
   const [state, action, pending] = useActionState(registerSellerAction, empty);
   const [step, setStep] = useState(0);
-  const [v, setV] = useState({ fullName: "", email: "", phone: "", nic: "", password: "", shopName: "", district: "", address: "", bankName: "", branchName: "", accountName: "", accountNumber: "" });
+  const [v, setV] = useState({ fullName: "", email: "", phone: "", nic: "", password: "", shopName: "", district: "", address: "", bankName: "", branchName: "", accountName: "", accountNumber: "", accountNumberAgain: "" });
   const [bankLater, setBankLater] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [local, setLocal] = useState<Record<string, string>>({});
@@ -167,7 +168,7 @@ export function CreateShop() {
   const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const val = e.target.value;
     setV((o) => ({ ...o, [k]: val }));
-    setLocal((o) => { const n = { ...o }; delete n[k]; return n; });
+    setLocal((o) => { const n = { ...o }; delete n[k]; if (k === "accountNumber") delete n.accountNumberAgain; return n; });
   };
 
   const go = (n: number) => { setStep(n); top.current?.scrollIntoView({ block: "start", behavior: "smooth" }); };

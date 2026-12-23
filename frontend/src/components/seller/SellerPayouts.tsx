@@ -5,6 +5,7 @@ import type { ActionState } from "@/server/finance/actions";
 import type { AccountBalances } from "@/server/finance/service";
 import { Icon } from "@/components/ui/Icons";
 import { rs } from "@/store/item";
+import { ACCOUNT_MISMATCH, sameAccount } from "@/server/auth/validation";
 
 type Bank = { bankName: string; branchName: string; accountName: string; accountNumber: string } | null;
 type Withdrawal = { id: string; amountCents: number; status: string; bankReference: string | null; rejectionReason: string | null; createdAt: string; bankName: string; accountNumber: string };
@@ -31,6 +32,7 @@ export default function SellerPayouts({ balances, bank, withdrawals, ledger, sav
   useEffect(() => setAmount(String(all)), [all]);
   useEffect(() => { if (bankState.ok) setEditing(false); }, [bankState]);
 
+  const [mismatch, setMismatch] = useState(false);
   const ready = !!bank?.accountNumber, enough = all >= MIN;
   const top = Math.max(MIN + 100, Math.floor(all / 100) * 100); // the slider's end means "all of it"
   const n = Number(amount), good = Number.isFinite(n) && n >= MIN && n <= all;
@@ -68,14 +70,18 @@ export default function SellerPayouts({ balances, bank, withdrawals, ledger, sav
               <button type="button" className="rh-btn rh-btn--line rh-btn--sm" onClick={() => setEditing(true)}>Change account</button>
             </>
           ) : (
-            <form action={bankAction}>
+            <form action={bankAction} onChange={() => setMismatch(false)} onSubmit={(e) => {
+              const d = new FormData(e.currentTarget), bad = !sameAccount(String(d.get("accountNumber")), String(d.get("accountNumberAgain")));
+              setMismatch(bad); if (bad) e.preventDefault();
+            }}>
               <h2>{ready ? "Change your bank account" : "Where should we send your money?"}</h2>
               {bank && !ready && <p>We can&apos;t read your saved account number. Please enter it again.</p>}
               {field("bankName", "Bank name", "e.g. Commercial Bank")}
               {field("branchName", "Branch", "e.g. Colombo 03")}
               {field("accountName", "Account holder name")}
               {field("accountNumber", "Account number")}
-              {bankState.error && <p className="rh-msg" role="alert">{bankState.error}</p>}
+              <label>Account number again<input name="accountNumberAgain" defaultValue={bank?.accountNumber ?? ""} required inputMode="numeric" autoComplete="off" onPaste={(e) => e.preventDefault()} aria-invalid={mismatch} /></label>
+              {(mismatch || bankState.error) && <p className="rh-msg" role="alert">{mismatch ? ACCOUNT_MISMATCH : bankState.error}</p>}
               <div className="rh-acts">
                 <button type="submit" className="rh-btn rh-btn--gold" disabled={bankBusy}>{bankBusy ? "Saving…" : "Save bank account"}</button>
                 {ready && <button type="button" className="rh-btn rh-btn--line" onClick={() => setEditing(false)}>Cancel</button>}

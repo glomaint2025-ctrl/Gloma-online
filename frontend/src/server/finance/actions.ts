@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getDb } from "../db/client";
 import { requirePermission, requestCtx } from "../auth/session";
 import { BusinessError, orgsWith } from "../auth/actor";
+import { ACCOUNT_MISMATCH, sameAccount } from "../auth/validation";
 import {
   approveAndPayWithdrawal, reconcileDeliveredOrder, rejectWithdrawal,
   requestWithdrawal, reviewWithdrawal, saveBankAccount, type AccountOwnerType,
@@ -24,6 +25,7 @@ export async function saveSellerBankAction(_: ActionState, fd: FormData): Promis
   const auth = await requirePermission("seller.payouts.request", "/seller/payouts");
   const shopId = auth.grants.find((g) => g.role === "seller" && g.shopId)?.shopId;
   if (!shopId) return { error: "Shop not found." };
+  if (!sameAccount(String(fd.get("accountNumber") ?? ""), String(fd.get("accountNumberAgain") ?? ""))) return { error: ACCOUNT_MISMATCH, field: "accountNumberAgain" };
   try {
     await saveBankAccount(await getDb(), actorOf(auth), "shop", shopId, {
       bankName: String(fd.get("bankName") ?? ""),
@@ -59,6 +61,7 @@ export async function saveSupplierBankAction(_: ActionState, fd: FormData): Prom
   const auth = await requirePermission("supplier.finance.read", "/supplier/payments");
   const orgId = orgsWith(actorOf(auth), "supplier.finance.read")[0];
   if (!orgId) return { error: "Supplier organisation not found." };
+  if (!sameAccount(String(fd.get("accountNumber") ?? ""), String(fd.get("accountNumberAgain") ?? ""))) return { error: ACCOUNT_MISMATCH, field: "accountNumberAgain" };
   try {
     await saveBankAccount(await getDb(), actorOf(auth), "organization", orgId, {
       bankName: String(fd.get("bankName") ?? ""),

@@ -21,7 +21,7 @@ const F = ({ id, name, label, err, hint, ...rest }: { id: string; name: string; 
 const Opt = ({ children }: { children: React.ReactNode }) => <span style={{ fontWeight: 400, color: "var(--muted)" }}>{children}</span>;
 
 const STEPS = ["Business", "Bank", "You"] as const;
-const STEP_OF: Record<string, number> = { businessName: 0, legalName: 0, registrationNo: 0, district: 0, address: 0, bankName: 1, branchName: 1, accountName: 1, accountNumber: 1 };
+const STEP_OF: Record<string, number> = { businessName: 0, legalName: 0, registrationNo: 0, district: 0, address: 0, bankName: 1, branchName: 1, accountName: 1, accountNumber: 1, accountNumberAgain: 1 };
 
 export default function SupplierSignup() {
   const [s, action, pending] = useActionState(registerSupplierAction, {} as FormState);

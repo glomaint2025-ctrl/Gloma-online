@@ -1,8 +1,9 @@
 "use client";
 
-import { createContext, startTransition, use, useActionState, useContext, useEffect, useRef } from "react";
+import { createContext, startTransition, use, useActionState, useContext, useEffect, useRef, useState, useTransition } from "react";
 import { DictContext } from "@/i18n/context";
 import { tr } from "@/i18n/translate";
+import { fitUpload } from "@/lib/fit-upload";
 import type { FormState } from "@/server/auth/actions";
 
 type Action = (state: FormState, fd: FormData) => Promise<FormState>;
@@ -18,7 +19,10 @@ const StateCtx = createContext<FormState>({});
 export function ActionForm({ action, children, className = "p-form", success, reset = false, confirmText, id }: {
   action: Action; children: React.ReactNode; className?: string; success?: string; reset?: boolean; confirmText?: string; id?: string;
 }) {
-  const [state, run, pending] = useActionState(action, {});
+  const [state, run, sending] = useActionState(action, {});
+  const [preparing, prepare] = useTransition(); // big photos are made smaller before they are sent
+  const [tooBig, setTooBig] = useState<string | null>(null);
+  const pending = sending || preparing;
   const ref = useRef<HTMLFormElement>(null);
   const dict = use(DictContext);
   useEffect(() => { if (state.done && reset) ref.current?.reset(); }, [state, reset]);
@@ -29,11 +33,17 @@ export function ActionForm({ action, children, className = "p-form", success, re
           e.preventDefault();
           if (confirmText && !window.confirm(tr(dict, confirmText))) return;
           const fd = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter);
-          startTransition(() => run(fd));
+          const form = e.currentTarget;
+          setTooBig(null);
+          if (![...fd.values()].some((v) => v instanceof File && v.size > 0)) { startTransition(() => run(fd)); return; }
+          prepare(async () => {
+            const problem = await fitUpload(fd, form);
+            if (problem) setTooBig(problem); else startTransition(() => run(fd));
+          });
         }}>
         <fieldset disabled={pending} style={{ display: "contents" }}>{children}</fieldset>
-        {state.error && <p className="s-field__err" role="alert">{state.error}</p>}
-        {state.done && !state.error && (success || (state.code && state.code !== "saved")) && (
+        {(tooBig || state.error) && <p className="s-field__err" role="alert">{tooBig ?? state.error}</p>}
+        {state.done && !tooBig && !state.error && (success || (state.code && state.code !== "saved")) && (
           <p className="s-ok" role="status">{state.code === "re_review" ? "Saved. Because customers would see these changes, the product goes back to review." : state.code && !["saved"].includes(state.code) ? state.code : success}</p>
         )}
       </form>

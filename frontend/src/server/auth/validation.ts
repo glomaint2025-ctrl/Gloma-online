@@ -19,12 +19,19 @@ export const nicSchema = z.string().trim().toUpperCase()
 export const SELL_CHANNELS = ["Facebook", "WhatsApp", "TikTok", "Instagram", "Website", "OnlineXco"] as const;
 export const FULFILMENT = ["supplier_direct", "gloma_fulfilment"] as const;
 
+/** The account number is typed twice, so a slip in one of them is caught. */
+export const ACCOUNT_MISMATCH = "The two account numbers don't match. Please check them.";
+export const sameAccount = (a: string, b: string) => a.replace(/[\s-]+/g, "") === b.replace(/[\s-]+/g, "");
+
 export const bankSchema = z.object({
   bankName: z.string().trim().min(2, "Enter the bank name.").max(80),
   branchName: z.string().trim().min(2, "Enter the branch name.").max(80),
   accountName: z.string().trim().min(2, "Enter the account holder's name.").max(120),
   accountNumber: z.string().transform((s) => s.replace(/\s+/g, "")).refine((s) => /^[0-9A-Za-z-]{6,26}$/.test(s), "Enter a valid account number (6–26 characters)."),
-});
+  accountNumberAgain: z.string().optional(), // the forms always send it
+}).superRefine((b, c) => {
+  if (b.accountNumberAgain !== undefined && !sameAccount(b.accountNumber, b.accountNumberAgain)) c.addIssue({ code: "custom", path: ["accountNumberAgain"], message: b.accountNumberAgain.trim() ? ACCOUNT_MISMATCH : "Type the account number again." });
+}).transform(({ accountNumberAgain: _again, ...b }) => b);
 export type BankInput = z.infer<typeof bankSchema>;
 
 export const handleSchema = z.string().trim().toLowerCase()

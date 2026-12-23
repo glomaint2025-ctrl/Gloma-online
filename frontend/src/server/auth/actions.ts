@@ -62,11 +62,11 @@ export async function previewHandleAction(name: string): Promise<{ handle: strin
 }
 
 export async function registerSellerAction(_: FormState, fd: FormData): Promise<FormState> {
-  const raw = Object.fromEntries(["fullName", "email", "phone", "shopName", "handle", "district", "nic", "address", "bankName", "branchName", "accountName", "accountNumber"].map((k) => [k, String(fd.get(k) ?? "")]));
+  const raw = Object.fromEntries(["fullName", "email", "phone", "shopName", "handle", "district", "nic", "address", "bankName", "branchName", "accountName", "accountNumber", "accountNumberAgain"].map((k) => [k, String(fd.get(k) ?? "")]));
   const channels = fd.getAll("sellChannels").map(String);
   // Bank details are optional for resellers, but if any is filled in, all four are checked.
   const bankGiven = ["bankName", "branchName", "accountName", "accountNumber"].some((k) => raw[k].trim());
-  const bank = bankGiven ? { bankName: raw.bankName, branchName: raw.branchName, accountName: raw.accountName, accountNumber: raw.accountNumber } : undefined;
+  const bank = bankGiven ? { bankName: raw.bankName, branchName: raw.branchName, accountName: raw.accountName, accountNumber: raw.accountNumber, accountNumberAgain: raw.accountNumberAgain } : undefined;
   const parsed = sellerSignupSchema.safeParse({ ...raw, sellChannels: channels, bank, password: fd.get("password"), acceptTerms: fd.get("acceptTerms") === "on" });
   if (!parsed.success) return { fields: fieldErrors(parsed.error), values: raw };
   const db = await getDb();

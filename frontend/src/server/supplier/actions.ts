@@ -13,10 +13,10 @@ import { newKey, safeFileName, sniffDocument, storage } from "../lib/files";
 import * as svc from "./service";
 
 export async function registerSupplierAction(_: FormState, fd: FormData): Promise<FormState> {
-  const keys = ["fullName", "email", "phone", "businessName", "legalName", "registrationNo", "district", "address", "fulfilment", "warehouseAddress", "warehouseDistrict", "bankName", "branchName", "accountName", "accountNumber"];
+  const keys = ["fullName", "email", "phone", "businessName", "legalName", "registrationNo", "district", "address", "fulfilment", "warehouseAddress", "warehouseDistrict", "bankName", "branchName", "accountName", "accountNumber", "accountNumberAgain"];
   const raw = Object.fromEntries(keys.map((k) => [k, String(fd.get(k) ?? "")]));
   if (fd.get("sameAddress") === "on") { raw.warehouseAddress = raw.address; raw.warehouseDistrict = raw.district; }
-  const bank = { bankName: raw.bankName, branchName: raw.branchName, accountName: raw.accountName, accountNumber: raw.accountNumber };
+  const bank = { bankName: raw.bankName, branchName: raw.branchName, accountName: raw.accountName, accountNumber: raw.accountNumber, accountNumberAgain: raw.accountNumberAgain };
   const parsed = supplierSignupSchema.safeParse({ ...raw, bank, password: fd.get("password"), acceptTerms: fd.get("acceptTerms") === "on" });
   if (!parsed.success) return { fields: fieldErrors(parsed.error), values: raw };
   const r = await attempt(async () => { await svc.registerSupplier(await getDb(), parsed.data, await requestCtx(), { appUrl: appUrl() }); });
