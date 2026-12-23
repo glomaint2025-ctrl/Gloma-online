@@ -3,13 +3,13 @@ import { site } from "@/config/site";
 
 const { example } = site.story;
 const rs = (n: number) => `Rs ${n.toLocaleString("en-US")}`;
-const cut = (img: string) => <img src={`/showcase/${img}.webp`} alt="" loading="lazy" decoding="async" />;
+const photo = (img: string, size = "") => <img src={`/products/${img}${size}.webp`} alt="" loading="lazy" decoding="async" />;
 
 /** Small drawings of the real screens, one per feature. Figures are the example from site.ts. */
 const VISUAL: Record<string, React.ReactNode> = {
   store: (
     <div className="ld-card"><span className="ld-url">{example.shop}</span>
-      <div className="ld-shop"><i style={{ background: "#1f4476" }}>{cut("desk-lamp")}</i><i style={{ background: "#f3e7cf" }}>{cut("handbag")}</i><i style={{ background: "#e3b557" }}>{cut("speaker")}</i></div>
+      <div className="ld-shop">{["kids-set", "yoga-mat", "wooden-animals"].map((p) => <i key={p}>{photo(p, "-sm")}</i>)}</div>
     </div>
   ),
   coins: (
@@ -18,7 +18,7 @@ const VISUAL: Record<string, React.ReactNode> = {
     </div>
   ),
   box: <div className="ld-zero">Rs 0<small>of stock to buy before you start</small></div>,
-  share: <div className="ld-share">{cut("handbag")}<span>WhatsApp</span><span>Facebook</span></div>,
+  share: <div className="ld-share">{photo("canvas-backpack")}<span>WhatsApp</span><span>Facebook</span></div>,
   truck: (
     <div className="ld-card ld-track"><small>Example order</small>
       <ol>{site.sellerTools.statuses.map((s) => <li key={s}>{s}</li>)}</ol>

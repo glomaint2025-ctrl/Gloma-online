@@ -165,17 +165,18 @@ export const site = {
     cta: { label: "Create your own shop", href: SIGNUP },
   },
 
+  /** Every section of the page shows its own products: check the others before reusing a photo. */
   /** Products that walk into the spotlight. Cut-out photos live in /public/showcase. `on` is the text colour that reads on `bg`; `size` is the photo height as a share of the card. */
   runway: {
     title: "Pick a product. Start selling.",
     copy: "No stock to buy. Your customer pays cash on delivery.",
     cta: { label: "Create your own shop", href: SIGNUP },
     items: [
-      { img: "desk-lamp", w: 446, h: 813, name: "Desk lamp", bg: "#1f4476", on: "light", size: 0.98 },
-      { img: "headphones", w: 1000, h: 980, name: "Headphones", bg: "#e3b557", on: "dark", size: 0.74 },
-      { img: "handbag", w: 732, h: 938, name: "Leather handbag", bg: "#f3e7cf", on: "dark", size: 0.82 },
-      { img: "speaker", w: 998, h: 945, name: "Smart speaker", bg: "#1a3a68", on: "light", size: 0.7 },
-      { img: "shoe", w: 567, h: 1000, name: "Leather shoes", bg: "#d8bd8b", on: "dark", size: 0.98 },
+      { img: "table-fan", w: 449, h: 798, name: "Table fan", bg: "#1f4476", on: "light", size: 0.86 },
+      { img: "sunglasses", w: 900, h: 655, name: "Sunglasses", bg: "#e3b557", on: "dark", size: 0.45 },
+      { img: "perfume", w: 795, h: 900, name: "Perfume", bg: "#f3e7cf", on: "dark", size: 0.66 },
+      { img: "indoor-camera", w: 419, h: 775, name: "Security camera", bg: "#1a3a68", on: "light", size: 0.76 },
+      { img: "ceramic-mugs", w: 761, h: 655, name: "Ceramic mugs", bg: "#d8bd8b", on: "dark", size: 0.53 },
       { img: "smartwatch", w: 517, h: 554, name: "Smart watch", bg: "#2b5a96", on: "light", size: 0.7 },
     ],
   },
@@ -190,10 +191,10 @@ export const site = {
       { label: "Locally made", img: "clay-pot", hint: "Proudly made in Sri Lanka", href: cat("origin=local"), icon: "leaf" },
       { label: "Branded items", img: "leather-wallet", hint: "Names customers trust", href: cat("origin=branded"), icon: "badge" },
       { label: "Home appliances", img: "humidifier", hint: "For every room", href: cat("cat=home"), icon: "home" },
-      { label: "Kitchen appliances", img: "kettle", hint: "Cook, blend and brew", href: cat("cat=kitchen"), icon: "kettle" },
+      { label: "Kitchen appliances", img: "air-fryer", hint: "Cook, blend and brew", href: cat("cat=kitchen"), icon: "kettle" },
       { label: "Automotive", img: "car-vacuum", hint: "Car care and gadgets", href: cat("cat=automotive"), icon: "car" },
       { label: "Mobile accessories", img: "phone-holder", hint: "Cases, chargers, cables", href: cat("cat=mobile"), icon: "phone" },
-      { label: "Smart watches", img: "smartwatch", hint: "Fitness and style", href: cat("cat=watches"), icon: "watch" },
+      { label: "Smart watches", img: "fitness-band", hint: "Fitness and style", href: cat("cat=watches"), icon: "watch" },
       { label: "Security cameras", img: "cctv", hint: "Keep homes and shops safe", href: cat("cat=security"), icon: "camera" },
       { label: "Fashion", img: "linen-shirt", hint: "Clothes and accessories", href: cat("cat=fashion"), icon: "shirt" },
       { label: "Health & beauty", img: "serum", hint: "Care and grooming", href: cat("cat=beauty"), icon: "sparkle" },
@@ -216,19 +217,19 @@ export const site = {
     title: "Which door is yours?",
     items: [
       {
-        door: "I want to sell", img: "handbag", bg: "#1f4476", on: "#fff",
+        door: "I want to sell", img: "blender", bg: "#1f4476", on: "#fff",
         title: "Dropshipping for resellers",
         points: ["Your own shop link", "Profit shown on every product", "One-tap Facebook & WhatsApp sharing", "No stock to buy upfront"],
         cta: { label: "Create your own shop", href: SIGNUP },
       },
       {
-        door: "I want to buy", img: "headphones", bg: "#e3b557", on: "#081830",
+        door: "I want to buy", img: "earbuds", bg: "#e3b557", on: "#081830",
         title: "Buying from a reseller",
         points: ["No account needed", "Cash on delivery", "Delivered by courier", "Track it with your order number"],
         cta: { label: "Track your order", href: TRACK },
       },
       {
-        door: "I have products", img: "desk-lamp", bg: "#0f2950", on: "#fff",
+        door: "I have products", img: "tool-kit", bg: "#2b5a96", on: "#fff",
         title: "Supplying products",
         points: ["Add products and stock", "Get approved by Gloma Online", "Receive supplier orders", "Track supplier earnings"],
         cta: { label: "Become a supplier", href: SUPPLIER_SIGNUP },

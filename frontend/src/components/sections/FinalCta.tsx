@@ -8,12 +8,12 @@ import { clamp, useScrub, type Frame } from "@/components/motion/scrub";
 
 /** Where each product lands: x and y as a share of the screen from the box, height as a share of its height, and turn. */
 const OUT = [
-  { img: "desk-lamp", x: -0.39, y: 0.49, h: 0.33, r: -17 },
-  { img: "headphones", x: 0.39, y: 0.52, h: 0.25, r: 17 },
-  { img: "handbag", x: -0.25, y: 0.28, h: 0.27, r: -12 },
-  { img: "shoe", x: 0.26, y: 0.27, h: 0.27, r: 21 },
-  { img: "speaker", x: -0.42, y: 0.16, h: 0.15, r: 11 },
-  { img: "smartwatch", x: 0.43, y: 0.17, h: 0.18, r: -14 },
+  { img: "kettle", x: -0.39, y: 0.49, h: 0.27, r: -14 },
+  { img: "wall-charger", x: 0.39, y: 0.52, h: 0.23, r: 17 },
+  { img: "measuring-tape", x: -0.3, y: 0.27, h: 0.18, r: -12 },
+  { img: "hair-dryer", x: 0.31, y: 0.27, h: 0.18, r: 14 },
+  { img: "herbal-soap", x: -0.4, y: 0.09, h: 0.12, r: 9 },
+  { img: "steam-iron", x: 0.4, y: 0.09, h: 0.09, r: -14 },
 ];
 
 function draw(root: HTMLElement, { p, W, H, phone }: Frame) {
