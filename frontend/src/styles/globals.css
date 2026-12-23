@@ -559,7 +559,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .sx[data-on="dark"] { --fg: var(--ink); --fg-soft: rgba(8, 24, 48, .84); --edge: rgba(8, 24, 48, .34); --cta-bg: var(--ink); --cta-fg: #fff; }
 .sx__flood { position: absolute; inset: 0; z-index: -2; }
 .sx::after { content: ""; position: absolute; inset: 0; z-index: -2; pointer-events: none; background: radial-gradient(50% 55% at 50% 50%, rgba(255, 236, 196, .24), transparent 75%); }
-.sx__word { position: absolute; z-index: -1; inset: 0; display: flex; align-items: center; justify-content: center; font-size: clamp(6rem, 24vw, 25rem); line-height: 1; font-weight: 700; letter-spacing: -.055em; white-space: nowrap; color: var(--fg); opacity: .15; pointer-events: none; user-select: none; }
+.sx__word { position: absolute; z-index: -1; inset: 0; translate: var(--slide, 0) 0; display: flex; align-items: center; justify-content: center; font-size: clamp(6rem, 24vw, 25rem); line-height: 1; font-weight: 700; letter-spacing: -.055em; white-space: nowrap; color: var(--fg); opacity: .15; pointer-events: none; user-select: none; }
 .sx__word i { font-style: normal; display: inline-block; }
 .sx .kicker { color: var(--fg); } .sx .kicker::before { background: currentColor; }
 .sx__head { position: relative; z-index: 1; pointer-events: none; }
@@ -619,3 +619,18 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 @keyframes sxInfo { from { transform: translateY(14px); opacity: 0; } }
 @keyframes sxFloat { 50% { transform: translateY(-14px) rotate(1.4deg); } }
 @keyframes sxShadow { 50% { transform: scale(.86); opacity: .7; } }
+
+/* ── Scroll effects (moved by MotionProvider) ── */
+.progress { position: fixed; z-index: 120; inset: 0 0 auto; height: 3px; background: linear-gradient(90deg, #d9a243, #f0ca7d); transform: scaleX(0); transform-origin: 0 50%; pointer-events: none; }
+.h2 .w { display: inline-block; will-change: transform; }
+/* the product show overlaps the hero with rounded corners */
+.sx { --lap: clamp(24px, 3.4vw, 48px); margin-top: calc(var(--lap) * -1); border-radius: var(--lap) var(--lap) 0 0; }
+.hero__scroll { bottom: calc(clamp(24px, 3.4vw, 48px) + 1.2rem); }
+.strip { overflow: hidden; padding-block: clamp(2.6rem, 6vw, 5rem); background: var(--bg-soft); display: grid; gap: .3rem; }
+.strip__line { display: flex; width: max-content; will-change: transform; font-size: clamp(2.4rem, 7.4vw, 6.8rem); line-height: 1.12; font-weight: 600; letter-spacing: -.045em; color: var(--ink); white-space: nowrap; }
+.strip__line + .strip__line { color: var(--orange); }
+.strip__line span { display: inline-flex; align-items: center; }
+.strip__line i { width: .17em; height: .17em; margin: .12em .32em 0; border-radius: 50%; background: var(--orange); }
+.strip__line + .strip__line i { background: var(--ink); }
+/* cards tilt in from beyond the edge: keep that from widening the page on phones */
+#main { overflow-x: clip; }

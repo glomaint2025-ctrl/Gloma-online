@@ -3,6 +3,7 @@ import Footer from "@/components/layout/Footer";
 import Hero from "@/components/sections/Hero";
 import Showcase from "@/components/sections/Showcase";
 import Features from "@/components/sections/Features";
+import ScrollStrip from "@/components/sections/ScrollStrip";
 import SellerTools from "@/components/sections/SellerTools";
 import Categories from "@/components/sections/Categories";
 import HowItWorks from "@/components/sections/HowItWorks";
@@ -23,6 +24,7 @@ export default function Home() {
         <Hero />
         <Showcase />
         <Features />
+        <ScrollStrip />
         <SellerTools />
         <Categories />
         <HowItWorks />

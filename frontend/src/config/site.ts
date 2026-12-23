@@ -168,6 +168,9 @@ export const site = {
     ],
   },
 
+  /** Big text strip that slides with the scroll. */
+  strip: ["Zero stock", "Cash on delivery", "Island-wide courier", "101+ categories"],
+
   categories: {
     kicker: "What you can sell",
     title: "101+ categories. One marketplace.",
