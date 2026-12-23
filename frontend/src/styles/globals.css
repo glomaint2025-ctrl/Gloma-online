@@ -558,6 +558,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   position: relative; isolation: isolate; overflow: hidden; min-height: min(100svh, 900px); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; padding-block: 6.6rem clamp(1.6rem, 4vh, 2.6rem); color: var(--fg); }
 .sx[data-on="dark"] { --fg: var(--ink); --fg-soft: rgba(8, 24, 48, .84); --edge: rgba(8, 24, 48, .34); --cta-bg: var(--ink); --cta-fg: #fff; }
 .sx__flood { position: absolute; inset: 0; z-index: -2; }
+.sx::after { content: ""; position: absolute; inset: 0; z-index: -2; pointer-events: none; background: radial-gradient(50% 55% at 50% 50%, rgba(255, 236, 196, .24), transparent 75%); }
 .sx__word { position: absolute; z-index: -1; inset: 0; display: flex; align-items: center; justify-content: center; font-size: clamp(6rem, 24vw, 25rem); line-height: 1; font-weight: 700; letter-spacing: -.055em; white-space: nowrap; color: var(--fg); opacity: .15; pointer-events: none; user-select: none; }
 .sx__word i { font-style: normal; display: inline-block; }
 .sx .kicker { color: var(--fg); } .sx .kicker::before { background: currentColor; }

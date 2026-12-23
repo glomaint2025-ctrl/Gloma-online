@@ -159,12 +159,12 @@ export const site = {
     title: "Pick a product. Start selling.",
     cta: { label: "Create your own shop", href: SIGNUP },
     items: [
-      { img: "desk-lamp", w: 446, h: 813, word: "Lamp", name: "Mushroom desk lamp", copy: "Warm light for desks and bedrooms.", bg: "#0d4240", on: "light", size: 0.96 },
-      { img: "sunglasses", w: 900, h: 655, word: "Shades", name: "Sunglasses", copy: "Small to post and easy to match with any outfit.", bg: "#f2b632", on: "dark", size: 0.86 },
-      { img: "smartwatch", w: 517, h: 554, word: "Watch", name: "Smart watch", copy: "Fitness and style on one strap.", bg: "#8fb3a4", on: "dark", size: 0.8 },
-      { img: "indoor-camera", w: 420, h: 778, word: "Camera", name: "Indoor Wi-Fi camera", copy: "Helps families keep an eye on home.", bg: "#1f4fbf", on: "light", size: 0.88 },
-      { img: "perfume", w: 794, h: 900, word: "Scent", name: "Eau de parfum", copy: "A gift people buy all year.", bg: "#e7b9ab", on: "dark", size: 0.86 },
-      { img: "table-fan", w: 456, h: 799, word: "Breeze", name: "Retro desk fan", copy: "For warm afternoons at home or work.", bg: "#4c6b3c", on: "light", size: 0.92 },
+      { img: "desk-lamp", w: 446, h: 813, word: "Lamp", name: "Mushroom desk lamp", copy: "Warm light for desks and bedrooms.", bg: "#0f2950", on: "light", size: 0.96 },
+      { img: "sunglasses", w: 900, h: 655, word: "Shades", name: "Sunglasses", copy: "Small to post and easy to match with any outfit.", bg: "#e3b557", on: "dark", size: 0.86 },
+      { img: "smartwatch", w: 517, h: 554, word: "Watch", name: "Smart watch", copy: "Fitness and style on one strap.", bg: "#1f4476", on: "light", size: 0.8 },
+      { img: "indoor-camera", w: 420, h: 778, word: "Camera", name: "Indoor Wi-Fi camera", copy: "Helps families keep an eye on home.", bg: "#d8bd8b", on: "dark", size: 0.88 },
+      { img: "table-fan", w: 456, h: 799, word: "Breeze", name: "Retro desk fan", copy: "For warm afternoons at home or work.", bg: "#0b2244", on: "light", size: 0.92 },
+      { img: "perfume", w: 794, h: 900, word: "Scent", name: "Eau de parfum", copy: "A gift people buy all year.", bg: "#f3e7cf", on: "dark", size: 0.86 },
     ],
   },
 

@@ -7,7 +7,7 @@ import { ArrowRight, PlayPause } from "@/components/ui/Icons";
 const { showcase } = site;
 const ITEMS = showcase.items;
 const N = ITEMS.length;
-const HOLD = 5000;
+const HOLD = 4000;
 
 /** Shortest way round the ring from the front item: 0 is the front, negative is to the left. */
 const offset = (n: number, front: number) => {
@@ -17,7 +17,7 @@ const offset = (n: number, front: number) => {
 
 /**
  * Products on a turning 3D ring. Each one floods the stage with its own colour.
- * It turns by itself while on screen until the visitor takes over (arrows, thumbnails, swipe or pause).
+ * It turns by itself while on screen; the pause button stops it.
  */
 export default function Showcase() {
   const [{ i, prev }, setAt] = useState({ i: 0, prev: 0 });
@@ -28,11 +28,12 @@ export default function Showcase() {
   const cur = ITEMS[i];
 
   const go = useCallback((to: number) => setAt((s) => { const n = (to + N) % N; return n === s.i ? s : { i: n, prev: s.i }; }), []);
-  const pick = (to: number) => { setAuto(false); go(to); };
+  /** Choosing a product restarts the wait, so the visitor gets the full time with it. Only the pause button stops the show. */
+  const pick = (to: number) => go(to);
 
   useEffect(() => {
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) setAuto(true);
-    const io = new IntersectionObserver(([e]) => setSeen(e.isIntersecting), { threshold: 0.45 });
+    const io = new IntersectionObserver(([e]) => setSeen(e.isIntersecting), { threshold: 0.2 });
     if (stage.current) io.observe(stage.current);
     return () => io.disconnect();
   }, []);
