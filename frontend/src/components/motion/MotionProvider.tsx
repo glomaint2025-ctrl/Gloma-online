@@ -38,21 +38,10 @@ export default function MotionProvider() {
     mm.add("(prefers-reduced-motion: no-preference)", (ctx) => {
       // hero intro
       gsap.fromTo("[data-hero]", { y: 34, opacity: 0 }, { y: 0, opacity: 1, duration: 1.1, ease: "power3.out", stagger: 0.12, delay: 0.1 });
-      gsap.fromTo(".hero .bgv", { scale: 1.12 }, { scale: 1, duration: 2.4, ease: "power2.out" });
 
       const cancel = idle(() => ctx.add(() => {
-        // hero media drifts slower than the page
-        gsap.to(".hero .bgv", { yPercent: 14, ease: "none", scrollTrigger: { trigger: ".hero", start: "top top", end: "bottom top", scrub: true } });
-        // the hero falls behind and dims while the product show slides over it
-        gsap.to(".hero", { yPercent: 32, ease: "none", scrollTrigger: { trigger: ".hero", start: "bottom bottom", end: "bottom top", scrub: true } });
-        gsap.to(".hero__content", { opacity: 0.15, ease: "none", scrollTrigger: { trigger: ".hero", start: "bottom 85%", end: "bottom 25%", scrub: true } });
-
         // gold line at the top: how far down the page you are
         gsap.to(".progress", { scaleX: 1, ease: "none", scrollTrigger: { start: 0, end: "max", scrub: 0.3 } });
-
-        // product show: products rise into place, and the big word drifts sideways
-        gsap.fromTo(".sx__ring", { y: 120, scale: 0.82 }, { y: 0, scale: 1, ease: "none", scrollTrigger: { trigger: ".sx", start: "top 90%", end: "top 8%", scrub: 0.6 } });
-        gsap.fromTo(".sx", { "--slide": "9vw" }, { "--slide": "-9vw", ease: "none", scrollTrigger: { trigger: ".sx", start: "top bottom", end: "bottom top", scrub: 0.6 } });
 
         // text strip: the two lines slide against each other
         gsap.utils.toArray<HTMLElement>("[data-strip]").forEach((el) => {

@@ -90,25 +90,20 @@ export const site = {
     { label: "FAQ", href: "#faq" },
   ],
 
-  hero: {
-    eyebrow: "Sri Lanka's dropshipping marketplace",
-    lead: "Start selling online.",
-    rotatingPrefix: "Without the",
-    rotating: ["stock.", "warehouse.", "upfront cost.", "guesswork."],
-    copy:
-      "Open your own shop on Gloma Online, pick products from a catalogue of imported, locally made and branded goods, and sell them to your customers. You don't need to buy stock first.", // CONFIRM
-    ctas: [
-      { label: "Create your own shop", href: SIGNUP, kind: "primary" },
-      { label: "Track your order", href: TRACK, kind: "light" },
-    ],
-    // Short facts under the buttons. Keep them true; no made-up sales numbers.
-    stats: [
-      { value: 101, suffix: "+", label: "Product categories" },
-      { value: 0, prefix: "Rs ", suffix: "", label: "Stock to buy first" },
-      { text: "Island-wide", label: "Courier delivery" },
-      { text: "COD", label: "Cash on delivery" },
-    ],
-    video: clip("hero", [2160, 1440, 1080], { portrait: true }),
+  /** Opening story: one scene per screen of scrolling. The visuals in Story.tsx follow this order, so keep the six scenes. */
+  story: {
+    // Example figures only, shown with an "Example" label. Change them here.
+    example: { shop: "Nimal's shop", product: "Leather handbag", company: 4000, profit: 1500, sales: 10 }, // CONFIRM
+    scenes: [
+      { word: "Gloma", title: "Start selling online. Without the stock.", copy: "Follow one handbag from our shelf to your profit.",
+        ctas: [{ label: "Create your own shop", href: SIGNUP, kind: "gold" }, { label: "Track your order", href: TRACK, kind: "ghost" }] },
+      { word: "Pick", title: "Pick a product", copy: "Choose from imported, locally made and branded goods. You don't buy any stock first." },
+      { word: "Price", title: "Set your price", copy: "You see the Company price. You decide what your customer pays, and the difference is yours." },
+      { word: "Share", title: "Share your link", copy: "Send it on WhatsApp or Facebook in one tap. Your customer orders from your own shop." },
+      { word: "Ship", title: "We deliver it", copy: "A courier takes the parcel island-wide. Your customer pays cash on delivery." },
+      { word: "Earn", title: "You keep the profit", copy: "Sell the same bag ten times and this example adds up to Rs 15,000.",
+        ctas: [{ label: "Create your own shop", href: SIGNUP, kind: "dark" }] },
+    ] as { word: string; title: string; copy: string; ctas?: { label: string; href: string; kind: "gold" | "ghost" | "dark" }[] }[],
   },
 
   about: {
@@ -153,18 +148,18 @@ export const site = {
     cta: { label: "Create your own shop", href: SIGNUP },
   },
 
-  /** 3D product stage under the hero. Cut-out photos live in /public/showcase (name.webp and name-sm.webp). `on` is the text colour that reads on `bg`. */
-  showcase: {
-    kicker: "Ready to sell",
+  /** Products that walk into the spotlight. Cut-out photos live in /public/showcase. `on` is the text colour that reads on `bg`; `size` is the photo height as a share of the card. */
+  runway: {
     title: "Pick a product. Start selling.",
+    copy: "No stock to buy. Your customer pays cash on delivery.",
     cta: { label: "Create your own shop", href: SIGNUP },
     items: [
-      { img: "desk-lamp", w: 446, h: 813, word: "Lamp", name: "Mushroom desk lamp", copy: "Warm light for desks and bedrooms.", bg: "#0f2950", on: "light", size: 0.96 },
-      { img: "headphones", w: 1000, h: 980, word: "Music", name: "Over-ear headphones", copy: "For music, calls and travel.", bg: "#e3b557", on: "dark", size: 0.88 },
-      { img: "handbag", w: 732, h: 938, word: "Bags", name: "Leather handbag", copy: "Room for the day, right for work.", bg: "#1f4476", on: "light", size: 0.92 },
-      { img: "shoe", w: 567, h: 1000, word: "Shoes", name: "Casual leather shoes", copy: "Everyday pairs that go with jeans.", bg: "#f3e7cf", on: "dark", size: 1.04 },
-      { img: "speaker", w: 998, h: 945, word: "Sound", name: "Smart speaker", copy: "Big sound from a small speaker.", bg: "#0b2244", on: "light", size: 0.8 },
-      { img: "smartwatch", w: 517, h: 554, word: "Watch", name: "Smart watch", copy: "Fitness and style on one strap.", bg: "#d8bd8b", on: "dark", size: 0.82 },
+      { img: "desk-lamp", w: 446, h: 813, name: "Desk lamp", bg: "#1f4476", on: "light", size: 0.98 },
+      { img: "headphones", w: 1000, h: 980, name: "Headphones", bg: "#e3b557", on: "dark", size: 0.74 },
+      { img: "handbag", w: 732, h: 938, name: "Leather handbag", bg: "#f3e7cf", on: "dark", size: 0.82 },
+      { img: "speaker", w: 998, h: 945, name: "Smart speaker", bg: "#1a3a68", on: "light", size: 0.7 },
+      { img: "shoe", w: 567, h: 1000, name: "Leather shoes", bg: "#d8bd8b", on: "dark", size: 0.98 },
+      { img: "smartwatch", w: 517, h: 554, name: "Smart watch", bg: "#2b5a96", on: "light", size: 0.7 },
     ],
   },
 
