@@ -90,20 +90,41 @@ export const site = {
     { label: "FAQ", href: "#faq" },
   ],
 
-  /** Opening story: one scene per screen of scrolling. The visuals in Story.tsx follow this order, so keep the six scenes. */
+  hero: {
+    eyebrow: "Sri Lanka's dropshipping marketplace",
+    lead: "Start selling online.",
+    rotatingPrefix: "Without the",
+    rotating: ["stock.", "warehouse.", "upfront cost.", "guesswork."],
+    copy:
+      "Open your own shop on Gloma Online, pick products from a catalogue of imported, locally made and branded goods, and sell them to your customers. You don't need to buy stock first.", // CONFIRM
+    ctas: [
+      { label: "Create your own shop", href: SIGNUP, kind: "primary" },
+      { label: "Track your order", href: TRACK, kind: "light" },
+    ],
+    // Short facts under the buttons. Keep them true; no made-up sales numbers.
+    stats: [
+      { value: 101, suffix: "+", label: "Product categories" },
+      { value: 0, prefix: "Rs ", suffix: "", label: "Stock to buy first" },
+      { text: "Island-wide", label: "Courier delivery" },
+      { text: "COD", label: "Cash on delivery" },
+    ],
+    video: clip("hero", [2160, 1440, 1080], { portrait: true }),
+  },
+
+  /** Handbag story under the hero: one scene per screen of scrolling. The visuals in Story.tsx follow this order, so keep the six scenes. */
   story: {
     // Example figures only, shown with an "Example" label. Change them here.
     example: { shop: "Nimal's shop", product: "Leather handbag", company: 4000, profit: 1500, sales: 10 }, // CONFIRM
     scenes: [
-      { word: "Gloma", title: "Start selling online. Without the stock.", copy: "Follow one handbag from our shelf to your profit.",
-        ctas: [{ label: "Create your own shop", href: SIGNUP, kind: "gold" }, { label: "Track your order", href: TRACK, kind: "ghost" }] },
+      { word: "Gloma", title: "Follow one handbag from our shelf to your profit.", copy: "Scroll to see how a sale works on Gloma Online.",
+        ctas: [{ label: "Create your own shop", href: SIGNUP, kind: "gold" }] },
       { word: "Pick", title: "Pick a product", copy: "Choose from imported, locally made and branded goods. You don't buy any stock first." },
       { word: "Price", title: "Set your price", copy: "You see the Company price. You decide what your customer pays, and the difference is yours." },
       { word: "Share", title: "Share your link", copy: "Send it on WhatsApp or Facebook in one tap. Your customer orders from your own shop." },
       { word: "Ship", title: "We deliver it", copy: "A courier takes the parcel island-wide. Your customer pays cash on delivery." },
       { word: "Earn", title: "You keep the profit", copy: "Sell the same bag ten times and this example adds up to Rs 15,000.",
         ctas: [{ label: "Create your own shop", href: SIGNUP, kind: "dark" }] },
-    ] as { word: string; title: string; copy: string; ctas?: { label: string; href: string; kind: "gold" | "ghost" | "dark" }[] }[],
+    ] as { word: string; title: string; copy: string; ctas?: { label: string; href: string; kind: "gold" | "dark" }[] }[],
   },
 
   about: {
@@ -124,26 +145,22 @@ export const site = {
   },
 
   features: {
-    kicker: "Why Gloma Online",
     title: "Everything you need to sell online",
-    intro: "The tools resellers already use on Gloma Online, from listing a product to getting paid.",
     // From the store's seller and admin screens (screen recording, 3 Dec 2026).
     items: [
-      { icon: "store", title: "Your own shop link", copy: "Every reseller gets a shop on Gloma Online with its own link to share with customers." },
-      { icon: "coins", title: "See your profit first", copy: "Each product shows its selling price, your Company price and the profit you make, before you sell it." },
-      { icon: "box", title: "No upfront stock", copy: "Sell from the Gloma Online catalogue without buying inventory first. That is the dropshipping model." },
-      { icon: "share", title: "One-tap sharing", copy: "Share any product to Facebook or WhatsApp straight from its page." },
-      { icon: "truck", title: "Cash on delivery & tracking", copy: "Customers pay cash on delivery. Every order gets a courier and a tracking ID." },
-      { icon: "receipt", title: "Invoices & payouts", copy: "A printable invoice for every order, and your profits paid out to you." }, // CONFIRM payout wording
+      { icon: "store", bg: "#0f2950", on: "#fff", title: "Your own shop link", copy: "Every reseller gets a shop on Gloma Online with its own link to share with customers." },
+      { icon: "coins", bg: "#e3b557", on: "#081830", title: "See your profit first", copy: "Each product shows its selling price, your Company price and the profit you make, before you sell it." },
+      { icon: "box", bg: "#f3e7cf", on: "#081830", title: "No upfront stock", copy: "Sell from the Gloma Online catalogue without buying inventory first. That is the dropshipping model." },
+      { icon: "share", bg: "#2b5a96", on: "#fff", title: "One-tap sharing", copy: "Share any product to Facebook or WhatsApp straight from its page." },
+      { icon: "truck", bg: "#081830", on: "#fff", title: "Cash on delivery & tracking", copy: "Customers pay cash on delivery. Every order gets a courier and a tracking ID." },
+      { icon: "receipt", bg: "#d8bd8b", on: "#081830", title: "Invoices & payouts", copy: "A printable invoice for every order, and your profits paid out to you." }, // CONFIRM payout wording
     ],
   },
 
   sellerTools: {
-    kicker: "Built for resellers",
-    title: ["Know your profit.", "Track every order."],
-    copy: "You set your own selling price. Move the slider to see what you keep on each sale, then follow every order from Pending to Delivered.",
-    points: ["Selling price, Company price and profit on every product", "Courier name and tracking ID on every order", "Printable invoice for each order", "Order history in your account"],
-    example: { product: "Example product", selling: 4250, smart: 3500 },
+    title: "Know your profit before you sell",
+    note: "Before courier and other costs. Your real prices show on each product.",
+    example: { selling: 4250, company: 3500 }, // CONFIRM
     statuses: ["Pending", "Courier", "Delivered"],
     cta: { label: "Create your own shop", href: SIGNUP },
   },
@@ -167,58 +184,52 @@ export const site = {
   strip: ["Zero stock", "Cash on delivery", "Island-wide courier", "101+ categories"],
 
   categories: {
-    kicker: "What you can sell",
     title: "101+ categories. One marketplace.",
     items: [
-      { label: "Imported items", hint: "Trending goods from abroad", href: cat("origin=imported"), icon: "plane" },
-      { label: "Locally made", hint: "Proudly made in Sri Lanka", href: cat("origin=local"), icon: "leaf" },
-      { label: "Branded items", hint: "Names customers trust", href: cat("origin=branded"), icon: "badge" },
-      { label: "Home appliances", hint: "For every room", href: cat("cat=home"), icon: "home" },
-      { label: "Kitchen appliances", hint: "Cook, blend and brew", href: cat("cat=kitchen"), icon: "kettle" },
-      { label: "Automotive", hint: "Car care and gadgets", href: cat("cat=automotive"), icon: "car" },
-      { label: "Mobile accessories", hint: "Cases, chargers, cables", href: cat("cat=mobile"), icon: "phone" },
-      { label: "Smart watches", hint: "Fitness and style", href: cat("cat=watches"), icon: "watch" },
-      { label: "Security cameras", hint: "Keep homes and shops safe", href: cat("cat=security"), icon: "camera" },
-      { label: "Fashion", hint: "Clothes and accessories", href: cat("cat=fashion"), icon: "shirt" },
-      { label: "Health & beauty", hint: "Care and grooming", href: cat("cat=beauty"), icon: "sparkle" },
-      { label: "Kids & toys", hint: "Play and learn", href: cat("cat=kids"), icon: "toy" },
+      { label: "Imported items", img: "drone", hint: "Trending goods from abroad", href: cat("origin=imported"), icon: "plane" },
+      { label: "Locally made", img: "clay-pot", hint: "Proudly made in Sri Lanka", href: cat("origin=local"), icon: "leaf" },
+      { label: "Branded items", img: "leather-wallet", hint: "Names customers trust", href: cat("origin=branded"), icon: "badge" },
+      { label: "Home appliances", img: "humidifier", hint: "For every room", href: cat("cat=home"), icon: "home" },
+      { label: "Kitchen appliances", img: "kettle", hint: "Cook, blend and brew", href: cat("cat=kitchen"), icon: "kettle" },
+      { label: "Automotive", img: "car-vacuum", hint: "Car care and gadgets", href: cat("cat=automotive"), icon: "car" },
+      { label: "Mobile accessories", img: "phone-holder", hint: "Cases, chargers, cables", href: cat("cat=mobile"), icon: "phone" },
+      { label: "Smart watches", img: "smartwatch", hint: "Fitness and style", href: cat("cat=watches"), icon: "watch" },
+      { label: "Security cameras", img: "cctv", hint: "Keep homes and shops safe", href: cat("cat=security"), icon: "camera" },
+      { label: "Fashion", img: "linen-shirt", hint: "Clothes and accessories", href: cat("cat=fashion"), icon: "shirt" },
+      { label: "Health & beauty", img: "serum", hint: "Care and grooming", href: cat("cat=beauty"), icon: "sparkle" },
+      { label: "Kids & toys", img: "building-blocks", hint: "Play and learn", href: cat("cat=kids"), icon: "toy" },
     ],
     all: { label: "Browse all categories", href: ST },
   },
 
   how: {
-    kicker: "How dropshipping works",
-    title: "From sign-up to doorstep in four steps",
+    title: "From sign‑up to doorstep in four steps",
     steps: [
-      { title: "Create your shop", copy: "Sign up through Create your own shop. Your shop gets its own link on Gloma Online.", video: clip("seller", [1440, 1080]) },
-      { title: "Choose your products", copy: "Pick products from the catalogue. Each one shows your Company price and the profit you make on it.", video: clip("warehouse", [1440, 1080]) },
-      { title: "Share and sell", copy: "Share products to Facebook and WhatsApp in one tap. Customers order and pay cash on delivery.", video: clip("dispatch", [1440, 1080]) },
-      { title: "We deliver, you earn", copy: "The order goes out by courier with a tracking ID. Follow it to Delivered, and your profit is paid out to you.", video: clip("delivery", [1440, 1080]) }, // CONFIRM
+      { title: "Create your shop", copy: "Sign up through Create your own shop. Your shop gets its own link on Gloma Online.", img: "seller" },
+      { title: "Choose your products", copy: "Pick products from the catalogue. Each one shows your Company price and the profit you make on it.", img: "warehouse" },
+      { title: "Share and sell", copy: "Share products to Facebook and WhatsApp in one tap. Customers order and pay cash on delivery.", img: "dispatch" },
+      { title: "We deliver, you earn", copy: "The order goes out by courier with a tracking ID. Follow it to Delivered, and your profit is paid out to you.", img: "delivery" }, // CONFIRM
     ],
   },
 
   solutions: {
-    kicker: "Three ways to use Gloma Online",
-    title: "Resell, buy or supply with us",
+    title: "Which door is yours?",
     items: [
       {
-        tone: "navy",
+        door: "I want to sell", img: "handbag", bg: "#1f4476", on: "#fff",
         title: "Dropshipping for resellers",
-        copy: "Launch an online business without inventory. Open your shop, choose products and focus on finding customers.",
         points: ["Your own shop link", "Profit shown on every product", "One-tap Facebook & WhatsApp sharing", "No stock to buy upfront"],
         cta: { label: "Create your own shop", href: SIGNUP },
       },
       {
-        tone: "blue",
+        door: "I want to buy", img: "headphones", bg: "#e3b557", on: "#081830",
         title: "Buying from a reseller",
-        copy: "Open the link a reseller sent you, order in a few taps and pay when it arrives.",
         points: ["No account needed", "Cash on delivery", "Delivered by courier", "Track it with your order number"],
         cta: { label: "Track your order", href: TRACK },
       },
       {
-        tone: "navy",
+        door: "I have products", img: "desk-lamp", bg: "#0f2950", on: "#fff",
         title: "Supplying products",
-        copy: "Register as a supplier, submit verified products and fulfil orders through Gloma Online.",
         points: ["Add products and stock", "Get approved by Gloma Online", "Receive supplier orders", "Track supplier earnings"],
         cta: { label: "Become a supplier", href: SUPPLIER_SIGNUP },
       },
@@ -257,10 +268,8 @@ export const site = {
 
   cta: {
     title: ["Your shop.", "Your customers.", "Zero stock."],
-    copy: "Open your Gloma Online shop and start selling online.",
     primary: { label: "Create your own shop", href: SIGNUP },
     secondary: { label: "Become a supplier", href: SUPPLIER_SIGNUP },
-    video: clip("cta", [2160, 1440, 1080], { portrait: true }),
   },
 };
 

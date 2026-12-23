@@ -1,11 +1,16 @@
 import type { Metadata, Viewport } from "next";
-import { IBM_Plex_Mono, Poppins } from "next/font/google";
+import { IBM_Plex_Mono, Noto_Sans_Sinhala, Noto_Sans_Tamil, Poppins } from "next/font/google";
+import LangProvider from "@/i18n/LangProvider";
+import { requestLang } from "@/i18n/request";
 import { site } from "@/config/site";
 import "@/styles/globals.css";
 
 const poppins = Poppins({ subsets: ["latin"], weight: ["300", "400", "500", "600", "700"], display: "swap", variable: "--font-sans" });
 // figures, prices and labels in the store and seller screens
 const mono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500", "600"], display: "swap", variable: "--font-mono" });
+// Poppins has no Sinhala or Tamil letters. Not preloaded: a browser fetches these only when a page shows such letters.
+const sinhala = Noto_Sans_Sinhala({ subsets: ["sinhala"], weight: "variable", display: "swap", preload: false, variable: "--font-si" });
+const tamil = Noto_Sans_Tamil({ subsets: ["tamil"], weight: "variable", display: "swap", preload: false, variable: "--font-ta" });
 
 export const metadata: Metadata = {
   ...(process.env.NEXT_PUBLIC_NOINDEX === "1" ? { robots: { index: false, follow: false } } : {}),
@@ -37,12 +42,13 @@ const orgLd = {
   slogan: site.tagline,
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const lang = await requestLang();
   return (
-    <html lang="en" className={`${poppins.variable} ${mono.variable}`}>
+    <html lang={lang} className={`${poppins.variable} ${mono.variable} ${sinhala.variable} ${tamil.variable}`}>
       <body>
         <a href="#main" className="skip">Skip to content</a>
-        {children}
+        <LangProvider lang={lang}>{children}</LangProvider>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(orgLd) }} />
       </body>
     </html>

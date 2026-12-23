@@ -38,8 +38,15 @@ export default function MotionProvider() {
     mm.add("(prefers-reduced-motion: no-preference)", (ctx) => {
       // hero intro
       gsap.fromTo("[data-hero]", { y: 34, opacity: 0 }, { y: 0, opacity: 1, duration: 1.1, ease: "power3.out", stagger: 0.12, delay: 0.1 });
+      gsap.fromTo(".hero .bgv", { scale: 1.12 }, { scale: 1, duration: 2.4, ease: "power2.out" });
 
       const cancel = idle(() => ctx.add(() => {
+        // hero media drifts slower than the page
+        gsap.to(".hero .bgv", { yPercent: 14, ease: "none", scrollTrigger: { trigger: ".hero", start: "top top", end: "bottom top", scrub: true } });
+        // the hero falls behind and dims while the handbag story slides over it
+        gsap.to(".hero", { yPercent: 32, ease: "none", scrollTrigger: { trigger: ".hero", start: "bottom bottom", end: "bottom top", scrub: true } });
+        gsap.to(".hero__content", { opacity: 0.15, ease: "none", scrollTrigger: { trigger: ".hero", start: "bottom 85%", end: "bottom 25%", scrub: true } });
+
         // gold line at the top: how far down the page you are
         gsap.to(".progress", { scaleX: 1, ease: "none", scrollTrigger: { start: 0, end: "max", scrub: 0.3 } });
 
@@ -55,10 +62,14 @@ export default function MotionProvider() {
           gsap.fromTo(splitWords(el), { opacity: 0.14, y: 14 }, { opacity: 1, y: 0, ease: "power1.out", stagger: 0.35, scrollTrigger: { trigger: el, start: "top 92%", end: "top 58%", scrub: 0.4 } });
         });
 
-        // dark bands open from a rounded card to the full width
-        gsap.utils.toArray<HTMLElement>(".how, .cta").forEach((el) => {
-          gsap.fromTo(el, { clipPath: "inset(0% 5% 0% 5% round 44px)" }, { clipPath: "inset(0% 0% 0% 0% round 0px)", ease: "none", scrollTrigger: { trigger: el, start: "top 95%", end: "top 20%", scrub: true, onLeave: () => { el.style.clipPath = "none"; } } });
+        // feature panels sink back as the next one slides over them
+        const panels = gsap.utils.toArray<HTMLElement>("[data-panel]");
+        panels.slice(0, -1).forEach((el, i) => {
+          gsap.to(el, { scale: 0.93, ease: "none", scrollTrigger: { trigger: panels[i + 1], start: "top bottom", end: "top 110px", scrub: true } });
         });
+
+        // the gold line through the four steps
+        gsap.fromTo(".ld-line", { "--r": 0 }, { "--r": 1, ease: "none", scrollTrigger: { trigger: ".ld-line", start: "top 80%", end: "bottom 65%", scrub: 0.4 } });
 
         // single reveals
         gsap.utils.toArray<HTMLElement>("[data-reveal]").forEach((el) => {
@@ -76,12 +87,6 @@ export default function MotionProvider() {
           });
         });
 
-        // elements that play a CSS animation once on screen (order tracker)
-        gsap.utils.toArray<HTMLElement>("[data-inview]").forEach((el) => {
-          el.dataset.inview = "wait";
-          ScrollTrigger.create({ trigger: el, start: "top 80%", once: true, onEnter: () => { el.dataset.inview = "in"; } });
-        });
-
         // counters
         gsap.utils.toArray<HTMLElement>("[data-count]").forEach((el) => {
           const end = Number(el.dataset.count);
@@ -92,9 +97,6 @@ export default function MotionProvider() {
             scrollTrigger: { trigger: el, start: "top 90%", once: true },
           });
         });
-
-        // final CTA zoom-out
-        gsap.fromTo(".cta .bgv", { scale: 1.15 }, { scale: 1, ease: "none", scrollTrigger: { trigger: ".cta", start: "top bottom", end: "center center", scrub: true } });
 
         ScrollTrigger.refresh();
       }));

@@ -54,6 +54,12 @@ Everything is in **`src/config/site.ts`**: text, stats, links, categories, FAQ, 
 - Lines marked `// CONFIRM` describe how dropshipping works on Smarttime (no upfront stock, orders packed and sent to the customer). Confirm them before launch.
 - `contact.phone`, `contact.whatsapp`, `contact.email`, `contact.address` and `social[].href` are empty because smarttime.lk does not publish them. Each appears on the page once filled in.
 
+## Languages (English, Sinhala, Tamil)
+
+- Write text in English in the code, as before. `src/i18n/si.json` and `ta.json` hold the translations: the English text is the key, `{0}`, `{1}` are the parts that change (`"Only {0} left"`). A text with no entry shows in English.
+- `src/i18n/` hooks into JSX (`jsxImportSource` in `tsconfig.json`), so pages need no translate calls. It covers element text, `placeholder`, `title`, `aria-label` and `alt`, and messages returned by server actions. Add `translate="no"` to an element to leave it alone.
+- The reader's choice is the `gl_lang` cookie, set by `LangSwitch`. Product names and descriptions, emails and browser tab titles stay as written.
+
 ## Footage
 - Sources: Pexels (free commercial licence). Details in `docs/ASSET_LICENSES.md`.
 - Re-encode with `bash scripts/encode-footage.sh <folder of <pexelsId>.mp4>`. Then bump `V` in `site.ts`, because media is cached as immutable.

@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useRef } from "react";
+import { use, useRef } from "react";
+import { DictContext } from "@/i18n/context";
+import { tr } from "@/i18n/translate";
 import Logo from "@/components/ui/Logo";
 import BgVideo from "@/components/ui/BgVideo";
 import { Icon } from "@/components/ui/Icons";
@@ -30,7 +32,7 @@ export default function AuthArt({ title, points, scene = "seller" }: { title: st
     cancelAnimationFrame(frame.current);
     el.style.setProperty("--mx", "0"); el.style.setProperty("--my", "0"); delete el.dataset.lit;
   };
-  const words = title.split(" ");
+  const words = tr(use(DictContext), title).split(" "); // translated before it is cut into words
   return (
     <div className="s-auth__art aa" ref={ref} onPointerMove={move} onPointerLeave={leave}>
       <div className="aa__media"><BgVideo key={scene} clip={authScenes[scene]} eager priority /></div>

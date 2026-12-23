@@ -4,6 +4,7 @@ import type { LegalDoc } from "@/content/legal";
 export default function LegalBody({ doc, idPrefix = "" }: { doc: LegalDoc; idPrefix?: string }) {
   return (
     <div className="lg-body">
+      <p className="lg-lang">This translation is here to help you read. The English version is the official text.</p>
       <p className="lg-intro">{doc.intro}</p>
       {doc.sections.map((s, n) => (
         <section key={s.h} id={`${idPrefix}s${n + 1}`} aria-labelledby={`${idPrefix}h${n + 1}`}>

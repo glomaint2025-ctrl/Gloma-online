@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { site } from "@/config/site";
+import LangSwitch from "@/i18n/LangSwitch";
 import Logo from "@/components/ui/Logo";
 import { ArrowRight, Close, Menu } from "@/components/ui/Icons";
 
@@ -80,6 +81,7 @@ export default function Nav() {
             </>
           )}
         </div>
+        <LangSwitch className="nav__lang" />
         <button ref={toggleRef} className="nav__toggle" aria-expanded={open} aria-controls="mobile-menu" onClick={() => setOpen((o) => !o)}>
           {open ? <Close size={22} /> : <Menu size={22} />}
           <span className="sr-only">{open ? "Close menu" : "Open menu"}</span>

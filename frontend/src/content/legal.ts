@@ -49,7 +49,7 @@ export const LEGAL: Record<LegalSlug, LegalDoc> = {
   },
 
   privacy: {
-    slug: "privacy", title: "Privacy Policy", short: "Privacy", version: "draft-2026-12", updated: "22 December 2026",
+    slug: "privacy", title: "Privacy Policy", short: "Privacy", version: "draft-2026-12-2", updated: "22 December 2026",
     intro: `This policy explains what personal data ${COMPANY} collects on Gloma Online, why, and your rights under the Personal Data Protection Act No. 9 of 2022.`,
     sections: [
       { h: "1. What we collect", p: [
@@ -75,7 +75,7 @@ export const LEGAL: Record<LegalSlug, LegalDoc> = {
         "You can ask to see, correct or delete your personal data, or object to how we use it. Resellers and suppliers can change most details themselves in their account.",
       ] },
       { h: "7. Cookies", p: [
-        "We use only the cookies needed to keep you signed in and to remember your cart. We do not use advertising cookies.",
+        "We use only the cookies needed to keep you signed in and to remember your cart and your language. We do not use advertising cookies.",
       ] },
     ],
   },

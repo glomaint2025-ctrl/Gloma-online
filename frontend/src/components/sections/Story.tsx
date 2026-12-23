@@ -75,13 +75,13 @@ function draw(root: HTMLElement, { p: done, W, H, phone }: Frame) {
   $("sum").firstElementChild!.textContent = rs(example.profit * example.sales * at(p, [[4.5, 0], [4.98, 1]]));
 }
 
-/** Opening story: one handbag goes from the shelf to the reseller's profit as the page scrolls. */
+/** One handbag goes from the shelf to the reseller's profit as the page scrolls. */
 export default function Story() {
   const ref = useRef<HTMLElement>(null);
   useScrub(ref, draw);
 
   return (
-    <section ref={ref} id="top" className="st" aria-labelledby="st-title">
+    <section ref={ref} id="story" className="st" aria-labelledby="st-title">
       <div className="st__pin">
         <div aria-hidden="true">
           {story.scenes.map((s) => <span key={s.word} data-s="word" className="st__word">{s.word}</span>)}
@@ -92,7 +92,7 @@ export default function Story() {
               <b>{example.shop}</b><i /><strong>{example.product}</strong><strong>{rs(example.company + example.profit)}</strong><em>Share on WhatsApp</em>
             </div></div>
           </div>
-          <div data-s="bag" className="st__obj st__bag"><img src="/showcase/handbag.webp" width={732} height={938} alt="" fetchPriority="high" /></div>
+          <div data-s="bag" className="st__obj st__bag"><img src="/showcase/handbag.webp" width={732} height={938} alt="" decoding="async" /></div>
           <div data-s="price" className="st__obj">
             <div className="st__price"><small>Example</small>
               <p>Company price <span>{rs(example.company)}</span></p>
@@ -107,9 +107,9 @@ export default function Story() {
         {story.scenes.map((s, i) => (
           // keyboard focus on a button in a later scene brings that scene into view
           <div key={s.word} data-s="cap" className="st__cap" onFocus={(e) => { if (e.target.matches(":focus-visible")) jumpTo(ref.current, i ? (i + 0.12) / SPAN : 0); }}>
-            {i === 0 ? <h1 id="st-title" data-hero>{s.title}</h1> : <h2>{s.title}</h2>}
-            <p data-hero={i === 0 ? "" : undefined}>{s.copy}</p>
-            {s.ctas && <div className="st__ctas" data-hero={i === 0 ? "" : undefined}>{s.ctas.map((c) => <a key={c.label} href={c.href} className={`btn btn--pill st__btn st__btn--${c.kind}`}>{c.label} {c.kind !== "ghost" && <ArrowRight size={18} />}</a>)}</div>}
+            <h2 id={i === 0 ? "st-title" : undefined}>{s.title}</h2>
+            <p>{s.copy}</p>
+            {s.ctas && <div className="st__ctas">{s.ctas.map((c) => <a key={c.label} href={c.href} className={`btn btn--pill st__btn st__btn--${c.kind}`}>{c.label} <ArrowRight size={18} /></a>)}</div>}
           </div>
         ))}
         <div className="st__dots" aria-hidden="true">{story.scenes.map((s) => <i key={s.word} data-s="dot" />)}</div>

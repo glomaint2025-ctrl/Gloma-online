@@ -10,7 +10,7 @@
   --card: #fffdf9;
   --rule: rgba(8, 24, 48, 0.12);
   --rule-strong: rgba(8, 24, 48, 0.28);
-  --mono: var(--font-mono), ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --mono: var(--font-mono), var(--font-si), var(--font-ta), ui-monospace, "SFMono-Regular", Consolas, monospace;
   --good: #13804a;
   --good-bg: #e3f3ea;
   --bad: #b3261e;

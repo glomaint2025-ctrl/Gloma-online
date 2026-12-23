@@ -1,6 +1,8 @@
 "use client";
 
-import { createContext, startTransition, useActionState, useContext, useEffect, useRef } from "react";
+import { createContext, startTransition, use, useActionState, useContext, useEffect, useRef } from "react";
+import { DictContext } from "@/i18n/context";
+import { tr } from "@/i18n/translate";
 import type { FormState } from "@/server/auth/actions";
 
 type Action = (state: FormState, fd: FormData) => Promise<FormState>;
@@ -18,13 +20,14 @@ export function ActionForm({ action, children, className = "p-form", success, re
 }) {
   const [state, run, pending] = useActionState(action, {});
   const ref = useRef<HTMLFormElement>(null);
+  const dict = use(DictContext);
   useEffect(() => { if (state.done && reset) ref.current?.reset(); }, [state, reset]);
   return (
     <StateCtx.Provider value={state}>
       <form ref={ref} id={id} action={run} className={className} noValidate aria-busy={pending}
         onSubmit={(e) => {
           e.preventDefault();
-          if (confirmText && !window.confirm(confirmText)) return;
+          if (confirmText && !window.confirm(tr(dict, confirmText))) return;
           const fd = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter);
           startTransition(() => run(fd));
         }}>

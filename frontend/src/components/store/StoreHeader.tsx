@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import LangSwitch from "@/i18n/LangSwitch";
 import Logo from "@/components/ui/Logo";
 import { ArrowRight, Close, Icon, Menu } from "@/components/ui/Icons";
 import { useStore } from "@/store/state";
@@ -90,6 +91,7 @@ export default function StoreHeader() {
             <button type="button" aria-pressed={seller} onClick={() => setSeller(true)} title="Also show what you pay and what you earn on each product">Reseller</button>
           </div>
         )}
+        <LangSwitch />
         {session?.signedIn ? (
           <>
             <Link className={`s-head__signin s-head__hub${path.startsWith("/shop") ? " s-head__signin--hub" : ""}`} href={session.home ?? "/admin"}>{session.label ?? "Dashboard"} <ArrowRight size={16} /></Link>

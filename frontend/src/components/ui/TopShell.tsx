@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import LangSwitch from "@/i18n/LangSwitch";
 import Logo from "@/components/ui/Logo";
 import { Icon } from "@/components/ui/Icons";
 import { signOutAction } from "@/server/auth/actions";
@@ -91,6 +92,7 @@ export default function TopShell({ area, place, user, nav, root, banner, help, c
               </div>
             ))}
           </nav>
+          <LangSwitch className="tn__lang" />
           <div className="tn__acct" ref={acctRef}>
             <button type="button" className="tn__me" aria-expanded={acct} aria-haspopup="menu" onClick={() => setAcct((a) => !a)} aria-label={`Account: ${user.name}`}>
               <span data-logo={user.logo ? true : undefined}>{user.logo ? <img src={user.logo} alt="" width={36} height={36} /> : initial}</span><Icon id="chevron" size={15} />

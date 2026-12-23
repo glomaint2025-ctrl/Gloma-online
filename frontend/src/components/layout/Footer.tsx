@@ -55,6 +55,7 @@ export default function Footer() {
             )}
           </div>
         </div>
+        <p className="footer__word" aria-hidden="true">{site.name}</p>
         <div className="container footer__base">
           <p>© {new Date().getFullYear()} Gloma Online. All rights reserved.</p>
           <nav aria-label="Legal" className="footer__legal">
