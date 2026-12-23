@@ -421,10 +421,20 @@ html[lang="ta"] :is(.nav__links a, .nav__link) { padding-inline: .5rem; font-siz
 }
 @media (max-width: 1480px) { .tn .tn__links a svg { display: none; } }
 @media (max-width: 340px) { .nav__lang svg { display: none; } .nav__lang select { padding: 0 .5rem; } .nav__bar .logo__word { display: none; } }
-@media (max-width: 1500px) { /* longer menu names: the menu button takes over sooner */
-  html:not([lang="en"]) .tn__links { display: none; }
-  html:not([lang="en"]) .tn__toggle { display: grid; }
-  html:not([lang="en"]) .tn__panel:not([hidden]) { display: block !important; }
+/* Longer menu names: the bar stays, and a name takes a second line when the row is full. */
+html:not([lang="en"]) .tn__links > :is(a, .tn__grp) { flex: 0 1 auto; }
+html:not([lang="en"]) :is(.tn__links > a, .tn__grpbtn) { padding-inline: .6rem; font-size: .84rem; line-height: 1.3; white-space: normal; text-align: center; }
+html:not([lang="en"]) .tn__links .tn__count { flex: none; }
+@media (max-width: 1480px) {
+  html:not([lang="en"]) .tn__grpbtn > svg:first-child { display: none; }
+  html:not([lang="en"]) .tn__bar { gap: .55rem; }
+  html:not([lang="en"]) .tn__place { max-width: 8.5rem; }
+}
+@media (max-width: 1300px) { .tn__grpbtn > svg:first-child { display: none; } }
+@media (max-width: 1400px) { /* Tamil has the longest names */
+  html[lang="ta"] .tn__place { display: none; }
+  html[lang="ta"] .tn__links { gap: 0; }
+  html[lang="ta"] :is(.tn__links > a, .tn__grpbtn) { padding-inline: .5rem; font-size: .8rem; }
 }
 /* Sinhala and Tamil put "not needed" after the thing itself. */
 html:not([lang="en"]) .hero__line2 { display: flex; flex-direction: column-reverse; align-items: flex-start; }

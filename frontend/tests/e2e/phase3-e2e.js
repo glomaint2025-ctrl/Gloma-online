@@ -152,7 +152,7 @@ async function signIn(page, email, password) {
       await dlg.getByRole("button", { name: /^save$/i }).click();
       await sel.locator(".lp-item", { hasText: "Cool Breeze" }).getByText("Featured").waitFor({ timeout: 15000 });
       await shopper.goto(`${BASE}/s/test-shop`);
-      await shopper.locator("section[aria-labelledby=sf-feat]").getByText("Retro Desk Fan, Cool Breeze").waitFor();
+      await shopper.locator(".pc2", { hasText: "Retro Desk Fan, Cool Breeze" }).getByText("Featured").waitFor();
     });
 
     await step("Share tools give a product link for the seller's shop", async () => {
@@ -188,7 +188,7 @@ async function signIn(page, email, password) {
       await sel.setInputFiles("#img-logo", { name: "logo.png", mimeType: "image/png", buffer: logo });
       await sel.getByRole("button", { name: /remove logo/i }).waitFor({ timeout: 20000 });
       await shopper.goto(`${BASE}/s/test-shop`);
-      const src = await shopper.locator("img.sf-logo").getAttribute("src");
+      const src = await shopper.locator("img.sfa-logo").getAttribute("src");
       const r = await fetch(new URL(src, BASE));
       expect(r.ok && r.headers.get("content-type") === "image/webp", "logo " + r.status);
     });

@@ -39,9 +39,10 @@ export function lineFor(p: StoreItem, v: StoreItem["variants"][number]): NewLine
  * A product in a grid: photo, name, selling price (with the original struck through), a note when little stock is left,
  * and one clear button. Signed-in resellers also see the company price and their profit at this price; shoppers never do.
  * In Gloma Online's own catalogue nothing can be bought: the button opens the product, where a reseller adds it to their shop.
+ * `tile` is the shop page's look: a round button on the photo instead of a wide one below it.
  * `wide` is accepted for older callers and ignored: every card has the same layout.
  */
-export default function ProductCard({ p, priority = false }: { p: StoreItem; wide?: boolean; priority?: boolean }) {
+export default function ProductCard({ p, priority = false, tile = false, featured = false }: { p: StoreItem; wide?: boolean; priority?: boolean; tile?: boolean; featured?: boolean }) {
   const { add, seller, smartOf, wantSmart } = useStore();
   const [done, setDone] = useState(false);
   // On a public shop page the company price isn't in the page: the Reseller view asks for it.
@@ -60,13 +61,14 @@ export default function ProductCard({ p, priority = false }: { p: StoreItem; wid
   };
 
   return (
-    <article className="pc2" data-out={inStock.length === 0}>
+    <article className={tile ? "pc2 pc2--tile" : "pc2"} data-out={inStock.length === 0}>
       <div className="pc2__img">
-        <ProductImg p={p} sizes="(max-width: 900px) 50vw, 25vw" priority={priority} />
+        <ProductImg p={p} sizes={tile ? "(max-width: 900px) 90vw, 45vw" : "(max-width: 900px) 50vw, 25vw"} priority={priority} />
         {p.images[1] && <img className="pc2__alt" src={`${p.images[1].base}-sm.webp`} alt="" width={p.images[1].w} height={p.images[1].h} loading="lazy" decoding="async" />}
         {inStock.length === 0 ? <span className="pc2__tag">Sold out</span>
           : off > 0 ? <span className="pc2__tag pc2__tag--off">Save {off}%</span>
           : p.stock <= 5 && <span className="pc2__tag">Only {p.stock} left</span>}
+        {featured && inStock.length > 0 && off === 0 && p.stock > 5 && <span className="pc2__tag">Featured</span>}
       </div>
       <div className="pc2__body">
         <p className="pc2__meta" lang={p.origin && ORIGINS[p.origin].si ? "si" : undefined}>{origin}</p>
@@ -82,7 +84,10 @@ export default function ProductCard({ p, priority = false }: { p: StoreItem; wid
         )}
         <div className="pc2__foot">
           {!p.shop ? <Link className="s-btn s-btn--line" href={p.href} aria-label={`Open ${p.name}`}>View product</Link>
-            : inStock.length === 0 ? <Link className="s-btn s-btn--line" href={p.href} aria-label={`${p.name} is sold out`}>View product</Link>
+            : inStock.length === 0 ? !tile && <Link className="s-btn s-btn--line" href={p.href} aria-label={`${p.name} is sold out`}>View product</Link>
+            : tile ? (single ? (
+              <button className="pc2__plus" type="button" onClick={onAdd} data-done={done || undefined} aria-label={done ? `${p.name} added to cart` : `Add ${p.name} to cart`}><Icon id={done ? "check" : "plus"} size={22} key={String(done)} /></button>
+            ) : <Link className="pc2__plus" href={p.href} aria-label={`Choose an option of ${p.name}`}><Icon id="sliders" size={20} /></Link>)
             : single ? (
               <button className={`s-btn ${done ? "pc2__done" : "s-btn--ink"}`} type="button" onClick={onAdd} aria-label={done ? `${p.name} added to cart` : `Add ${p.name} to cart`}><Icon id={done ? "check" : "bag"} size={17} key={String(done)} /> {done ? "Added" : "Add to cart"}</button>
             ) : <Link className="s-btn s-btn--ink" href={p.href} aria-label={`Choose an option of ${p.name}`}>Choose option</Link>}

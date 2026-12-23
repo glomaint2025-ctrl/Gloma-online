@@ -131,7 +131,7 @@ export async function groupAction(_: FormState, fd: FormData): Promise<FormState
     const actor = await currentActor();
     const id = String(fd.get("groupId") ?? "");
     await svc.advanceGroup(await getDb(), actor, id, String(fd.get("step") ?? "") as GroupAction, await requestCtx());
-    revalidatePath("/supplier/orders", "layout");
+    revalidatePath("/supplier", "layout");
     revalidatePath("/seller/orders", "layout");
     revalidatePath("/admin/orders", "layout");
     revalidatePath("/admin/warehouse", "layout");

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import ProductCard, { ProductImg } from "./ProductCard";
+import ShareButton from "./ShareButton";
 import ShopProducts from "./ShopProducts";
 import { Icon } from "@/components/ui/Icons";
 import type { StoreItem } from "@/store/item";
@@ -25,32 +26,32 @@ export default function SellerStorefront({ shop, items, q = "" }: { shop: Public
     shop.tiktokUrl && { href: shop.tiktokUrl, label: "TikTok", icon: "share" },
   ].filter(Boolean) as { href: string; label: string; icon: string }[];
 
+  const [main, ...others] = contacts;
+
   return (
     <div className="s-wrap sf" style={{ ["--brand" as string]: shop.brandColor ?? "#0f2950" }}>
-      <section className="sf-hero" aria-labelledby="sf-name" data-cover={!!shop.coverKey}>
-        {shop.coverKey && <img className="sf-hero__cover" src={`/media/shops/${shop.id}/cover${v}`} alt="" width={2400} height={800} fetchPriority="high" />}
-        <div className="sf-hero__text">
-          <div className="sf-id">
-            {shop.logoKey ? <img className="sf-logo" src={`/media/shops/${shop.id}/logo${v}`} alt={`${shop.name} logo`} width={96} height={96} /> : <span className="sf-logo" aria-hidden="true">{shop.name.slice(0, 1).toUpperCase()}</span>}
-            <h1 id="sf-name">{shop.name}</h1>
-          </div>
+      <div className="sfa-cov" data-pics={!shop.coverKey && pics.length > 0 ? pics.length : undefined}>
+        {shop.coverKey ? <img src={`/media/shops/${shop.id}/cover${v}`} alt="" width={2400} height={800} fetchPriority="high" />
+          : pics.map((p) => <Link key={p.id} href={p.href} tabIndex={-1} aria-hidden="true"><ProductImg p={p} sizes="(max-width: 900px) 33vw, 30vw" priority /></Link>)}
+      </div>
+      <section className="sfa-plate" aria-labelledby="sf-name">
+        {shop.logoKey ? <img className="sfa-logo" src={`/media/shops/${shop.id}/logo${v}`} alt={`${shop.name} logo`} width={112} height={112} /> : <span className="sfa-logo" aria-hidden="true">{shop.name.slice(0, 1).toUpperCase()}</span>}
+        <h1 id="sf-name">{shop.name}</h1>
+        <div className="sfa-acts">
+          {main && <a className="sfa-wa" href={main.href} target={main.href.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer nofollow"><Icon id={main.icon} size={17} /> {main.label}</a>}
+          <ShareButton title={shop.name} text={`${shop.name} on Gloma Online`} />
+        </div>
+        <div className="sfa-text">
           <p>{shop.description || "Hand-picked from the Gloma Online catalogue. Cash on delivery, island-wide."}</p>
-          {contacts.length > 0 && (
-            <ul className="sf-contacts">
-              {contacts.map((c) => (
-                <li key={c.label}><a href={c.href} target={c.href.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer nofollow"><Icon id={c.icon} size={16} /> {c.label}</a></li>
-              ))}
-            </ul>
+          {others.length > 0 && (
+            <ul>{others.map((c) => <li key={c.label}><a href={c.href} target={c.href.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer nofollow"><Icon id={c.icon} size={16} /> {c.label}</a></li>)}</ul>
           )}
         </div>
-        {pics.length === 3 && !q && (
-          <div className="sf-pics">{pics.map((p) => <Link key={p.id} href={p.href}><ProductImg p={p} sizes="(max-width: 900px) 33vw, 20vw" priority /></Link>)}</div>
-        )}
       </section>
-      <ul className="sf-facts">
-        <li><Icon id="wallet" size={22} /><span><b>Cash on delivery</b>Pay when your order arrives</span></li>
-        <li><Icon id="truck" size={22} /><span><b>Island-wide delivery</b>Sent to your door</span></li>
-        <li><Icon id="box" size={22} /><span><b>Track your order</b><Link href="/track">See where it is</Link></span></li>
+      <ul className="sfa-why">
+        <li>Pay cash when it arrives</li>
+        <li>Delivered anywhere in Sri Lanka</li>
+        <li><Link href="/track">Track your order</Link></li>
       </ul>
       <div className="sf-body">
         {items.length === 0 ? (
@@ -59,7 +60,7 @@ export default function SellerStorefront({ shop, items, q = "" }: { shop: Public
           <section aria-labelledby="sf-found">
             <h2 id="sf-found" className="sf-h">{found.length} result{found.length === 1 ? "" : "s"} for “{q}”</h2>
             {found.length > 0
-              ? <div className="s-grid s-grid--4">{found.map((p, i) => <ProductCard key={p.id} p={p} priority={i < 4} />)}</div>
+              ? <div className="s-grid s-grid--4 sfa-grid">{found.map((p, i) => <ProductCard key={p.id} p={p} priority={i < 4} tile />)}</div>
               : <div className="s-empty"><h2>Nothing matches yet</h2><p>Try another word, or see everything in this shop.</p></div>}
             <Link className="s-btn s-btn--line s-btn--sm" href={`/s/${shop.handle}`} style={{ marginTop: "1.4rem" }}>See all products</Link>
           </section>

@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import AccountPayoutsView from "@/components/finance/AccountPayoutsView";
+import SellerPayouts from "@/components/seller/SellerPayouts";
 import { requirePermission } from "@/server/auth/session";
 import { orgsWith } from "@/server/auth/actor";
 import { getDb } from "@/server/db/client";
 import { getAccountBalances, getBankAccount, listOwnerLedger, listOwnerWithdrawals } from "@/server/finance/service";
+import { UNREADABLE } from "@/server/finance/bank-number";
 import { requestSupplierWithdrawalAction, saveSupplierBankAction } from "@/server/finance/actions";
 
 export const metadata: Metadata = { title: "Payments" };
@@ -24,13 +25,11 @@ export default async function SupplierPaymentsPage() {
   ]);
 
   return (
-    <AccountPayoutsView
-      title="Supplier earnings & payouts"
-      subtitle="Track your pending and settled supplier earnings and request bank transfers."
+    <SellerPayouts
       balances={balances}
-      bank={bank ? { bankName: bank.bankName, branchName: bank.branchName, accountName: bank.accountName, accountNumber: bank.accountNumber } : null}
+      bank={bank ? { bankName: bank.bankName, branchName: bank.branchName, accountName: bank.accountName, accountNumber: bank.accountNumber === UNREADABLE ? "" : bank.accountNumber } : null}
       withdrawals={withdrawals.map((w) => ({ ...w, createdAt: w.createdAt.toISOString(), paidAt: w.paidAt?.toISOString() ?? null }))}
-      ledger={ledger.map((l) => ({ ...l, createdAt: l.createdAt.toISOString() }))}
+      ledger={ledger.filter((l) => l.bucket === "available").map((l) => ({ ...l, createdAt: l.createdAt.toISOString() }))}
       saveBankAction={saveSupplierBankAction}
       requestWithdrawalAction={requestSupplierWithdrawalAction}
     />

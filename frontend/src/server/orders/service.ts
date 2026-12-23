@@ -812,13 +812,14 @@ export async function adminOrder(db: Db, actor: Actor, orderId: string) {
 }
 
 export type QueueTab = "to_pick" | "picking" | "packed" | "ready" | "dispatched";
-const QUEUE: Record<QueueTab, GroupStatus[]> = {
+const QUEUE: Record<QueueTab | "open", GroupStatus[]> = {
+  open: ["stock_reserved", "processing", "packed", "ready_for_dispatch"], // everything still to be sent
   to_pick: ["stock_reserved"], picking: ["processing"], packed: ["packed"], ready: ["ready_for_dispatch"],
   dispatched: ["dispatched", "in_transit", "out_for_delivery", "delivered", "delivery_failed", "returning"],
 };
 
 /** A supplier's picking, packing and dispatch queues. Only their own parcels; no seller prices or earnings. */
-export async function supplierQueue(db: Db, actor: Actor, organizationId: string, tab: QueueTab = "to_pick") {
+export async function supplierQueue(db: Db, actor: Actor, organizationId: string, tab: QueueTab | "open" = "to_pick") {
   needOrg(actor, organizationId, "supplier.orders.fulfil");
   return queue(db, and(eq(fulfilmentGroups.organizationId, organizationId), eq(fulfilmentGroups.source, "supplier"))!, tab);
 }
@@ -829,7 +830,7 @@ export async function smarttimeQueue(db: Db, actor: Actor, tab: QueueTab = "to_p
   return queue(db, and(eq(fulfilmentGroups.source, "smarttime"), sql`${fulfilmentGroups.status} <> 'pending'`)!, tab);
 }
 
-async function queue(db: Db, scope: SQL, tab: QueueTab) {
+async function queue(db: Db, scope: SQL, tab: QueueTab | "open") {
   const counts = await db.select({ status: fulfilmentGroups.status, n: sql<number>`count(*)::int` }).from(fulfilmentGroups)
     .where(scope).groupBy(fulfilmentGroups.status);
   const groups = await db.select({ g: fulfilmentGroups, ref: orders.reference, orderStatus: orders.status, holdReason: orders.holdReason, placedAt: orders.placedAt, city: orders.city, district: orders.district })

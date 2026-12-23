@@ -142,7 +142,7 @@ async function signIn(page, email, password) {
       await signIn(sup, "supplier@dev.smarttime.test", "Dev-supplier-2026!");
       await sup.waitForURL(`${BASE}/supplier`, { timeout: 20000 });
       await sup.goto(`${BASE}/supplier/orders`);
-      const parcel = () => sup.locator("article.o-parcel", { hasText: ref });
+      const parcel = () => sup.locator("article.rh-parcel", { hasText: ref });
       await parcel().waitFor();
       expect(!/Rs 4,1|Rs 4,3/.test(await parcel().innerText()), "queue shows a price");
       for (const [btn, tab] of [["Start picking", "picking"], ["Mark packed", "packed"], ["Ready for dispatch", "ready"]]) {
@@ -256,7 +256,7 @@ async function signIn(page, email, password) {
       await adm.goto(`${BASE}/admin/warehouse`);
       await adm.locator("article.o-parcel", { hasText: ref3 }).waitFor();
       await sup.goto(`${BASE}/supplier/orders`);
-      expect(!(await sup.locator("article.o-parcel", { hasText: ref3 }).count()), "supplier must not get the warehouse parcel");
+      expect(!(await sup.locator("article.rh-parcel", { hasText: ref3 }).count()), "supplier must not get the warehouse parcel");
     });
 
     await step("Admin creates a reseller account; the temporary password is shown once and must be changed", async () => {

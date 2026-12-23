@@ -4,32 +4,29 @@ import { useState } from "react";
 import type { StoreItem } from "@/store/item";
 import ProductCard from "./ProductCard";
 
-const Grid = ({ items, priority }: { items: StoreItem[]; priority?: boolean }) => <div className="s-grid s-grid--4">{items.map((p, i) => <ProductCard key={p.id} p={p} priority={priority && i < 4} />)}</div>;
-
-/** Everything a shop sells: its featured products first, or one category when the customer picks it. */
+/** Everything a shop sells: featured products first and the first one large, or one category when the customer picks it. */
 export default function ShopProducts({ featured, rest }: { featured: StoreItem[]; rest: StoreItem[] }) {
   const [cat, setCat] = useState("");
   const all = [...featured, ...rest];
   const cats = [...new Set(all.map((p) => p.categoryLabel))].sort();
-  const shown = all.filter((p) => p.categoryLabel === cat);
-  const picked = shown.length > 0;
+  const picked = cats.includes(cat);
+  const items = picked ? all.filter((p) => p.categoryLabel === cat) : all;
+  const top = new Set(featured.map((p) => p.id));
   return (
-    <>
-      {cats.length > 1 && (
-        <div className="src-cats sf-cats" role="group" aria-label="Categories">
-          {["", ...cats].map((c) => <button key={c} type="button" aria-pressed={picked ? c === cat : !c} onClick={() => setCat(c)}>{c || "All"}<span>{c ? all.filter((p) => p.categoryLabel === c).length : all.length}</span></button>)}
-        </div>
-      )}
+    <section aria-labelledby="sf-all">
+      <header className="sfa-head">
+        <h2 id="sf-all">{picked ? cat : "Everything in the shop"}</h2>
+        {cats.length > 1 && (
+          <div className="sfa-cats" role="group" aria-label="Categories">
+            {["", ...cats].map((c) => <button key={c} type="button" aria-pressed={picked ? c === cat : !c} onClick={() => setCat(c)}>{c || "All"}</button>)}
+          </div>
+        )}
+      </header>
       <div className="sf-list" key={cat}>
-      {picked ? (
-        <section aria-labelledby="sf-cat"><h2 id="sf-cat" className="sf-h">{cat}</h2><Grid items={shown} /></section>
-      ) : (
-        <>
-          {featured.length > 0 && <section aria-labelledby="sf-feat"><h2 id="sf-feat" className="sf-h">Featured</h2><Grid items={featured} priority /></section>}
-          {rest.length > 0 && <section aria-labelledby="sf-all"><h2 id="sf-all" className="sf-h">{featured.length ? "More products" : "All products"}</h2><Grid items={rest} priority={!featured.length} /></section>}
-        </>
-      )}
+        <div className="s-grid s-grid--4 sfa-grid" data-big={(!picked && items.length > 4) || undefined}>
+          {items.map((p, i) => <ProductCard key={p.id} p={p} priority={i < 4} tile featured={top.has(p.id)} />)}
+        </div>
       </div>
-    </>
+    </section>
   );
 }

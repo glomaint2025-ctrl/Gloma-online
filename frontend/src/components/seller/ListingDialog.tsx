@@ -21,14 +21,16 @@ function CloseOnDone({ close }: { close: () => void }) {
  * Add a product to the shop, or edit a listing: one selling price per option, live profit per sale.
  * The figures here are for guidance; the server checks every price again (never below the lowest allowed).
  */
-export default function ListingDialog({ mode, shopId, handle, product, listing, label, round }: {
+export default function ListingDialog({ mode, shopId, handle, product, listing, label, round, tried, className }: {
   mode: "add" | "edit"; shopId: string; handle: string; product: DialogProduct;
   listing?: { id: string; title: string | null; description: string | null; featured: boolean; stockLimit?: number | null };
   label?: string;
+  tried?: Record<string, number>; // prices already tried on the page, by option
+  className?: string; // the button's look, in place of the usual one
   round?: boolean; // a round cart button (reseller product cards)
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const start = () => Object.fromEntries(product.variants.map((v) => [v.id, String(v.price ?? v.recommended ?? v.lowest)]));
+  const start = () => Object.fromEntries(product.variants.map((v) => [v.id, String(tried?.[v.id] ?? v.price ?? v.recommended ?? v.lowest)]));
   const [prices, setPrices] = useState<Record<string, string>>(start);
   const open = () => { setPrices(start()); ref.current?.showModal(); };
   const close = () => ref.current?.close();
@@ -39,7 +41,7 @@ export default function ListingDialog({ mode, shopId, handle, product, listing, 
       {round ? (
         <button type="button" className="lp-cartbtn" onClick={open} aria-label={t} title={t}><Icon id="cartPlus" size={22} /></button>
       ) : (
-        <button type="button" className={`s-btn s-btn--sm ${mode === "add" ? "s-btn--ink" : "s-btn--line d-edit"}`} onClick={open} aria-label={t}>
+        <button type="button" className={className ?? `s-btn s-btn--sm ${mode === "add" ? "s-btn--ink" : "s-btn--line d-edit"}`} onClick={open} aria-label={t}>
           <Icon id={mode === "add" ? "plus" : "sliders"} size={15} /> {label ?? (mode === "add" ? "Add" : "Edit")}
         </button>
       )}

@@ -53,7 +53,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
         </section>
       ) : (
         <>
-          <p className="rh-lead"><b>{showing} of {mine.length}</b> {shop.status === "approved" ? "showing in your shop" : "ready to show"}{mine.length > showing && ` · ${mine.length - showing} hidden from customers`}{profits.length > 0 && ` · you earn up to ${r(Math.max(...profits))} on one sale`}</p>
+          <p className="rh-lead"><b>{showing} of {mine.length}</b> <span>{shop.status === "approved" ? "showing in your shop" : "ready to show"}</span>{mine.length > showing && ` · ${mine.length - showing} hidden from customers`}{profits.length > 0 && ` · you earn up to ${r(Math.max(...profits))} on one sale`}</p>
           <ListingGrid items={mine.map((m) => {
             const p = m.product;
             const name = m.listing.title || m.productName;

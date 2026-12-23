@@ -165,19 +165,24 @@ async function signIn(page, email, password) {
       await sup.locator(".p-pill", { hasText: "approved" }).first().waitFor();
     });
 
-    await step("Warehouse and stock: add, refuse going below zero, record removal", async () => {
+    await step("Warehouse and stock: add, ask why when removing, record removal", async () => {
       await sup.goto(`${BASE}/supplier/inventory`);
       await sup.fill("#wh-code", "gal-1"); await sup.fill("#wh-name", "Galle store");
       await sup.getByRole("button", { name: /add warehouse/i }).click();
       await sup.getByText("GAL-1").first().waitFor({ timeout: 15000 });
-      await sup.selectOption("#adj-r", "receipt"); await sup.fill("#adj-q", "12");
-      await sup.getByRole("button", { name: /save change/i }).click();
+      const row = sup.locator(".rh-lvl--stock li").first(), count = row.locator(".rh-count input");
+      const change = async (add, reason, note) => {
+        await count.fill(String(Number(await count.inputValue()) + add));
+        await row.locator("select[name=reason]").selectOption(reason);
+        if (note) await row.locator("input[name=note]").fill(note);
+        await row.getByRole("button", { name: "Save", exact: true }).click();
+      };
+      await change(12, "receipt");
       await sup.getByText("On hand now: 12").waitFor({ timeout: 15000 });
-      await sup.selectOption("#adj-dir", "remove"); await sup.fill("#adj-q", "20"); await sup.selectOption("#adj-r", "damage"); await sup.fill("#adj-n", "Dropped");
-      await sup.getByRole("button", { name: /save change/i }).click();
-      await sup.getByText("Not enough stock").first().waitFor({ timeout: 15000 });
-      await sup.selectOption("#adj-dir", "remove"); await sup.fill("#adj-q", "2"); await sup.selectOption("#adj-r", "damage"); await sup.fill("#adj-n", "Dropped");
-      await sup.getByRole("button", { name: /save change/i }).click();
+      await change(-2, "damage"); // removing needs a note
+      await row.getByRole("alert").first().waitFor({ timeout: 15000 });
+      await row.locator("input[name=note]").fill("Dropped");
+      await row.getByRole("button", { name: "Save", exact: true }).click();
       await sup.getByText("On hand now: 10").waitFor({ timeout: 15000 });
     });
 

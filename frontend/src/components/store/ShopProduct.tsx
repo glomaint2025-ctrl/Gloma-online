@@ -106,17 +106,17 @@ export default function ShopProduct({ p, shop, related, reseller, reviews }: {
   return (
     <div className="shp">
       <section className="shp-hero">
-        <div className="shp-stage" role="group" aria-label="Photos"
+        <div className="shp-stage" data-many={n > 1} role="group" aria-label="Photos"
           onKeyDown={(e) => { if (n > 1 && e.key === "ArrowRight") go(1); if (n > 1 && e.key === "ArrowLeft") go(-1); }}
           onTouchStart={(e) => { touch.current = e.touches[0].clientX; }}
           onTouchEnd={(e) => { const s = touch.current; touch.current = null; if (s === null || n < 2) return; const d = e.changedTouches[0].clientX - s; if (Math.abs(d) > 40) go(d < 0 ? 1 : -1); }}>
-          {n === 0 && <div className="shp-shot"><ProductImg p={p} sizes="40vw" /></div>}
+          {n === 0 && <div className="shp-shot"><ProductImg p={p} sizes="(max-width: 700px) 94vw, 40vw" /></div>}
           {p.images.map((im, i) => {
             const right = (i - photo + n) % n, d = right > n / 2 ? right - n : right; // the shorter way round
             return (
               <button key={im.base} type="button" className="shp-shot" data-far={Math.abs(d) > 1} tabIndex={d ? -1 : 0} style={{ "--turn": clamp(d, -2, 2), "--away": Math.min(2, Math.abs(d)) } as React.CSSProperties}
                 aria-label={`Photo ${i + 1} of ${n}`} aria-current={d === 0} onClick={() => (d ? setPhoto(i) : n > 1 && go(1))}>
-                <ProductImg p={p} base={im} sizes="(max-width: 900px) 70vw, 40vw" priority={i === 0} />
+                <ProductImg p={p} base={im} sizes="(max-width: 700px) 94vw, 40vw" priority={i === 0} />
               </button>
             );
           })}

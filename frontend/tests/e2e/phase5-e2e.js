@@ -108,7 +108,7 @@ async function signIn(page, email, password) {
       await signIn(sup, "supplier@dev.smarttime.test", "Dev-supplier-2026!");
       await sup.waitForURL(`${BASE}/supplier`, { timeout: 20000 });
       await sup.goto(`${BASE}/supplier/orders`);
-      const parcel = () => sup.locator("article.o-parcel", { hasText: ref });
+      const parcel = () => sup.locator("article.rh-parcel", { hasText: ref });
       for (const [btn, tab] of [["Start picking", "picking"], ["Mark packed", "packed"]]) {
         await parcel().getByRole("button", { name: btn }).click();
         await parcel().waitFor({ state: "detached", timeout: 15000 });
@@ -141,14 +141,14 @@ async function signIn(page, email, password) {
     });
 
     await step("Handing over takes the parcel to Sent; the customer sees the waybill", async () => {
-      const parcel = () => sup.locator("article.o-parcel", { hasText: ref });
+      const parcel = () => sup.locator("article.rh-parcel", { hasText: ref });
       await parcel().getByRole("button", { name: "Ready for dispatch" }).click();
       await parcel().waitFor({ state: "detached", timeout: 15000 }); // the action finished and the parcel left this tab
       await sup.goto(`${BASE}/supplier/orders?tab=ready`);
       await parcel().getByRole("button", { name: "Handed to the courier" }).click();
       await parcel().waitFor({ state: "detached", timeout: 15000 });
       await sup.goto(`${BASE}/supplier/orders?tab=dispatched`);
-      await sup.locator("article.o-parcel", { hasText: ref }).getByText("Dispatched").first().waitFor();
+      await sup.locator("article.rh-parcel", { hasText: ref }).getByText("Dispatched").first().waitFor();
       await shopper.goto(customerUrl);
       await shopper.getByText(waybill).waitFor();
       await shopper.getByText("Handed to the courier").waitFor();

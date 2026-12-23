@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import CatalogueClosed from "@/components/store/CatalogueClosed";
-import ListingDialog from "@/components/seller/ListingDialog";
+import SellerProduct from "@/components/seller/SellerProduct";
 import { dialogProduct } from "@/components/seller/dialog-product";
 import ProductView from "@/components/store/ProductView";
 import { sellerShops } from "@/server/auth/current";
@@ -29,8 +29,8 @@ export default async function ProductPage({ params }: P) {
   const [auth, reseller, [full], reviews] = await Promise.all([getAuth(), resellerShare(slug), loadSellable(db, { slug }), productReviewSummary(db, data.item.id)]);
   const [shop] = await sellerShops(auth!);
   const staff = !hasPermission(auth!.grants, "seller.access"); // resellers never see who supplies a product
+  if (!staff) return <SellerProduct p={data.item} related={data.related} reviews={reviews} reseller={reseller} shop={shop ? { id: shop.id, handle: shop.handle } : null} sell={full ? dialogProduct(full) : null} />;
   return (
-    <ProductView p={data.item} related={data.related} back={{ href: "/shop", label: "Catalogue" }} supplier={staff ? data.supplier : undefined} reseller={reseller} reviews={reviews}
-      add={shop && full ? <ListingDialog mode="add" shopId={shop.id} handle={shop.handle} product={dialogProduct(full)} label="Add to my shop" /> : null} />
+    <ProductView p={data.item} related={data.related} back={{ href: "/shop", label: "Catalogue" }} supplier={staff ? data.supplier : undefined} reseller={reseller} reviews={reviews} />
   );
 }
