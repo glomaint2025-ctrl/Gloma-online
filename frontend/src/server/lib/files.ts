@@ -128,7 +128,7 @@ export async function processProductImage(input: Buffer): Promise<ProcessedImage
   return { data, width: info.width, height: info.height, contentType: "image/webp", tint: await tintOf(data) };
 }
 
-/** Shop logo or cover: same checks as product photos, smaller limits. Logos are made square. */
+/** Shop logo or cover: same checks as product photos, smaller limits. Logos are made square; covers keep their shape, so lettering on them is never cut. */
 export async function processShopImage(input: Buffer, kind: "logo" | "cover"): Promise<ProcessedImage> {
   if (input.length > MAX_IMAGE_BYTES) throw new UploadError("Images can be up to 15 MB.");
   let meta: Metadata;
@@ -142,7 +142,7 @@ export async function processShopImage(input: Buffer, kind: "logo" | "cover"): P
   const pipeline = sharp(input, { limitInputPixels: 80_000_000 }).rotate();
   const { data, info } = await (kind === "logo"
     ? pipeline.resize({ width: 512, height: 512, fit: "cover" })
-    : pipeline.resize({ width: 2400, height: 800, fit: "cover", withoutEnlargement: true })
+    : pipeline.resize({ width: 2400, height: 1600, fit: "inside", withoutEnlargement: true })
   ).webp({ quality: 86 }).toBuffer({ resolveWithObject: true });
   return { data, width: info.width, height: info.height, contentType: "image/webp", tint: await tintOf(data) };
 }
