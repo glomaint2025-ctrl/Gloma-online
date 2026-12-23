@@ -24,7 +24,7 @@ export default function ShareTiles({ url, text, label }: { url: string; text: st
         <a href={`https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`} target="_blank" rel="noopener noreferrer"><i style={{ background: "#168a4b" }}><WhatsApp size={20} /></i>WhatsApp</a>
         <a href={`https://www.facebook.com/sharer/sharer.php?u=${u}`} target="_blank" rel="noopener noreferrer"><i style={{ background: "#1f5bd8" }}><Icon id="facebook" size={19} /></i>Facebook</a>
         <a href={`https://t.me/share/url?url=${u}&text=${t}`} target="_blank" rel="noopener noreferrer"><i style={{ background: "#1c7fb5" }}><Icon id="plane" size={19} /></i>Telegram</a>
-        {canShare && <button type="button" onClick={() => { navigator.share({ title: text, text, url }).catch(() => {}); }}><i style={{ background: "var(--ink)" }}><Icon id="share" size={18} /></i>More</button>}
+        {canShare && <button type="button" onClick={() => { navigator.share({ title: text, url }).catch(() => {}); }}><i style={{ background: "var(--ink)" }}><Icon id="share" size={18} /></i>More</button>}
       </div>
     </div>
   );

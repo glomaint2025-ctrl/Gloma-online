@@ -924,3 +924,24 @@ export async function manualOrderOptions(db: Db, actor: Actor, shopId: string) {
     parcel: parcelOf.get(e.product.organizationId)!,
   })));
 }
+
+/**
+ * People from this shop's own earlier orders, newest first, so a seller typing a new order can pick a returning customer
+ * (or themselves as the sender) instead of typing everything again. A customer with two addresses is listed twice.
+ */
+export async function orderPeople(db: Db, actor: Actor, shopId: string) {
+  if (!canAccessShop(actor.grants, shopId, "seller.orders.manage")) throw new AccessDenied();
+  const rows = await db.select({
+    customerName: orders.customerName, customerPhone: orders.customerPhone, customerPhone2: orders.customerPhone2, address: orders.address, city: orders.city, district: orders.district, postalCode: orders.postalCode,
+    senderName: orders.senderName, senderPhone: orders.senderPhone, senderAddress: orders.senderAddress,
+  }).from(orders).where(eq(orders.shopId, shopId)).orderBy(desc(orders.placedAt)).limit(1000);
+  const customers = new Map<string, { customerName: string; customerPhone: string; customerPhone2: string; address: string; city: string; district: string; postalCode: string }>();
+  const senders = new Map<string, { senderName: string; senderPhone: string; senderAddress: string }>();
+  for (const r of rows) {
+    const c = `${r.customerPhone}|${r.address.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "")}`;
+    if (!customers.has(c) && customers.size < 300) customers.set(c, { customerName: r.customerName, customerPhone: r.customerPhone, customerPhone2: r.customerPhone2 ?? "", address: r.address, city: r.city, district: r.district, postalCode: r.postalCode ?? "" });
+    const s = { senderName: r.senderName ?? "", senderPhone: r.senderPhone ?? "", senderAddress: r.senderAddress ?? "" }, k = Object.values(s).join("|").toLowerCase();
+    if (k !== "||" && !senders.has(k) && senders.size < 20) senders.set(k, s);
+  }
+  return { customers: [...customers.values()], senders: [...senders.values()] };
+}

@@ -53,6 +53,14 @@ export async function storefrontItem(handle: string, slug: string) {
 }
 
 /** For an earlier shop link (the shop was renamed): the link it has now, or null. */
+/** Words copied onto the end of a shared link ("/s/my-shop My Shop on Gloma Online") are not part of it. Returns the part before them, or null when there are none. */
+export function sharedPart(segment: string): string | null {
+  let s = segment;
+  try { s = decodeURIComponent(segment); } catch { /* not encoded text: used as it is */ }
+  const first = s.trim().split(/\s+/)[0];
+  return first && first !== s ? encodeURIComponent(first) : null;
+}
+
 export async function shopMoved(handle: string) {
   return movedHandle(await getDb(), handle);
 }

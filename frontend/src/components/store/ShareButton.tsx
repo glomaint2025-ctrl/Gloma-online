@@ -4,12 +4,12 @@ import { useState } from "react";
 import { Icon } from "@/components/ui/Icons";
 
 /** One Share button for shoppers: opens the device's own share sheet, or copies the link where there isn't one. */
-export default function ShareButton({ title, text }: { title: string; text: string }) {
+export default function ShareButton({ title }: { title: string }) {
   const [copied, setCopied] = useState(false);
   const share = async () => {
     const url = window.location.origin + window.location.pathname;
     if (typeof navigator.share === "function") {
-      try { await navigator.share({ title, text, url }); return; } catch (e) {
+      try { await navigator.share({ title, url }); /* no text: "Copy" in a Mac's share menu puts it on the end of the link and breaks it */ return; } catch (e) {
         if (e instanceof Error && e.name === "AbortError") return; // closed without sharing
       }
     }

@@ -3,7 +3,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import EnterShop from "@/components/store/EnterShop";
 import ShopProduct from "@/components/store/ShopProduct";
 import "@/styles/product.css";
-import { shopMoved, storefrontItem } from "@/server/marketplace/pages";
+import { sharedPart, shopMoved, storefrontItem } from "@/server/marketplace/pages";
 import { resellerShare } from "@/server/marketplace/viewer";
 import { site } from "@/config/site";
 import { getDb } from "@/server/db/client";
@@ -27,6 +27,8 @@ export default async function ShopProductPage({ params }: P) {
   const { handle, slug } = await params;
   const data = await storefrontItem(handle, slug);
   if (!data) {
+    const clean = sharedPart(slug);
+    if (clean) permanentRedirect(`/s/${handle}/${clean}`);
     const to = await shopMoved(handle); // renamed shop: old product links keep working
     if (to) permanentRedirect(`/s/${to}/${encodeURIComponent(slug)}`);
     notFound();

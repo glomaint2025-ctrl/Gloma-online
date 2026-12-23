@@ -2741,6 +2741,10 @@ button.ap-cover, .ap-x { cursor: pointer; }
 .mo-chan:has(input:focus-visible) { outline: 3px solid rgba(217, 162, 67, .55); outline-offset: 2px; }
 .mo-chan[data-on="true"] { background: #0f2950; border-color: #0f2950; color: #fff; }
 .mo-chan[data-on="true"] svg { color: #f0ca7d; }
+.sg { position: relative; }
+.sg__list { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; right: 0; max-height: 19rem; overflow-y: auto; margin: 0; padding: 6px; list-style: none; border-radius: 18px; border: 1px solid var(--rule); background: #fff; box-shadow: 0 24px 46px -20px rgba(8, 24, 48, .5); }
+.sg__list li { display: flex; align-items: center; gap: .75rem; min-height: 52px; padding: .45rem .8rem; border-radius: 13px; cursor: pointer; } .sg__list li:hover, .sg__list li[aria-selected="true"] { background: var(--paper-2); }
+.sg__list svg { flex: none; color: var(--muted); } .sg__list b { display: block; font-weight: 600; font-size: .95rem; color: var(--ink); overflow-wrap: anywhere; } .sg__list small { display: block; font-size: .84rem; color: var(--muted); overflow-wrap: anywhere; }
 .mo-sub { margin: 1.1rem 0 .1rem; font-size: 1.08rem; font-weight: 600; letter-spacing: -.02em; } .mo-sub small { font-size: .85rem; font-weight: 400; color: var(--muted); } .mo-subhint { margin: 0 0 .3rem; font-size: .9rem; color: var(--muted); }
 .mo-more { border-radius: 14px; border: 1px solid var(--rule); background: #fcfbf8; }
 .mo-more summary { display: flex; align-items: center; gap: .5rem; min-height: 48px; padding: 0 1rem; font-weight: 600; font-size: .9rem; cursor: pointer; list-style: none; }

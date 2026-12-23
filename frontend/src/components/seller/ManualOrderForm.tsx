@@ -4,7 +4,9 @@ import { useRouter } from "next/navigation";
 import { startTransition, useTransition, useActionState, useEffect, useRef, useState } from "react";
 import { fitUpload } from "@/lib/fit-upload";
 import { Icon } from "@/components/ui/Icons";
+import SuggestInput, { type Suggestion } from "@/components/ui/SuggestInput";
 import { DISTRICTS } from "@/store/districts";
+import { TOWNS } from "@/store/towns";
 import { manualOrderAction } from "@/server/orders/actions";
 import { CHANNEL_LABEL, MANUAL_CHANNELS } from "@/server/orders/machine";
 
@@ -83,12 +85,21 @@ function ProductPicker({ options, value, onPick, id }: { options: ManualOption[]
   );
 }
 
+const NOBODY = { customerName: "", customerPhone: "", customerPhone2: "", address: "", city: "", district: "", postalCode: "", senderName: "", senderPhone: "", senderAddress: "" };
+type Person = typeof NOBODY;
+type PersonField = keyof Person;
+export type People = { customers: Omit<Person, "senderName" | "senderPhone" | "senderAddress">[]; senders: Pick<Person, "senderName" | "senderPhone" | "senderAddress">[] };
+const TOP = 6; // suggestions shown at once
+/** Every typed word starts a word of the text: "ka pe" finds "Kamal Perera". */
+const fits = (text: string, typed: string) => { const w = text.toLowerCase().split(/[\s,./-]+/); return typed.toLowerCase().split(/[\s,./-]+/).filter(Boolean).every((t) => w.some((x) => x.startsWith(t))); };
+const phoneDigits = (v: string) => v.replace(/\D/g, "").replace(/^94/, "0");
+
 /** A seller's own order (WhatsApp, Facebook, phone…). Figures here are a live guide; the server works them out again. */
 type Pay = "cod" | "balance" | "bank_transfer";
 export type BankInfo = { bank: string; branch: string; name: string; number: string };
 
-export default function ManualOrderForm({ shopId, options, delivery, balanceCents = 0, bank = null }: {
-  shopId: string; options: ManualOption[]; delivery: { costCents: number; chargeCents: number } | null; balanceCents?: number; bank?: BankInfo | null;
+export default function ManualOrderForm({ shopId, options, delivery, balanceCents = 0, bank = null, people = { customers: [], senders: [] } }: {
+  shopId: string; options: ManualOption[]; delivery: { costCents: number; chargeCents: number } | null; balanceCents?: number; bank?: BankInfo | null; people?: People;
 }) {
   const [pay, setPay] = useState<Pay>("cod");
   const [slip, setSlip] = useState<File | null>(null);
@@ -142,6 +153,44 @@ export default function ManualOrderForm({ shopId, options, delivery, balanceCent
     <div className="s-field">
       <label htmlFor={`mo-${name}`}>{label}</label>
       <input id={`mo-${name}`} name={name} aria-invalid={!!f[name]} {...props} />
+      {f[name] && <span className="s-field__err" role="alert">{f[name]}</span>}
+    </div>
+  );
+  // What is typed about the customer and sender, and what can be suggested for it.
+  const [who, setWho] = useState<Person>(NOBODY);
+  const put = (patch: Partial<Person>) => setWho((w) => ({ ...w, ...patch }));
+  const customers = (key: "customerName" | "customerPhone" | "address"): Suggestion[] => {
+    const typed = who[key].trim();
+    if (!typed) return [];
+    const digits = phoneDigits(typed);
+    if (key === "customerPhone" && digits.length < 3) return [];
+    const hits = people.customers.filter((c) => (key === "customerPhone" ? c.customerPhone.includes(digits) : fits(c[key], typed)));
+    if (hits.some((c) => c.customerPhone === who.customerPhone && c.address === who.address)) return []; // already filled in
+    return hits.slice(0, TOP).map((c) => key === "address"
+      ? { id: `${c.customerPhone}${c.address}`, label: c.address, sub: `${c.city}, ${c.district}`, pick: () => put({ address: c.address, city: c.city, district: c.district, postalCode: c.postalCode }) }
+      : { id: `${c.customerPhone}${c.address}`, label: `${c.customerName} · ${c.customerPhone}`, sub: `${c.address}, ${c.city}`, pick: () => put(c) });
+  };
+  const sentTo = new Set(people.customers.map((x) => x.city.toLowerCase()));
+  const towns = (): Suggestion[] => {
+    const t = who.city.trim().toLowerCase();
+    if (!t) return [];
+    const hits = TOWNS.filter((x) => fits(x.town, t));
+    if (hits.some((x) => x.town.toLowerCase() === t && x.district === who.district)) return [];
+    // Towns this shop has sent to before come first, then each district's main town.
+    const rank = (x: (typeof TOWNS)[number]) => (sentTo.has(x.town.toLowerCase()) ? 2 : 0) + (x.town === x.district ? 1 : 0);
+    return hits.sort((a, b) => rank(b) - rank(a)).slice(0, TOP).map((x) => ({ id: x.town, label: x.town, sub: x.district, pick: () => put({ city: x.town, district: x.district }) }));
+  };
+  // Usually the same one or two people send, so these show as soon as the box is chosen.
+  const senders = (key: "senderName" | "senderPhone" | "senderAddress"): Suggestion[] => {
+    const typed = who[key].trim();
+    return people.senders.filter((s) => !typed || (key === "senderPhone" ? s.senderPhone.includes(phoneDigits(typed)) : fits(s[key], typed)))
+      .filter((s) => s.senderName !== who.senderName || s.senderPhone !== who.senderPhone || s.senderAddress !== who.senderAddress)
+      .slice(0, TOP).map((s) => { const all = [s.senderName, s.senderPhone, s.senderAddress].filter(Boolean); return { id: all.join("|"), label: all[0], sub: all.slice(1).join(", ") || undefined, pick: () => put(s) }; });
+  };
+  const suggest = (name: PersonField, label: React.ReactNode, items: Suggestion[], icon: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+    <div className="s-field">
+      <label htmlFor={`mo-${name}`}>{label}</label>
+      <SuggestInput {...props} id={`mo-${name}`} name={name} aria-invalid={!!f[name]} items={items} icon={icon} value={who[name]} onValue={(v) => put({ [name]: v })} />
       {f[name] && <span className="s-field__err" role="alert">{f[name]}</span>}
     </div>
   );
@@ -203,15 +252,15 @@ export default function ManualOrderForm({ shopId, options, delivery, balanceCent
           </fieldset>
           <h3 className="mo-sub">Where to send it</h3>
           <div className="s-row2">
-            {input("customerName", "Customer name", { autoComplete: "off", maxLength: 80, placeholder: "e.g. Kamal Perera" })}
-            {input("customerPhone", "Mobile number", { inputMode: "tel", placeholder: "07X XXX XXXX" })}
+            {suggest("customerName", "Customer name", customers("customerName"), "user", { maxLength: 80, placeholder: "e.g. Kamal Perera" })}
+            {suggest("customerPhone", "Mobile number", customers("customerPhone"), "user", { inputMode: "tel", placeholder: "07X XXX XXXX" })}
           </div>
-          {input("address", "Address", { placeholder: "House number, street", maxLength: 200 })}
+          {suggest("address", "Address", customers("address"), "home", { placeholder: "House number, street", maxLength: 200 })}
           <div className="s-row2">
-            {input("city", "Town / city", { maxLength: 60, placeholder: "e.g. Kandy" })}
+            {suggest("city", "Town / city", towns(), "home", { maxLength: 60, placeholder: "e.g. Kandy" })}
             <div className="s-field">
               <label htmlFor="mo-district">District</label>
-              <select id="mo-district" name="district" defaultValue="" aria-invalid={!!f.district}>
+              <select id="mo-district" name="district" value={who.district} onChange={(e) => put({ district: e.target.value })} aria-invalid={!!f.district}>
                 <option value="">Choose…</option>
                 {DISTRICTS.map((d) => <option key={d}>{d}</option>)}
               </select>
@@ -221,16 +270,16 @@ export default function ManualOrderForm({ shopId, options, delivery, balanceCent
           <h3 className="mo-sub">Who is sending it <small>(optional)</small></h3>
           <p className="mo-subhint">Printed on the parcel, so the customer knows who it is from.</p>
           <div className="s-row2">
-            {input("senderName", <span>Sender&apos;s name</span>, { autoComplete: "off", maxLength: 80, placeholder: "e.g. Nimal Silva" })}
-            {input("senderPhone", <span>Sender&apos;s phone</span>, { inputMode: "tel", autoComplete: "off", placeholder: "07X XXX XXXX" })}
+            {suggest("senderName", <span>Sender&apos;s name</span>, senders("senderName"), "user", { maxLength: 80, placeholder: "e.g. Nimal Silva" })}
+            {suggest("senderPhone", <span>Sender&apos;s phone</span>, senders("senderPhone"), "user", { inputMode: "tel", placeholder: "07X XXX XXXX" })}
           </div>
-          {input("senderAddress", <span>Sender&apos;s address</span>, { autoComplete: "off", maxLength: 200, placeholder: "House number, street, town" })}
+          {suggest("senderAddress", <span>Sender&apos;s address</span>, senders("senderAddress"), "home", { maxLength: 200, placeholder: "House number, street, town" })}
           <details className="mo-more" open={!!(f.customerPhone2 || f.postalCode || f.deliveryInstructions || f.sellerNote)}>
             <summary><Icon id="plus" size={15} /> Another number, postal code and notes <small>(optional)</small></summary>
             <div className="mo-more__in">
               <div className="s-row2">
-                {input("customerPhone2", <>Another number {opt}</>, { inputMode: "tel" })}
-                {input("postalCode", <>Postal code {opt}</>, { inputMode: "numeric", maxLength: 5 })}
+                {input("customerPhone2", <>Another number {opt}</>, { inputMode: "tel", value: who.customerPhone2, onChange: (e) => put({ customerPhone2: e.target.value }) })}
+                {input("postalCode", <>Postal code {opt}</>, { inputMode: "numeric", maxLength: 5, value: who.postalCode, onChange: (e) => put({ postalCode: e.target.value }) })}
               </div>
               <div className="s-field">
                 <label htmlFor="mo-di">Note for the courier {opt}</label>

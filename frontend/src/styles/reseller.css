@@ -128,7 +128,7 @@
 .rh .lp-item__body { padding: .3rem 1.1rem; } .rh .lp-item .lp-issues { margin: .7rem 0 .2rem; }
 .rh .lp-item__opts { margin: 0; } .rh .lp-item__opts summary { justify-content: space-between; gap: .5rem; min-height: 48px; font-weight: 500; } .rh .lp-item__opts summary b { font-weight: 600; } .rh .lp-item__opts summary small { margin-left: auto; }
 .rh .lp-item__opts td, .rh .lp-item__opts th { font-size: .8rem; } .rh .lp-item__opts[open] { padding-bottom: .6rem; }
-.rh .lp-item__rm button { display: inline-flex; align-items: center; gap: .45rem; width: auto; height: 44px; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: #9b2c22; } .rh .lp-item__rm button:hover { text-decoration: underline; }
+.rh .lp-item__rm { border-top: 1px solid var(--rule); } .rh .lp-item__rm svg { flex: none; } .rh .lp-item__rm button { display: flex; align-items: center; justify-content: center; gap: .45rem; width: 100%; min-height: 48px; height: auto; padding: .4rem 0; border: 0; border-radius: 0; background: none; font: inherit; font-size: .9rem; font-weight: 600; color: #9b2c22; } .rh .lp-item__rm button:hover { text-decoration: underline; }
 .rh .mp-bar { margin-bottom: 14px; }
 
 /* price dialog */

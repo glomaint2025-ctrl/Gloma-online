@@ -124,7 +124,7 @@ export default function ShopProduct({ p, shop, related, reseller, reviews }: {
         </div>
 
         <div className="shp-info">
-          <p className="shp-shop"><Link href={`/s/${shop.handle}`}><Icon id="store" size={16} /> {shop.name}</Link><ShareButton title={p.name} text={`${p.name}: ${rs(v.price)}`} /></p>
+          <p className="shp-shop"><Link href={`/s/${shop.handle}`}><Icon id="store" size={16} /> {shop.name}</Link><ShareButton title={p.name} /></p>
           <h1>{p.name}</h1>
           {reviews.count > 0 && <a className="shp-rate" href="#reviews"><Stars value={reviews.average} /> <b>{reviews.average.toFixed(1)}</b> <span>({reviews.count} review{reviews.count === 1 ? "" : "s"})</span></a>}
           {p.blurb && <p className="shp-blurb">{p.blurb}</p>}

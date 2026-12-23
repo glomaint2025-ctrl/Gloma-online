@@ -345,11 +345,16 @@ describe("manual orders", () => {
   it("creates an order waiting for Smarttime's approval, at the seller's price, once per submission; a changed price is reported", async () => {
     const k = key();
     const reservedBefore = (await balance(watch.variantId)).reserved;
-    const o = await svc.createManualOrder(db, sellerB, shopB, { ...base, idempotencyKey: k, lines: [{ variantId: watch.variantId, qty: 2, priceCents: LKR(3500) }] }, SECRET, ctx);
-    expect(o).toMatchObject({ channel: "whatsapp", status: "pending_confirmation", totalCents: LKR(7000), sellerNote: "Asked for gift wrap", createdBy: sellerB.userId });
+    const o = await svc.createManualOrder(db, sellerB, shopB, { ...base, sender: { senderName: "Nimal Silva", senderPhone: "0719876543", senderAddress: null }, idempotencyKey: k, lines: [{ variantId: watch.variantId, qty: 2, priceCents: LKR(3500) }] }, SECRET, ctx);
+    expect(o).toMatchObject({ senderName: "Nimal Silva", senderPhone: "0719876543", senderAddress: null, channel: "whatsapp", status: "pending_confirmation", totalCents: LKR(7000), sellerNote: "Asked for gift wrap", createdBy: sellerB.userId });
     expect((await balance(watch.variantId)).reserved).toBe(reservedBefore); // nothing reserved until approved
     const again = await svc.createManualOrder(db, sellerB, shopB, { ...base, idempotencyKey: k, lines: [{ variantId: watch.variantId, qty: 2, priceCents: LKR(3500) }] }, SECRET, ctx);
     expect(again.id).toBe(o.id);
+    // Next time this shop types an order, this customer and sender are suggested; another shop's seller can't read them.
+    const people = await svc.orderPeople(db, sellerB, shopB);
+    expect(people.customers.filter((c) => c.customerPhone === customer.customerPhone)).toHaveLength(1);
+    expect(people.senders).toEqual([{ senderName: "Nimal Silva", senderPhone: "0719876543", senderAddress: "" }]);
+    await expect(svc.orderPeople(db, sellerC, shopB)).rejects.toBeInstanceOf(AccessDenied);
     const alerts = await db.select().from(adminAlerts).where(eq(adminAlerts.orderId, o.id));
     expect(alerts.map((a) => a.kind).sort()).toEqual(["price_changed", "sale"]);
     expect(alerts.find((a) => a.kind === "price_changed")!.body).toMatch(/sold at Rs 3,500/);

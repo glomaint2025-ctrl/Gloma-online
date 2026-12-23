@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import EnterShop from "@/components/store/EnterShop";
 import SellerStorefront from "@/components/store/SellerStorefront";
-import { shopMoved, storefrontData } from "@/server/marketplace/pages";
+import { sharedPart, shopMoved, storefrontData } from "@/server/marketplace/pages";
 import { site } from "@/config/site";
 
 export async function generateMetadata({ params }: { params: Promise<{ handle: string }> }): Promise<Metadata> {
@@ -22,6 +22,8 @@ export default async function StorefrontPage({ params, searchParams }: { params:
   const { handle } = await params;
   const data = await storefrontData(handle);
   if (!data) {
+    const clean = sharedPart(handle);
+    if (clean) permanentRedirect(`/s/${clean}`);
     const to = await shopMoved(handle); // renamed shop: old links keep working
     if (to) permanentRedirect(`/s/${to}`);
     notFound();

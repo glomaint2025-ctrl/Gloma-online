@@ -58,7 +58,7 @@ export default function SellerStorefront({ shop, items, q = "" }: { shop: Public
               <p>{shop.description || "Hand-picked from the Gloma Online catalogue. Cash on delivery, island-wide."}</p>
               <div className="sfh-acts">
                 {main && <a className="sfh-main" {...ext(main.href)}><Icon id={main.icon} size={18} /> {main.label}</a>}
-                <ShareButton title={shop.name} text={`${shop.name} on Gloma Online`} />
+                <ShareButton title={shop.name} />
               </div>
               {others.length > 0 && <ul>{others.map((c) => <li key={c.label}><a {...ext(c.href)}><Icon id={c.icon} size={16} /> {c.label}</a></li>)}</ul>}
             </div>
