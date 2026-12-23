@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import LangSwitch from "@/i18n/LangSwitch";
 import Logo from "@/components/ui/Logo";
-import { Icon } from "@/components/ui/Icons";
+import { ArrowRight, Icon } from "@/components/ui/Icons";
 import { signOutAction } from "@/server/auth/actions";
 
 export type TopNavItem = { href: string; label: string; icon: string; count?: number; countLabel?: string; group?: string };
@@ -16,14 +16,12 @@ const GROUP_ICON: Record<string, string> = { Catalogue: "box", People: "user", O
  * The reseller hub and supplier portal: a floating bar across the top, like the home page, instead of a side menu.
  * Wide screens show every section in the bar; smaller ones put them under a menu button.
  */
-export default function TopShell({ area, place, user, nav, root, banner, help, photos, cta, children }: {
+export default function TopShell({ area, place, user, nav, root, banner, help, cta, children }: {
   area: string; place: { name: string; sub?: string }; user: { name: string; email: string; logo?: string | null };
   nav: TopNavItem[]; root: string; banner?: React.ReactNode; children: React.ReactNode;
-  /** "Get help" page, shown in the account menu (not in the bar). */
+  /** "Get help" page, shown in the account menu and the phone menu (not in the bar). */
   help?: string;
-  /** Small screens: the pages shown as photos at the top of the menu (link and picture); the first one is the largest. */
-  photos?: { href: string; img: string }[];
-  /** Small screens: the one big button at the end of the photo menu. */
+  /** Small screens: the one gold button in the menu. */
   cta?: { href: string; label: string };
 }) {
   const path = usePathname();
@@ -62,9 +60,6 @@ export default function TopShell({ area, place, user, nav, root, banner, help, p
     return () => { document.removeEventListener("keydown", key); document.removeEventListener("mousedown", click); document.documentElement.style.overflow = ""; };
   }, [menu, acct, drop]);
   const shut = () => setMenu(false);
-  const tiles = (photos ?? []).flatMap((p) => { const n = nav.find((x) => x.href === p.href); return n ? [{ ...n, img: p.img }] : []; });
-  const others = nav.filter((n) => !tiles.some((t) => t.href === n.href));
-  const count = (n: TopNavItem) => (n.count ? <span className="tn__count" aria-label={n.countLabel}>{n.count}</span> : null);
   const initial = (user.name || user.email || "?").trim().slice(0, 1).toUpperCase();
 
   return (
@@ -121,32 +116,23 @@ export default function TopShell({ area, place, user, nav, root, banner, help, p
             {!menu && attention > 0 && <span className="tn__dot" aria-hidden="true" />}
           </button>
         </div>
-        <div id="tn-menu" className={`tn__panel${photos ? " tn__panel--ph" : ""}`} hidden={!menu}>
-          {photos ? (
-            <nav className="tn-ph" aria-label={area}>
-              <div className="tn-ph__pics">
-                {tiles.map((n) => <Link key={n.href} href={n.href} onClick={shut} aria-current={isCur(n.href) ? "page" : undefined}><img src={n.img} alt="" loading="lazy" /><b>{n.label}</b>{count(n)}</Link>)}
-              </div>
-              <div className="tn-ph__list">
-                {others.map((n) => <Link key={n.href} href={n.href} onClick={shut} aria-current={isCur(n.href) ? "page" : undefined}><span>{n.label}</span>{count(n)}</Link>)}
-              </div>
-              {cta && <Link className="tn-ph__cta" href={cta.href} onClick={shut}><Icon id="plus" size={20} /> <span>{cta.label}</span></Link>}
-            </nav>
-          ) : <nav aria-label={area}>
+        {/* The same menu as the home page's, so the site has one phone menu. */}
+        <div id="tn-menu" className="nav__panel tn-menu" hidden={!menu}>
+          <nav aria-label={area}>
             {parts.map((part) => {
               const link = (n: TopNavItem) => (
-                <Link key={n.href} href={n.href} aria-current={isCur(n.href) ? "page" : undefined}>
-                  <span className="tn__pi"><Icon id={n.icon} size={19} /></span>{n.label}
-                  {n.count ? <span className="tn__count">{n.count}</span> : <Icon id="arrowLeft" size={16} />}
+                <Link key={n.href} href={n.href} onClick={shut} aria-current={isCur(n.href) ? "page" : undefined}>
+                  <span>{n.label}{n.count ? <span className="tn__count" aria-label={n.countLabel}>{n.count}</span> : null}</span><ArrowRight size={18} />
                 </Link>
               );
-              return part.kind === "item" ? link(part.n) : <div key={part.name} className="tn__pgrp"><p>{part.name}</p>{part.items.map(link)}</div>;
+              return part.kind === "item" ? link(part.n) : <div key={part.name} className="tn-menu__grp"><p>{part.name}</p>{part.items.map(link)}</div>;
             })}
-          </nav>}
-          <div className="tn__panelfoot">
-            <div className="tn__who"><span data-logo={user.logo ? true : undefined}>{user.logo ? <img src={user.logo} alt="" width={36} height={36} /> : initial}</span><div><b>{user.name}</b><small>{user.email}</small></div></div>
-            {help && <Link className="tn__help" href={help} onClick={() => setMenu(false)}><Icon id="help" size={17} /> Help</Link>}
-            <form action={signOutAction}><button type="submit"><Icon id="logout" size={17} /> Sign out</button></form>
+          </nav>
+          <div className="nav__panel-ctas">
+            {cta && <Link className="nav__cta" href={cta.href} onClick={shut}><Icon id="plus" size={18} /> <span>{cta.label}</span></Link>}
+            {help && <Link className="btn btn--outline" href={help} onClick={shut}>Help</Link>}
+            <form action={signOutAction}><button className="btn btn--outline" type="submit">Sign out</button></form>
+            <p className="tn-menu__who"><b translate="no">{user.name}</b> <span translate="no">{user.email}</span></p>
           </div>
         </div>
       </header>

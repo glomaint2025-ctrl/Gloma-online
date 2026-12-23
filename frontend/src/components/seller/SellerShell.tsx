@@ -16,13 +16,6 @@ const nav = (toConfirm: number) => [
   { href: "/seller/details", label: "My details", icon: "user", group: "More" },
 ];
 
-/** The pages shown as photos in the phone menu. */
-const PHOTOS = [
-  { href: "/shop", img: "/showcase/headphones.webp" },
-  { href: "/seller/products", img: "/products/smartwatch-sm.webp" },
-  { href: "/seller/shop", img: "/products/perfume-sm.webp" },
-];
-
 const AccountCtx = createContext<SellerAccount | null>(null);
 /** The signed-in seller (name, email, shop) for components inside the seller hub. */
 export const useSellerAccount = () => useContext(AccountCtx);
@@ -32,7 +25,7 @@ export default function SellerShell({ account, children }: { account: SellerAcco
   return (
     <AccountCtx.Provider value={account}>
       <div className="rh">
-      <TopShell area="Reseller hub" root="/seller" nav={NAV} help="/seller/help" photos={PHOTOS}
+      <TopShell area="Reseller hub" root="/seller" nav={NAV} help="/seller/help"
         cta={account.shop?.status === "approved" ? { href: "/seller/orders/new", label: "New order" } : undefined}
         place={{ name: account.shop?.name ?? "Reseller hub", sub: account.shop ? `/s/${account.shop.handle}` : undefined }}
         user={{ name: account.name, email: account.email, logo: account.shop?.logo }}

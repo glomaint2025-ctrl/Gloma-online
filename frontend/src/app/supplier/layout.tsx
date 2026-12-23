@@ -20,13 +20,6 @@ const nav = (toPack: number) => [
   { href: "/supplier/payments", label: "Payments", icon: "wallet" },
 ];
 
-/** The pages shown as photos in the phone menu. */
-const PHOTOS = [
-  { href: "/supplier/orders", img: "/posters/dispatch-step.webp" },
-  { href: "/supplier/products", img: "/products/kettle-sm.webp" },
-  { href: "/supplier/inventory", img: "/posters/warehouse-step.webp" },
-];
-
 export default async function SupplierLayout({ children }: { children: React.ReactNode }) {
   const auth = await requirePermission("supplier.access", "/supplier");
   const roles = auth.grants.filter((g) => ORG_ROLES.includes(g.role)).map((g) => g.role.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase()));
@@ -37,7 +30,7 @@ export default async function SupplierLayout({ children }: { children: React.Rea
     .where(and(eq(fulfilmentGroups.organizationId, orgId), eq(fulfilmentGroups.source, "supplier"), inArray(fulfilmentGroups.status, ["stock_reserved", "processing", "packed", "ready_for_dispatch"]), ne(orders.status, "cancelled"))) : [{ n: 0 }];
   return (
     <div className="rh">
-    <TopShell area="Supplier portal" root="/supplier" nav={nav(n)} help="/supplier/help" photos={PHOTOS} cta={{ href: "/supplier/products/new", label: "Add product" }} place={{ name: "Supplier portal", sub: roleText || undefined }} user={{ name: auth.user.fullName, email: auth.user.email }}>
+    <TopShell area="Supplier portal" root="/supplier" nav={nav(n)} help="/supplier/help" cta={{ href: "/supplier/products/new", label: "Add product" }} place={{ name: "Supplier portal", sub: roleText || undefined }} user={{ name: auth.user.fullName, email: auth.user.email }}>
       {children}
     </TopShell>
     </div>

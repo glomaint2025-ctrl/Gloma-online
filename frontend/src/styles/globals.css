@@ -415,9 +415,8 @@ html:not([lang="en"]) .nav__bar .nav__cta { white-space: normal; max-width: 13re
 html[lang="ta"] :is(.nav__links a, .nav__link) { padding-inline: .5rem; font-size: .8rem; }
 @media (min-width: 761px) { html:not([lang="en"]) .s-head__row { flex-wrap: wrap; } }
 @media (max-width: 1240px) {
-  .tn .tn__links { display: none; }
+  .tn .tn__links, .tn .tn__acct { display: none; }
   .tn .tn__toggle { display: grid; }
-  .tn .tn__panel:not([hidden]) { display: block !important; }
 }
 @media (max-width: 1480px) { .tn .tn__links a svg { display: none; } }
 @media (max-width: 340px) { .nav__lang svg { display: none; } .nav__lang select { padding: 0 .5rem; } .nav__bar .logo__word { display: none; } }
