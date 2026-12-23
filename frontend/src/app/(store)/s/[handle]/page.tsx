@@ -10,11 +10,13 @@ export async function generateMetadata({ params }: { params: Promise<{ handle: s
   if (!data) return { title: "Shop not found", robots: { index: false } };
   const { shop, items } = data;
   const description = shop.description?.slice(0, 160) || `Shop ${shop.name} on Gloma Online. Cash on delivery, island-wide.`;
-  const image = shop.coverKey ? `/media/shops/${shop.id}/cover` : items[0]?.item.img ? `${items[0].item.img}.webp` : undefined;
+  // The address changes when the shop changes its photos: WhatsApp and Facebook keep showing the old photo for an address they have seen.
+  const image = shop.coverKey ? `/media/shops/${shop.id}/cover?v=${shop.updatedAt.getTime()}` : items[0]?.item.img ? `${items[0].item.img}.webp` : "/og-gloma.jpg";
   return {
     title: shop.name, description,
     alternates: { canonical: `/s/${shop.handle}` },
-    openGraph: { title: shop.name, description, url: `${site.url}/s/${shop.handle}`, images: image ? [{ url: image }] : undefined },
+    openGraph: { title: shop.name, description, url: `${site.url}/s/${shop.handle}`, images: [{ url: image, alt: shop.name }] },
+    twitter: { card: "summary_large_image", images: [image] },
   };
 }
 

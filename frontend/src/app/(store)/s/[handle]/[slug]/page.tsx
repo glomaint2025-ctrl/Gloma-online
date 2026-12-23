@@ -16,10 +16,12 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
   const data = await storefrontItem(handle, slug);
   if (!data) return { title: "Product not found", robots: { index: false } };
   const p = data.item;
+  const image = p.img ? `${p.img}.webp` : "/og-gloma.jpg";
   return {
     title: `${p.name} · ${data.shop.name}`, description: p.blurb,
     alternates: { canonical: `/s/${handle}/${p.slug}` },
-    openGraph: { title: p.name, description: p.blurb, url: `${site.url}/s/${handle}/${p.slug}`, images: p.img ? [{ url: `${p.img}.webp` }] : undefined },
+    openGraph: { title: p.name, description: p.blurb, url: `${site.url}/s/${handle}/${p.slug}`, images: [{ url: image, alt: p.name }] },
+    twitter: { card: "summary_large_image", images: [image] },
   };
 }
 
