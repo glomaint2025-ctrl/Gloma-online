@@ -1,6 +1,7 @@
 import Link from "next/link";
 import ProductCard from "./ProductCard";
 import ShareButton from "./ShareButton";
+import ShopCover from "./ShopCover";
 import ShopProducts from "./ShopProducts";
 import { Icon } from "@/components/ui/Icons";
 import type { StoreItem } from "@/store/item";
@@ -9,13 +10,21 @@ import type { PublicShop } from "@/server/marketplace/service";
 /** wa.me wants the number in international form without "+" or a leading 0. */
 const waNumber = (n: string) => (n.startsWith("+") ? n.slice(1) : `94${n.slice(1)}`);
 
-/** How light a colour is, 0 to 1 (sRGB luminance): picks lettering that reads well on it. */
-const lightness = (hex: string) => {
-  const [r, g, b] = [1, 3, 5].map((i) => { const c = parseInt(hex.slice(i, i + 2), 16) / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
+/** The shop's name, arriving letter by letter. Sinhala and Tamil letters join up, so those names arrive word by word. Screen readers get it whole. */
+function Name({ text }: { text: string }) {
+  const latin = /^[\x20-\x7e]+$/.test(text);
+  let i = 0;
+  return (
+    <>
+      <span className="sr-only">{text}</span>
+      <span aria-hidden="true" translate="no">
+        {text.split(/\s+/).map((w, k) => [k > 0 && " ", <span className="sfh-w" key={k}>{(latin ? [...w] : [w]).map((c, j) => <i key={j} style={{ ["--i" as string]: Math.min(i++, 24) }}>{c}</i>)}</span>])}
+      </span>
+    </>
+  );
+}
 
-/** A seller's public shop, products first: what they sell at their prices, with one banner among them for the cover, story and contacts, then their policies. The header carries the logo and name. `q` searches this shop only. */
+/** A seller's public shop, under a band in the colours of its cover: name, story, contacts and the cover itself, then what they sell at their prices, standing half on the band, and their policies. `q` searches this shop only. */
 export default function SellerStorefront({ shop, items, q = "" }: { shop: PublicShop; items: { featured: boolean; item: StoreItem }[]; q?: string }) {
   const found = q ? items.map((i) => i.item).filter((p) => `${p.name} ${p.blurb} ${p.brand ?? ""} ${p.categoryLabel}`.toLowerCase().includes(q.toLowerCase())) : [];
   const featured = items.filter((i) => i.featured).map((i) => i.item);
@@ -30,26 +39,30 @@ export default function SellerStorefront({ shop, items, q = "" }: { shop: Public
     shop.tiktokUrl && { href: shop.tiktokUrl, label: "TikTok", icon: "share" },
   ].filter(Boolean) as { href: string; label: string; icon: string }[];
 
-  const brand = shop.brandColor ?? "#0f2950";
-  const light = lightness(brand);
-  const tone = light > 0.18 ? "pale" : undefined;
-
-  const story = shop.description || "Hand-picked from the Gloma Online catalogue. Cash on delivery, island-wide.";
-  // The cover is shown whole, with nothing over it. Without one, the shop's name stands on its own colour.
-  const banner = (
-    <div className="sfb" key="banner">
-      {shop.coverKey ? <img className="sfb-cov" src={`/media/shops/${shop.id}/cover${v}`} alt="" width={2400} height={800} fetchPriority="high" />
-        : <p className="sfb-name" data-long={shop.name.length > 14 || undefined}>{shop.name}</p>}
-      <p className="sfb-say">{story}</p>
-      {contacts.length > 0 && (
-        <ul>{contacts.map((c) => <li key={c.label}><a href={c.href} target={c.href.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer nofollow"><Icon id={c.icon} size={17} /> {c.label}</a></li>)}</ul>
-      )}
-    </div>
-  );
+  const [main, ...others] = contacts;
+  const ext = (href: string) => ({ href, target: href.startsWith("http") ? "_blank" : undefined, rel: "noopener noreferrer nofollow" });
+  const cover = shop.coverKey ? `/media/shops/${shop.id}/cover${v}` : null;
 
   return (
-    <div className="sf" data-tone={tone} style={{ ["--brand" as string]: brand }}>
-      <h1 className="sr-only">{shop.name}</h1>
+    <div className="sf" style={{ ["--brand" as string]: shop.brandColor ?? "#0f2950" }}>
+      {q ? <h1 className="sfh-in s-wrap">{shop.name}</h1> : (
+        <section className="sfh" aria-labelledby="sf-name" data-cover={cover ? true : undefined} data-over={items.length > 0 || undefined}>
+          {/* The band takes its slowly moving colours from the cover, blurred and darkened (or from the shop's own colour); the cover itself is shown whole, with nothing over it. */}
+          <div className="sfh-bg" aria-hidden="true">{cover ? <><img src={cover} alt="" /><img src={cover} alt="" /></> : <><i /><i /><i /></>}</div>
+          <div className="sfh-in2 s-wrap">
+            <div className="sfh-say">
+              <h1 id="sf-name" data-long={shop.name.length > 14 || undefined}><Name text={shop.name} /></h1>
+              <p>{shop.description || "Hand-picked from the Gloma Online catalogue. Cash on delivery, island-wide."}</p>
+              <div className="sfh-acts">
+                {main && <a className="sfh-main" {...ext(main.href)}><Icon id={main.icon} size={18} /> {main.label}</a>}
+                <ShareButton title={shop.name} text={`${shop.name} on Gloma Online`} />
+              </div>
+              {others.length > 0 && <ul>{others.map((c) => <li key={c.label}><a {...ext(c.href)}><Icon id={c.icon} size={16} /> {c.label}</a></li>)}</ul>}
+            </div>
+            {cover && <ShopCover src={cover} />}
+          </div>
+        </section>
+      )}
       <div className="sf-body s-wrap">
         {items.length === 0 ? (
           <div className="s-empty"><h2>No products yet</h2><p>{shop.name} is still stocking up. Please check back soon.</p></div>
@@ -57,18 +70,19 @@ export default function SellerStorefront({ shop, items, q = "" }: { shop: Public
           <section aria-labelledby="sf-found">
             <h2 id="sf-found" className="sf-h">{found.length} result{found.length === 1 ? "" : "s"} for “{q}”</h2>
             {found.length > 0
-              ? <div className="s-grid s-grid--4 sfa-grid">{found.map((p, i) => <ProductCard key={p.id} p={p} priority={i < 4} tile />)}</div>
+              ? <div className="sfa-grid" data-n="4">{found.map((p, i) => <ProductCard key={p.id} p={p} priority={i < 4} tile />)}</div>
               : <div className="s-empty"><h2>Nothing matches yet</h2><p>Try another word, or see everything in this shop.</p></div>}
             <Link className="s-btn s-btn--line s-btn--sm" href={`/s/${shop.handle}`} style={{ marginTop: "1.4rem" }}>See all products</Link>
           </section>
         ) : (
-          <ShopProducts featured={featured} rest={rest} banner={banner} action={<ShareButton title={shop.name} text={`${shop.name} on Gloma Online`} />} />
+          <ShopProducts featured={featured} rest={rest} />
         )}
         <ul className="sfa-why">
-          <li>Pay cash when it arrives</li>
-          <li>Delivered anywhere in Sri Lanka</li>
+          <li className="sr-only">Pay cash when it arrives</li>
+          <li className="sr-only">Delivered anywhere in Sri Lanka</li>
           <li><Link href="/track">Track your order</Link></li>
         </ul>
+        <div className="sfm" aria-hidden="true"><div>{Array.from({ length: 8 }, (_, k) => <span key={k}><b>Pay cash when it arrives</b><b>Delivered anywhere in Sri Lanka</b></span>)}</div></div>
         {(shop.deliveryPolicy || shop.returnPolicy) && (
           <section className="sf-policies" aria-label="Shop policies">
             {shop.deliveryPolicy && <div><h2><Icon id="truck" size={20} /> Delivery</h2><p>{shop.deliveryPolicy}</p></div>}
