@@ -155,6 +155,13 @@
       "when": 1797672000000,
       "tag": "0021_signup_details",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797758400000,
+      "tag": "0022_order_sender",
+      "breakpoints": true
     }
   ]
 }

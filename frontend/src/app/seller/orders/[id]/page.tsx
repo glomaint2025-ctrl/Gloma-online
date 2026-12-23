@@ -13,6 +13,7 @@ import { CHANNEL_LABEL, type Channel, type GroupStatus, type OrderStatus } from 
 import { formatLkr } from "@/server/lib/money";
 import { appUrl, encryptionKey } from "@/server/env";
 import { ShipmentSummary, TrackingHistory } from "@/components/orders/Shipment";
+import { SenderRows } from "@/components/orders/Sender";
 
 export const metadata: Metadata = { title: "Order" };
 const when = (d: Date) => d.toLocaleString("en-GB", { timeZone: "Asia/Colombo", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -71,6 +72,7 @@ export default async function SellerOrder({ params, searchParams }: { params: Pr
               <dt>Name</dt><dd>{o.customerName}</dd>
               <dt>Mobile</dt><dd><a href={`tel:${o.customerPhone}`}>{o.customerPhone}</a>{o.customerPhone2 && <> · <a href={`tel:${o.customerPhone2}`}>{o.customerPhone2}</a></>}</dd>
               <dt>Address</dt><dd>{o.address}, {o.city}{o.postalCode ? ` ${o.postalCode}` : ""}, {o.district}</dd>
+              <SenderRows o={o} />
               {o.deliveryInstructions && <><dt>Courier note</dt><dd>{o.deliveryInstructions}</dd></>}
               {o.sellerNote && <><dt>Your note</dt><dd>{o.sellerNote}</dd></>}
             </dl>

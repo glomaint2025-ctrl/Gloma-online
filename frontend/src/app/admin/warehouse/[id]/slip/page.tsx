@@ -4,6 +4,7 @@ import { AccessDenied } from "@/server/auth/rbac";
 import { supplierGroup } from "@/server/orders/service";
 import { formatLkr } from "@/server/lib/money";
 import PrintButton from "@/components/orders/PrintButton";
+import { LabelFrom } from "@/components/orders/Sender";
 
 export const metadata = { title: "Packing slip", robots: { index: false } };
 
@@ -23,7 +24,7 @@ export default async function Slip({ params }: { params: Promise<{ id: string }>
         </div>
         <div className="slip-grid">
           <div><b>Deliver to</b><p>{o.customerName}<br />{o.address}<br />{o.city}{o.postalCode ? ` ${o.postalCode}` : ""}<br />{o.district} District<br />{o.customerPhone}{o.customerPhone2 && ` / ${o.customerPhone2}`}</p>{o.deliveryInstructions && <p><i>{o.deliveryInstructions}</i></p>}</div>
-          <div><b>From</b><p>{p.supplier}<br />for {o.seller}</p></div>
+          <LabelFrom o={o} packedTitle="Packed by"><p>{p.supplier}<br />for {o.seller}</p></LabelFrom>
         </div>
         <table>
           <thead><tr><th>✓</th><th>Product</th><th>SKU</th><th>Qty</th><th>Shelf</th></tr></thead>

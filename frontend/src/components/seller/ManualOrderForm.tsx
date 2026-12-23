@@ -201,6 +201,7 @@ export default function ManualOrderForm({ shopId, options, delivery, balanceCent
               ))}
             </div>
           </fieldset>
+          <h3 className="mo-sub">Where to send it</h3>
           <div className="s-row2">
             {input("customerName", "Customer name", { autoComplete: "off", maxLength: 80, placeholder: "e.g. Kamal Perera" })}
             {input("customerPhone", "Mobile number", { inputMode: "tel", placeholder: "07X XXX XXXX" })}
@@ -217,6 +218,13 @@ export default function ManualOrderForm({ shopId, options, delivery, balanceCent
               {f.district && <span className="s-field__err" role="alert">{f.district}</span>}
             </div>
           </div>
+          <h3 className="mo-sub">Who is sending it <small>(optional)</small></h3>
+          <p className="mo-subhint">Printed on the parcel, so the customer knows who it is from.</p>
+          <div className="s-row2">
+            {input("senderName", <span>Sender&apos;s name</span>, { autoComplete: "off", maxLength: 80, placeholder: "e.g. Nimal Silva" })}
+            {input("senderPhone", <span>Sender&apos;s phone</span>, { inputMode: "tel", autoComplete: "off", placeholder: "07X XXX XXXX" })}
+          </div>
+          {input("senderAddress", <span>Sender&apos;s address</span>, { autoComplete: "off", maxLength: 200, placeholder: "House number, street, town" })}
           <details className="mo-more" open={!!(f.customerPhone2 || f.postalCode || f.deliveryInstructions || f.sellerNote)}>
             <summary><Icon id="plus" size={15} /> Another number, postal code and notes <small>(optional)</small></summary>
             <div className="mo-more__in">

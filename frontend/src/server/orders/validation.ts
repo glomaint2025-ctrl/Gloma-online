@@ -23,10 +23,17 @@ export const customerSchema = z.object({
 });
 export type CustomerInput = z.output<typeof customerSchema>;
 
+/** Who is sending the order: optional, printed on the parcel. */
+export type SenderInput = { senderName: string | null; senderPhone: string | null; senderAddress: string | null };
+
 export const idempotencyKey = z.string().regex(/^[A-Za-z0-9_-]{16,64}$/, "Refresh the page and try again.");
 
 export const manualSchema = customerSchema.extend({
   channel: z.string().refine((v): v is Channel => (MANUAL_CHANNELS as readonly string[]).includes(v), "Choose where the order came from."),
+  senderName: optional(80),
+  senderPhone: z.string().optional().transform((v) => (v?.trim() ? normalizePhone(v) : null))
+    .refine((v) => v === null || /^0\d{9}$/.test(v), "Enter a Sri Lankan phone number, or leave it empty."),
+  senderAddress: optional(200),
   sellerNote: optional(500),
   idempotencyKey,
 });

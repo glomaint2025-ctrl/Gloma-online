@@ -25,7 +25,7 @@ import { checkSellingPrice, lowestSellingPrice } from "../pricing/engine";
 import { loadSellable, marketplaceCatalogue, shopCatalogue, type Sellable, type SellableVariant } from "../marketplace/service";
 import { orderFigures } from "./figures";
 import { aggregate, anyDispatched, canOrder, GROUP_STEP, type Channel, type GroupAction, type GroupStatus, type OrderStatus } from "./machine";
-import type { CustomerInput } from "./validation";
+import type { CustomerInput, SenderInput } from "./validation";
 import { orderShipments } from "../logistics/views";
 import { trackingLink } from "../logistics/shipping";
 import { alertsForOrder } from "../admin/alerts";
@@ -155,7 +155,7 @@ export class CartChanged extends BusinessError {
 // ---------------------------------------------------------------- creating orders
 
 type NewOrder = {
-  shopId: string | null; channel: Channel; customer: CustomerInput; sellerNote?: string | null;
+  shopId: string | null; channel: Channel; customer: CustomerInput; sender?: SenderInput; sellerNote?: string | null;
   lines: { product: Sellable; variant: SellableVariant; qty: number; priceCents: number; listingId: string | null }[];
   idempotencyKey: string; tokenHash: string; createdBy: string | null;
   delivery: { costCents: number; chargeCents: number };
@@ -181,7 +181,7 @@ async function insertOrder(tx: Tx, o: NewOrder, now: Date): Promise<Order> {
     reference, shopId: o.shopId, channel: o.channel, status: "pending_confirmation", paymentMethod: o.prepaid?.method ?? "cod",
     paymentStatus: o.prepaid?.method === "balance" ? "paid" : "pending_payment",
     paymentSlipKey: o.prepaid?.slipKey ?? null, paymentSlipType: o.prepaid?.slipType ?? null, paymentReference: o.prepaid?.reference ?? null,
-    ...o.customer, sellerNote: o.sellerNote ?? null,
+    ...o.customer, ...o.sender, sellerNote: o.sellerNote ?? null,
     itemsCents: figures.salesCents, deliveryChargeCents: figures.deliveryChargeCents, totalCents: total, codAmountCents: o.prepaid ? 0 : total,
     idempotencyKey: o.idempotencyKey, accessTokenHash: o.tokenHash, createdBy: o.createdBy, placedAt: now, updatedAt: now,
   }).returning();
@@ -252,7 +252,7 @@ export async function placeCheckout(db: Db, input: { lines: CartLineInput[]; cus
  * approve it (Admin > Orders); if there isn't enough stock for it now, nothing is created.
  */
 export async function createManualOrder(db: Db, actor: Actor, shopId: string, input: {
-  channel: Channel; customer: CustomerInput; sellerNote: string | null; idempotencyKey: string; lines: { variantId: string; qty: number; priceCents: number }[];
+  channel: Channel; customer: CustomerInput; sender?: SenderInput; sellerNote: string | null; idempotencyKey: string; lines: { variantId: string; qty: number; priceCents: number }[];
   /** Who pays: the customer in cash at the door (default), or the reseller now from earnings or by bank transfer with a slip. */
   payment?: { method: "cod" } | { method: "balance" } | { method: "bank_transfer"; slip: Buffer; reference: string | null };
 }, secret: Buffer, ctx: Ctx) {
@@ -290,7 +290,7 @@ export async function createManualOrder(db: Db, actor: Actor, shopId: string, in
   } else if (pay.method === "balance") prepaid = { method: "balance" };
   const order = await db.transaction(async (tx) => {
     const o = await insertOrder(tx, {
-      shopId, channel: input.channel, customer: input.customer, sellerNote: input.sellerNote, lines,
+      shopId, channel: input.channel, customer: input.customer, sender: input.sender, sellerNote: input.sellerNote, lines,
       idempotencyKey: input.idempotencyKey, tokenHash: sha256(orderAccessKey(secret, input.idempotencyKey)), createdBy: actor.userId, delivery, prepaid,
     }, now);
     if (pay.method === "balance") {
@@ -878,7 +878,7 @@ export async function supplierGroup(db: Db, actor: Actor, groupId: string) {
     order: {
       id: o.id, reference: o.reference, status: o.status as OrderStatus, holdReason: o.holdReason, placedAt: o.placedAt, paymentMethod: o.paymentMethod,
       customerName: o.customerName, customerPhone: o.customerPhone, customerPhone2: o.customerPhone2, address: o.address, city: o.city, district: o.district,
-      postalCode: o.postalCode, deliveryInstructions: o.deliveryInstructions, seller: shop?.name ?? "Gloma Online",
+      postalCode: o.postalCode, deliveryInstructions: o.deliveryInstructions, senderName: o.senderName, senderPhone: o.senderPhone, senderAddress: o.senderAddress, seller: shop?.name ?? "Gloma Online",
     },
     items: items.map((i) => ({ ...i, from: res.filter((r) => r.itemId === i.id) })),
   };

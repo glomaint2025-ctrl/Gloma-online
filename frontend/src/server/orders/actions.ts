@@ -72,7 +72,7 @@ const sellerPaths = (orderId?: string) => {
 export async function manualOrderAction(_: FormState, fd: FormData): Promise<FormState & { next?: string }> {
   return attempt(async () => {
     const actor = await currentActor("seller.orders.manage");
-    const parsed = manualSchema.safeParse(Object.fromEntries(["customerName", "customerPhone", "customerPhone2", "address", "city", "district", "postalCode", "deliveryInstructions", "channel", "sellerNote", "idempotencyKey"].map((k) => [k, String(fd.get(k) ?? "")])));
+    const parsed = manualSchema.safeParse(Object.fromEntries(["customerName", "customerPhone", "customerPhone2", "address", "city", "district", "postalCode", "deliveryInstructions", "channel", "senderName", "senderPhone", "senderAddress", "sellerNote", "idempotencyKey"].map((k) => [k, String(fd.get(k) ?? "")])));
     if (!parsed.success) return { error: "Check the highlighted fields.", fields: fieldErrors(parsed.error) };
     let raw: unknown;
     try { raw = JSON.parse(String(fd.get("lines") ?? "[]")); } catch { raw = null; }
@@ -82,7 +82,7 @@ export async function manualOrderAction(_: FormState, fd: FormData): Promise<For
       if (!priceCents) throw new BusinessError("Enter each selling price in rupees, e.g. 3500.", "invalid", "lines");
       return { variantId: String(x?.variantId ?? ""), qty: Number(x?.qty), priceCents };
     });
-    const { idempotencyKey: key, channel, sellerNote, ...customer } = parsed.data;
+    const { idempotencyKey: key, channel, sellerNote, senderName, senderPhone, senderAddress, ...customer } = parsed.data;
     const method = String(fd.get("paymentMethod") ?? "cod");
     let payment: Parameters<typeof svc.createManualOrder>[3]["payment"] = { method: "cod" };
     if (method === "balance") payment = { method: "balance" };
@@ -92,7 +92,7 @@ export async function manualOrderAction(_: FormState, fd: FormData): Promise<For
       if (f.size > 10 * 1024 * 1024) throw new BusinessError("The slip can be up to 10 MB.", "invalid", "slip");
       payment = { method: "bank_transfer", slip: Buffer.from(await f.arrayBuffer()), reference: String(fd.get("paymentReference") ?? "").slice(0, 60) || null };
     } else if (method !== "cod") throw new BusinessError("Choose who pays.", "invalid", "payment");
-    const o = await svc.createManualOrder(await getDb(), actor, String(fd.get("shopId")), { channel, customer, sellerNote, idempotencyKey: key, lines, payment }, encryptionKey(), await requestCtx());
+    const o = await svc.createManualOrder(await getDb(), actor, String(fd.get("shopId")), { channel, customer, sender: { senderName, senderPhone, senderAddress }, sellerNote, idempotencyKey: key, lines, payment }, encryptionKey(), await requestCtx());
     sellerPaths(o.id);
     return { done: true, next: `/seller/orders/${o.id}?created=1` };
   });

@@ -56,6 +56,10 @@ export const orders = pgTable("orders", {
   district: text("district").notNull(),
   postalCode: text("postal_code"),
   deliveryInstructions: text("delivery_instructions"),
+  // Who is sending it, when the reseller wants that on the parcel; all optional.
+  senderName: text("sender_name"),
+  senderPhone: text("sender_phone"),
+  senderAddress: text("sender_address"),
   sellerNote: text("seller_note"), // private to the seller and Smarttime
   itemsCents: cents("items_cents").notNull(),
   deliveryChargeCents: cents("delivery_charge_cents").notNull(),

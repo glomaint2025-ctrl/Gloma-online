@@ -64,7 +64,7 @@ export default function StoreHeader() {
   }, []);
 
   return (
-    <header className={`s-head${overHero ? " s-head--over" : ""}${menu ? " s-head--menu" : ""}`} onClick={(e) => { if (menu && e.target === e.currentTarget) setMenu(false); }}>
+    <header className={`s-head${overHero ? " s-head--over" : ""}${menu ? " s-head--menu" : ""}${scrolled ? " s-head--down" : ""}`} onClick={(e) => { if (menu && e.target === e.currentTarget) setMenu(false); }}>
       <div className="s-head__row">
         {showBack && <button type="button" className="s-head__back" onClick={goBack} aria-label="Go back"><Icon id="arrowLeft" size={19} /></button>}
         {!canBrowse && shop

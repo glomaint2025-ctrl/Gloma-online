@@ -3,6 +3,7 @@ import { supplierContext } from "@/server/auth/current";
 import { AccessDenied } from "@/server/auth/rbac";
 import { waybill } from "@/server/logistics/service";
 import PrintButton from "@/components/orders/PrintButton";
+import { LabelFrom } from "@/components/orders/Sender";
 
 export const metadata = { title: "Waybill", robots: { index: false } };
 
@@ -41,11 +42,10 @@ export default async function Waybill({ params }: { params: Promise<{ id: string
             <p className="mono">{o.customerPhone}{o.customerPhone2 && ` / ${o.customerPhone2}`}</p>
             {o.deliveryInstructions && <p><i>{o.deliveryInstructions}</i></p>}
           </div>
-          <div>
-            <b>From</b>
+          <LabelFrom o={o} packedTitle="Return to">
             <p>{w.supplier.name}{w.from?.district ? <><br />{w.from.district}</> : null}{w.supplier.phone ? <><br />{w.supplier.phone}</> : null}</p>
-            <p className="o-sub">If undelivered, return to the sender.</p>
-          </div>
+            <p className="o-sub">If undelivered, please return it here.</p>
+          </LabelFrom>
         </div>
         <p style={{ marginTop: "1rem", fontSize: ".85rem" }}>Booked {s.bookedAt.toLocaleDateString("en-GB", { timeZone: "Asia/Colombo", day: "numeric", month: "long", year: "numeric" })} · Received by: ____________________ &nbsp; Signature: ____________</p>
       </article>

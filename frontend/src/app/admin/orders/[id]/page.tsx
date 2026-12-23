@@ -17,6 +17,7 @@ import { activeProviders } from "@/server/logistics/service";
 import { sandboxCourierEnabled } from "@/server/env";
 import { smarttimeStock } from "@/server/warehouse/service";
 import type { ParcelChoice } from "@/components/orders/OrderActions";
+import { SenderRows } from "@/components/orders/Sender";
 
 export const metadata = { title: "Order" };
 
@@ -86,6 +87,7 @@ export default async function AdminOrder({ params }: { params: Promise<{ id: str
               <dt>Name</dt><dd>{o.customerName}</dd>
               <dt>Phone</dt><dd>{o.customerPhone}{o.customerPhone2 && ` · ${o.customerPhone2}`}</dd>
               <dt>Address</dt><dd>{o.address}, {o.city}{o.postalCode ? ` ${o.postalCode}` : ""}, {o.district}</dd>
+              <SenderRows o={o} />
               {o.deliveryInstructions && <><dt>Courier note</dt><dd>{o.deliveryInstructions}</dd></>}
               {o.sellerNote && <><dt>Reseller note</dt><dd>{o.sellerNote}</dd></>}
             </dl>

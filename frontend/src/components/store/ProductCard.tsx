@@ -87,8 +87,8 @@ export default function ProductCard({ p, priority = false, tile = false, feature
           {!p.shop ? <Link className="s-btn s-btn--line" href={p.href} aria-label={`Open ${p.name}`}>View product</Link>
             : inStock.length === 0 ? !tile && <Link className="s-btn s-btn--line" href={p.href} aria-label={`${p.name} is sold out`}>View product</Link>
             : tile ? (single ? (
-              <button className="pc2__buy" type="button" onClick={(e) => { if (done) return; onAdd(); flyToCart(e.currentTarget.closest(".pc2")?.querySelector(".pc2__img"), () => setDrawer(true)); }} aria-label={`Add ${p.name} to cart`}><Icon id="bag" size={17} /> Buy</button>
-            ) : <Link className="pc2__buy" href={p.href} aria-label={`Choose an option of ${p.name}`}>Choose</Link>)
+              <button className="pc2__buy" type="button" onClick={(e) => { if (done) return; onAdd(); flyToCart(e.currentTarget.closest(".pc2")?.querySelector(".pc2__img"), () => setDrawer(true)); }} aria-label={`Add ${p.name} to cart`}><span className="pc2__go" aria-hidden="true"><Icon id="plus" size={22} /></span><Icon id="bag" size={17} /> <span>Buy</span></button>
+            ) : <Link className="pc2__buy" href={p.href} aria-label={`Choose an option of ${p.name}`}><span className="pc2__go" aria-hidden="true"><Icon id="chevron" size={22} /></span><span>Choose</span></Link>)
             : single ? (
               <button className={`s-btn ${done ? "pc2__done" : "s-btn--ink"}`} type="button" onClick={onAdd} aria-label={done ? `${p.name} added to cart` : `Add ${p.name} to cart`}><Icon id={done ? "check" : "bag"} size={17} key={String(done)} /> {done ? "Added" : "Add to cart"}</button>
             ) : <Link className="s-btn s-btn--ink" href={p.href} aria-label={`Choose an option of ${p.name}`}>Choose option</Link>}

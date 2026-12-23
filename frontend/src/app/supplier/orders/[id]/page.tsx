@@ -12,6 +12,7 @@ import Events from "@/components/orders/Events";
 import { formatLkr } from "@/server/lib/money";
 import { activeProviders } from "@/server/logistics/service";
 import ShipmentPanel from "@/components/orders/Shipment";
+import { SenderRows } from "@/components/orders/Sender";
 
 export const metadata = { title: "Parcel" };
 
@@ -50,6 +51,7 @@ export default async function SupplierParcel({ params }: { params: Promise<{ id:
               <dt>Name</dt><dd>{o.customerName}</dd>
               <dt>Phone</dt><dd>{o.customerPhone}{o.customerPhone2 && ` · ${o.customerPhone2}`}</dd>
               <dt>Address</dt><dd>{o.address}, {o.city}{o.postalCode ? ` ${o.postalCode}` : ""}, {o.district}</dd>
+              <SenderRows o={o} />
               {o.deliveryInstructions && <><dt>Note</dt><dd>{o.deliveryInstructions}</dd></>}
               <dt>Collect</dt><dd><b>{formatLkr(g.codAmountCents)}</b> cash on delivery</dd>
             </dl>

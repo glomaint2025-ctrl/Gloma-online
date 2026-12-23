@@ -1,3 +1,4 @@
+import Form from "next/form";
 import Link from "next/link";
 import ProductCard from "./ProductCard";
 import ShareButton from "./ShareButton";
@@ -50,6 +51,8 @@ export default function SellerStorefront({ shop, items, q = "" }: { shop: Public
           {/* The band takes its slowly moving colours from the cover, blurred and darkened (or from the shop's own colour); the cover itself is shown whole, with nothing over it. */}
           <div className="sfh-bg" aria-hidden="true">{cover ? <><img src={cover} alt="" /><img src={cover} alt="" /></> : <><i /><i /><i /></>}</div>
           <div className="sfh-in2 s-wrap">
+            {/* Phones: the logo stands beside the name here, since the bar at the top gives way to the band. */}
+            {shop.logoKey && <img className="sfh-logo" src={`/media/shops/${shop.id}/logo${v}`} alt="" width={74} height={74} />}
             <div className="sfh-say">
               <h1 id="sf-name" data-long={shop.name.length > 14 || undefined}><Name text={shop.name} /></h1>
               <p>{shop.description || "Hand-picked from the Gloma Online catalogue. Cash on delivery, island-wide."}</p>
@@ -64,6 +67,13 @@ export default function SellerStorefront({ shop, items, q = "" }: { shop: Public
         </section>
       )}
       <div className="sf-body s-wrap">
+        {!q && items.length > 0 && (
+          <Form className="sfq" action={`/s/${shop.handle}`} role="search">
+            <Icon id="search" size={20} />
+            <label className="sr-only" htmlFor="sf-q">Search products</label>
+            <input id="sf-q" name="q" type="search" placeholder="Search products" maxLength={60} enterKeyHint="search" />
+          </Form>
+        )}
         {items.length === 0 ? (
           <div className="s-empty"><h2>No products yet</h2><p>{shop.name} is still stocking up. Please check back soon.</p></div>
         ) : q ? (
