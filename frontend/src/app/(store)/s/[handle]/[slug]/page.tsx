@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import EnterShop from "@/components/store/EnterShop";
-import ProductView from "@/components/store/ProductView";
+import ShopProduct from "@/components/store/ShopProduct";
+import "@/styles/product.css";
 import { shopMoved, storefrontItem } from "@/server/marketplace/pages";
 import { resellerShare } from "@/server/marketplace/viewer";
 import { site } from "@/config/site";
@@ -33,7 +34,7 @@ export default async function ShopProductPage({ params }: P) {
   return (
     <>
       <EnterShop handle={data.shop.handle} name={data.shop.name} />
-      <ProductView reseller={await resellerShare(data.item.slug)} reviews={await productReviewSummary(await getDb(), data.item.id)} p={data.item} related={data.related} back={{ href: `/s/${handle}`, label: data.shop.name }} />
+      <ShopProduct p={data.item} shop={{ handle: data.shop.handle, name: data.shop.name }} related={data.related} reseller={await resellerShare(data.item.slug)} reviews={await productReviewSummary(await getDb(), data.item.id)} />
     </>
   );
 }

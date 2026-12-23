@@ -85,7 +85,7 @@ async function signIn(page, email, password) {
       const html = await (await fetch(`${BASE}${slug}`)).text();
       expect(!LEAK.test(html), "confidential field in product payload");
       expect(html.includes('property="og:title"'), "Open Graph tags missing");
-      const src = await shopper.locator(".s-frame img").first().getAttribute("src");
+      const src = await shopper.locator(".shp-shot img").first().getAttribute("src");
       const r = await fetch(new URL(src, BASE));
       expect(r.ok && r.headers.get("content-type") === "image/webp", `photo ${src}: ${r.status} ${r.headers.get("content-type")}`);
       expect((await fetch(`${BASE}/s/test-shop/no-such-product`)).status === 404, "unknown product should 404");
