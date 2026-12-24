@@ -93,7 +93,7 @@ export default function SellerProduct({ p, related, reviews, reseller, shop, sel
       )}
 
       <dl className="rh-pd__facts">
-        <div><dt>Sent out in</dt><dd>{p.dispatchDays === null ? "Ask us" : p.dispatchDays === 0 ? "Same day" : `${p.dispatchDays} working day${p.dispatchDays === 1 ? "" : "s"}`}</dd></div>
+        <div><dt>Delivery charge</dt><dd>{p.delivery === null ? "Standard" : p.delivery === 0 ? "Free" : rs(p.delivery)}</dd></div>
         <div><dt>Warranty</dt><dd>{p.warranty ?? "No warranty"}</dd></div>
         <div><dt>In stock</dt><dd data-low={v.stock <= 5 || undefined}>{v.stock > 0 ? v.stock : "Sold out"}</dd></div>
         <div><dt>Payment</dt><dd>Cash on delivery</dd></div>

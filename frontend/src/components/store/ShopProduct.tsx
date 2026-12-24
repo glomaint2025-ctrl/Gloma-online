@@ -99,6 +99,7 @@ export default function ShopProduct({ p, shop, related, reseller, reviews }: {
   const level = v.stock <= 0 ? "out" : v.stock <= 5 ? "low" : "ok";
   const second = p.images[1];
   const facts = [
+    ["Delivery", p.delivery === null ? null : p.delivery === 0 ? "Free" : rs(p.delivery)],
     ["Warranty", p.warranty ?? "No warranty"], ["Returns", p.returnPolicy], ["Brand", p.brand],
     ["Origin", p.origin && ORIGINS[p.origin].label], ["Category", p.categoryLabel],
   ].filter((f) => f[1]);

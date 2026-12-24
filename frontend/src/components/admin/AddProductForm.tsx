@@ -1,17 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { Icon } from "@/components/ui/Icons";
 import { quickAddCategoryAction, staffAddProductAction } from "@/server/catalog/actions";
 import { ActionForm, FieldError } from "./ActionForm";
 import { lkr } from "./money";
+import PhotoPicker from "./PhotoPicker";
 import SupplierPicker from "./SupplierPicker";
 import SearchSelect from "@/components/ui/SearchSelect";
 
 type Row = { key: number; sku: string; optionLabel: string; cost: string; company: string; retail: string; original: string; weightGrams: string; stock: string };
 type Category = { id: string; name: string; parentName: string | null; top?: boolean };
-const MAX_PHOTOS = 10;
-const MAX_UPLOAD = 55 * 1024 * 1024; // the server takes 60 MB per request
 const row = (key: number): Row => ({ key, sku: "", optionLabel: "", cost: "", company: "", retail: "", original: "", weightGrams: "", stock: "" });
 const opt = <span className="ap-opt">(optional)</span>;
 
@@ -20,59 +19,6 @@ const cents = (s: string) => {
   const t = s.replace(/[,\s]/g, "");
   return /^\d+(\.\d{1,2})?$/.test(t) ? Math.round(Number(t) * 100) : null;
 };
-
-/** Photos chosen so far, with previews. Choosing again adds to them; the first one is the cover. */
-function Photos() {
-  const input = useRef<HTMLInputElement>(null);
-  const [files, setFiles] = useState<{ file: File; url: string }[]>([]);
-  const [note, setNote] = useState("");
-  const urls = useRef<string[]>([]);
-  useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
-  const put = (next: { file: File; url: string }[]) => {
-    const dt = new DataTransfer();
-    next.forEach((f) => dt.items.add(f.file));
-    if (input.current) input.current.files = dt.files;
-    setFiles(next);
-  };
-  const add = (list: FileList | null) => {
-    const seen = new Set(files.map((f) => `${f.file.name}:${f.file.size}`));
-    const picked = [...(list ?? [])].filter((f) => f.type.startsWith("image/") && !seen.has(`${f.name}:${f.size}`));
-    const next = [...files];
-    let left = MAX_UPLOAD - files.reduce((n, f) => n + f.file.size, 0), skipped = 0;
-    for (const file of picked) {
-      if (next.length >= MAX_PHOTOS || file.size > left) { skipped++; continue; }
-      left -= file.size;
-      const url = URL.createObjectURL(file);
-      urls.current.push(url);
-      next.push({ file, url });
-    }
-    setNote(skipped ? `${skipped} photo${skipped === 1 ? " was" : "s were"} left out: up to ${MAX_PHOTOS} photos and 55 MB together. You can add more after saving.` : "");
-    put(next);
-  };
-  return (
-    <div className="ap-photos">
-      {files.length > 0 && (
-        <ul>
-          {files.map((f, i) => (
-            <li key={f.url}>
-              <img src={f.url} alt={`Photo ${i + 1}: ${f.file.name}`} />
-              {i === 0 ? <span className="ap-cover">Cover</span> : <button type="button" className="ap-cover" onClick={() => put([f, ...files.filter((x) => x !== f)])}>Make cover</button>}
-              <button type="button" className="ap-x" onClick={() => put(files.filter((x) => x !== f))} aria-label={`Remove photo ${i + 1}`}><Icon id="close" size={14} /></button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <label className="ap-drop" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); add(e.dataTransfer.files); }}>
-        <Icon id="camera" size={24} />
-        <b>{files.length ? "Add more photos" : "Choose photos"}</b>
-        <span>or drop them here. JPG, PNG or WebP, at least 400 × 400.</span>
-        <input ref={input} name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(e) => add(e.target.files)} />
-      </label>
-      {note && <p className="s-field__hint" role="status">{note}</p>}
-      <FieldError name="photos" />
-    </div>
-  );
-}
 
 /** Common colours with a swatch; anything else can be typed. */
 const COLOURS: [string, string][] = [["Black", "#111"], ["White", "#fff"], ["Grey", "#9aa0a6"], ["Silver", "#c9ccd1"], ["Red", "#d93025"], ["Maroon", "#7b1e2b"], ["Pink", "#f48fb1"], ["Orange", "#f28c28"],
@@ -231,21 +177,21 @@ export default function AddProductForm({ suppliers, categories, canStock, canAdd
           </div>
           <div className="s-field"><label htmlFor="ap-desc">Description</label><textarea id="ap-desc" name="description" rows={5} maxLength={5000} />
             <span className="s-field__hint">What it is, size, material, what is in the box. At least 20 characters.</span><FieldError name="description" /></div>
-          <details className="ap-more"><summary>More details: brand, warranty, returns, dispatch time</summary>
+          <details className="ap-more"><summary>More details: brand, warranty, returns, delivery charge</summary>
             <div className="p-row">
               <div className="s-field"><label htmlFor="ap-brand">Brand</label><input id="ap-brand" name="brand" maxLength={80} /></div>
               <div className="s-field"><label htmlFor="ap-origin">Origin</label><select id="ap-origin" name="origin" defaultValue=""><option value="">Not stated</option><option value="imported">Imported</option><option value="local">Locally made</option><option value="branded">Branded</option></select></div>
-              <div className="s-field"><label htmlFor="ap-days">Dispatch time (working days)</label><input id="ap-days" name="dispatchDays" inputMode="numeric" placeholder="e.g. 1" /></div>
+              <div className="s-field"><label htmlFor="ap-ship">Delivery charge (Rs)</label><input id="ap-ship" name="deliveryCharge" inputMode="decimal" placeholder="Empty = the standard charge" /></div>
               <div className="s-field"><label htmlFor="ap-war">Warranty</label><input id="ap-war" name="warranty" maxLength={200} placeholder="e.g. 6 months" /></div>
               <div className="s-field"><label htmlFor="ap-ret">Return conditions</label><input id="ap-ret" name="returnPolicy" maxLength={1000} placeholder="e.g. Unused, within 7 days" /></div>
             </div>
           </details>
           {/* Outside the closed section, so the message is always seen. */}
-          <FieldError name="dispatchDays" />
+          <FieldError name="deliveryCharge" />
         </div>
       </section>
 
-      <section className="p-card" aria-labelledby="ap-ph"><h2 id="ap-ph">Photos</h2><Photos /></section>
+      <section className="p-card" aria-labelledby="ap-ph"><h2 id="ap-ph">Photos</h2><PhotoPicker /></section>
 
       <section className="p-card" aria-labelledby="ap-pr"><h2 id="ap-pr">Prices and stock</h2>
         {!own && (

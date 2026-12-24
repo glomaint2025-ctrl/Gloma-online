@@ -2,16 +2,16 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { startTransition, useActionState, useEffect, useMemo, useRef, useState } from "react";
+import { startTransition, useActionState, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Icon } from "@/components/ui/Icons";
 import { rs } from "@/store/item";
 import { MAX_QTY as MAX, useStore } from "@/store/state";
 import { DISTRICTS } from "@/store/districts";
-import { placeOrderAction, quoteCartAction, type CheckoutState } from "@/server/orders/actions";
+import { placeOrderAction, quoteCartAction, type CheckoutState, type QuoteLine } from "@/server/orders/actions";
 
-type F = { customerName: string; customerPhone: string; customerPhone2: string; address: string; city: string; district: string; postalCode: string; deliveryInstructions: string };
-const EMPTY: F = { customerName: "", customerPhone: "", customerPhone2: "", address: "", city: "", district: "", postalCode: "", deliveryInstructions: "" };
+type F = { customerName: string; customerPhone: string; customerPhone2: string; customerEmail: string; address: string; city: string; district: string; postalCode: string; deliveryInstructions: string };
+const EMPTY: F = { customerName: "", customerPhone: "", customerPhone2: "", customerEmail: "", address: "", city: "", district: "", postalCode: "", deliveryInstructions: "" };
 const PROBLEM: Record<string, string> = { unavailable: "No longer available: remove it to continue.", out_of_stock: "Sold out: remove it to continue.", not_enough: "Fewer left than you asked for." };
 
 /** Same rules as the server (src/server/orders/validation.ts); the server checks again. */
@@ -21,6 +21,7 @@ function check(f: F) {
   if (f.customerName.trim().length < 2) e.customerName = "Enter the name for delivery.";
   if (!/^07\d{8}$/.test(phone)) e.customerPhone = "Enter a Sri Lankan mobile number, e.g. 077 123 4567.";
   if (f.customerPhone2.trim() && !/^0\d{9}$/.test(f.customerPhone2.replace(/[\s()-]/g, "").replace(/^\+?94(?=\d{9}$)/, "0"))) e.customerPhone2 = "Enter a Sri Lankan phone number, or leave it empty.";
+  if (f.customerEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.customerEmail.trim())) e.customerEmail = "Enter a valid email address, or leave it empty.";
   if (f.address.trim().length < 6) e.address = "Enter the house number and street.";
   if (f.city.trim().length < 2) e.city = "Enter the town or city.";
   if (!f.district) e.district = "Choose a district.";
@@ -48,8 +49,14 @@ export default function Checkout({ deliveryCharge, only }: { deliveryCharge: num
   const err = { ...errors, ...(state.fields as Partial<Record<keyof F, string>> | undefined) };
   const sub = Math.round(cart.reduce((s, l) => s + l.price * l.qty, 0) * 100) / 100;
   const blocked = cart.some((l) => l.problem === "unavailable" || l.problem === "out_of_stock");
-  const sources = useMemo(() => new Set(cart.map((l) => l.shop ?? "smarttime")).size, [cart]);
-  const delivery = (deliveryCharge ?? 0) * sources;
+  // Delivery is charged once per shop: the highest charge among its products (the server works it out the same way).
+  const [ship, setShip] = useState<Record<string, number>>({});
+  const sources = new Set(cart.map((l) => l.shop ?? "smarttime")).size;
+  const delivery = useMemo(() => {
+    const by = new Map<string, number>();
+    for (const l of cart) by.set(l.shop ?? "smarttime", Math.max(by.get(l.shop ?? "smarttime") ?? 0, ship[l.variantId] ?? deliveryCharge ?? 0));
+    return Math.round([...by.values()].reduce((s, n) => s + n, 0) * 100) / 100;
+  }, [cart, ship, deliveryCharge]);
   const total = Math.round((sub + delivery) * 100) / 100;
   const set = (k: keyof F) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
 
@@ -58,15 +65,19 @@ export default function Checkout({ deliveryCharge, only }: { deliveryCharge: num
   useEffect(() => { if (window.matchMedia("(min-width: 901px)").matches) setList(true); }, []);
   const [more, setMore] = useState(false);
 
+  const apply = useCallback((q: QuoteLine[]) => {
+    refresh(q);
+    setShip((o) => ({ ...o, ...Object.fromEntries(q.flatMap((l) => (l.delivery === null ? [] : [[l.variantId, l.delivery]]))) }));
+  }, [refresh]);
   // Current prices and stock from the server when the page opens.
   const asked = useRef(false);
   useEffect(() => {
     if (!ready || asked.current || !cart.length) return;
     asked.current = true;
-    quoteCartAction(cart.map((l) => ({ shop: l.shop, variantId: l.variantId, qty: l.qty }))).then((q) => { if (q.length) refresh(q); setChecked(true); });
-  }, [ready, cart, refresh]);
+    quoteCartAction(cart.map((l) => ({ shop: l.shop, variantId: l.variantId, qty: l.qty }))).then((q) => { if (q.length) apply(q); setChecked(true); });
+  }, [ready, cart, apply]);
 
-  useEffect(() => { if (state.cart) refresh(state.cart); }, [state.cart, refresh]);
+  useEffect(() => { if (state.cart) apply(state.cart); }, [state.cart, apply]);
   useEffect(() => {
     if (state.done && state.next) { if (single) drop([only!]); else clear(); router.replace(state.next); }
   }, [state, clear, drop, single, only, router]);
@@ -83,6 +94,7 @@ export default function Checkout({ deliveryCharge, only }: { deliveryCharge: num
     }
     const fd = new FormData(e.currentTarget);
     fd.set("lines", JSON.stringify(cart.map((l) => ({ shop: l.shop, variantId: l.variantId, qty: l.qty, price: l.price }))));
+    fd.set("shownDelivery", String(delivery));
     fd.set("idempotencyKey", key);
     startTransition(() => run(fd));
   };
@@ -108,7 +120,7 @@ export default function Checkout({ deliveryCharge, only }: { deliveryCharge: num
   const live = check(f);
   const shown = (k: keyof F) => (touched[k] ? live[k] : undefined) ?? (state.fields as Partial<Record<keyof F, string>> | undefined)?.[k];
   const ok = (k: keyof F) => touched[k] && !live[k] && !!f[k].trim();
-  const done = { contact: !live.customerName && !live.customerPhone && !live.customerPhone2, address: !live.address && !live.city && !live.district && !live.postalCode };
+  const done = { contact: !live.customerName && !live.customerPhone && !live.customerPhone2 && !live.customerEmail, address: !live.address && !live.city && !live.district && !live.postalCode };
   const field = (k: keyof F, label: React.ReactNode, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <div className="s-field co-field" data-ok={ok(k)}>
       <label htmlFor={`co-${k}`}>{label}</label>
@@ -183,6 +195,8 @@ export default function Checkout({ deliveryCharge, only }: { deliveryCharge: num
           {field("customerName", "Full name", { autoComplete: "name", placeholder: "Name of the person receiving it" })}
           {field("customerPhone", "Mobile number", { autoComplete: "tel", inputMode: "tel", placeholder: "07X XXX XXXX" })}
           <p className="ck-fine"><span>The shop may call this number to confirm before sending.</span></p>
+          {field("customerEmail", <>Email {opt}</>, { type: "email", autoComplete: "email", inputMode: "email", placeholder: "you@example.com", maxLength: 200 })}
+          <p className="ck-fine"><span>We email your delivery details here when the order is confirmed.</span></p>
           {field("address", "Address", { autoComplete: "street-address", placeholder: "House number, street" })}
           <div className="ck-two">
             {field("city", "Town / city", { autoComplete: "address-level2" })}

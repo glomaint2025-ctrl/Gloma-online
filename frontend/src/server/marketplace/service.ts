@@ -12,7 +12,7 @@ import {
   categories, inventoryBalances, listingPrices, organizations, productImages, products, productVariants, shopListings, shopSavedSuppliers, shops, warehouses,
 } from "../db/schema";
 import { audit, type Ctx } from "../auth/service";
-import { BusinessError, type Actor } from "../auth/actor";
+import { BusinessError, need, type Actor } from "../auth/actor";
 import { AccessDenied, canAccessShop, hasPermission } from "../auth/rbac";
 import { checkSellingPrice, lowestSellingPrice } from "../pricing/engine";
 
@@ -24,7 +24,7 @@ export type SellableVariant = {
 };
 export type Sellable = {
   id: string; slug: string; name: string; description: string; brand: string | null; origin: "imported" | "local" | "branded" | null;
-  warranty: string | null; returnPolicy: string | null; dispatchDays: number | null;
+  warranty: string | null; returnPolicy: string | null; dispatchDays: number | null; deliveryChargeCents: number | null;
   categoryId: string | null; categorySlug: string | null; categoryName: string | null;
   organizationId: string; supplierName: string; approvedAt: Date | null;
   images: { id: string; width: number; height: number; tint: string | null }[];
@@ -79,7 +79,7 @@ export async function loadSellable(db: Db, f: { productIds?: string[]; slug?: st
     if (!variants.length) return [];
     return [{
       id: p.id, slug: p.slug, name: p.name, description: p.description, brand: p.brand, origin: p.origin,
-      warranty: p.warranty, returnPolicy: p.returnPolicy, dispatchDays: p.dispatchDays,
+      warranty: p.warranty, returnPolicy: p.returnPolicy, dispatchDays: p.dispatchDays, deliveryChargeCents: p.deliveryChargeCents,
       categoryId: p.categoryId, categorySlug, categoryName, organizationId: p.organizationId, supplierName, approvedAt: p.reviewedAt,
       images: imgs.filter((i) => i.productId === p.id).map(({ productId: _, ...i }) => i),
       variants,
@@ -269,6 +269,16 @@ function judge(product: Sellable | null, prices: Map<string, number>) {
 
 export async function myListings(db: Db, actor: Actor, shopId: string): Promise<MyListing[]> {
   await shopFor(db, actor, shopId, "seller.access");
+  return listingsOf(db, shopId);
+}
+
+/** Admin > Resellers: what a shop has chosen to sell, as the reseller sees it. */
+export async function shopListingsForStaff(db: Db, actor: Actor, shopId: string): Promise<MyListing[]> {
+  need(actor, "sellers.review");
+  return listingsOf(db, shopId);
+}
+
+async function listingsOf(db: Db, shopId: string): Promise<MyListing[]> {
   const ls = await db.select({ l: shopListings, name: products.name }).from(shopListings).innerJoin(products, eq(products.id, shopListings.productId))
     .where(and(eq(shopListings.shopId, shopId), isNull(shopListings.removedAt))).orderBy(desc(shopListings.featured), desc(shopListings.createdAt));
   if (!ls.length) return [];

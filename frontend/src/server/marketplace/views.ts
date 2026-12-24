@@ -41,7 +41,7 @@ export function toStoreItem(p: Sellable, opts: {
     category: p.categorySlug ?? "", categoryLabel: p.categoryName ?? "Other", origin: p.origin, brand: p.brand,
     price: cheapest.price, ...(original !== undefined ? { original } : {}), ...(opts.withSmart && cheapest.smart !== undefined ? { smart: cheapest.smart } : {}),
     stock: variants.reduce((s, v) => s + v.stock, 0),
-    warranty: p.warranty, returnPolicy: p.returnPolicy, dispatchDays: p.dispatchDays,
+    warranty: p.warranty, returnPolicy: p.returnPolicy, dispatchDays: p.dispatchDays, delivery: p.deliveryChargeCents === null ? null : toRs(p.deliveryChargeCents),
     tint: cover?.tint ?? "#eceae4",
     img: cover ? `/media/products/${cover.id}` : "",
     ratio: cover ? cover.width / cover.height : 1,

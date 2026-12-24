@@ -8,9 +8,10 @@ import SuggestInput, { type Suggestion } from "@/components/ui/SuggestInput";
 import { DISTRICTS } from "@/store/districts";
 import { TOWNS } from "@/store/towns";
 import { manualOrderAction } from "@/server/orders/actions";
+import { orderCharge } from "@/server/orders/figures";
 import { CHANNEL_LABEL, MANUAL_CHANNELS } from "@/server/orders/machine";
 
-export type ManualOption = { variantId: string; label: string; name: string; option: string; thumb: string; sku: string; priceCents: number; smartCents: number; lowestCents: number; stock: number; parcel: string };
+export type ManualOption = { variantId: string; label: string; name: string; option: string; thumb: string; sku: string; priceCents: number; smartCents: number; lowestCents: number; stock: number; deliveryCents: number | null; parcel: string };
 type Line = { variantId: string; qty: string; price: string };
 
 const rs = (cents: number) => `${cents < 0 ? "−" : ""}Rs ${(Math.abs(cents) / 100).toLocaleString("en-US", { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
@@ -127,7 +128,7 @@ export default function ManualOrderForm({ shopId, options, delivery, balanceCent
   const [channel, setChannel] = useState<string>("whatsapp");
   const step = (i: number, d: number) => setLines((ls) => ls.map((l, j) => { if (j !== i) return l; const o = options.find((x) => x.variantId === l.variantId); const n = Math.max(1, Math.min(Math.max(1, o?.stock ?? 1), 99, (Number(l.qty) || 0) + d)); return { ...l, qty: String(n) }; }));
   const deliveryCost = (delivery?.costCents ?? 0) * parcels;
-  const charge = delivery?.chargeCents ?? 0;
+  const charge = delivery ? orderCharge(rows.filter((r) => r.o).map((r) => r.o!.deliveryCents), delivery.chargeCents) : 0;
   const total = sales + charge;
   const short = pay === "balance" && balanceCents < total;
   const atCost = () => setLines((ls) => ls.map((l) => { const o = options.find((x) => x.variantId === l.variantId); return o ? { ...l, price: String(o.lowestCents / 100) } : l; }));
@@ -255,6 +256,7 @@ export default function ManualOrderForm({ shopId, options, delivery, balanceCent
             {suggest("customerName", "Customer name", customers("customerName"), "user", { maxLength: 80, placeholder: "e.g. Kamal Perera" })}
             {suggest("customerPhone", "Mobile number", customers("customerPhone"), "user", { inputMode: "tel", placeholder: "07X XXX XXXX" })}
           </div>
+          {input("customerEmail", <>Customer&apos;s email {opt}</>, { type: "email", inputMode: "email", maxLength: 200, autoComplete: "off", placeholder: "Gets the delivery details when the order is approved" })}
           {suggest("address", "Address", customers("address"), "home", { placeholder: "House number, street", maxLength: 200 })}
           <div className="s-row2">
             {suggest("city", "Town / city", towns(), "home", { maxLength: 60, placeholder: "e.g. Kandy" })}

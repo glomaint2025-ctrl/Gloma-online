@@ -32,7 +32,7 @@ export default async function Suppliers({ searchParams }: { searchParams: Promis
             const bank = banks.get(o.id);
             return (
               <tr key={o.id} data-wait={WAITING.has(o.status) || undefined}>
-                <td><Link href={`/admin/suppliers/${o.id}`}>{o.name}</Link>{o.ownerName && <small className="qr-cell-sub">{o.ownerName}</small>}</td>
+                <td><Link href={`/admin/suppliers/${o.id}`}>{o.name}{o.ownerName && <small className="qr-cell-sub">{o.ownerName}</small>}</Link></td>
                 <td><Status value={o.status} /></td>
                 <td>{o.district ?? "—"}</td>
                 <td>{o.contactEmail}{o.contactPhone && <small className="qr-cell-sub">{o.contactPhone}</small>}</td>
@@ -69,7 +69,7 @@ export default async function Suppliers({ searchParams }: { searchParams: Promis
                     </section>
                     {o.statusReason && <p className="qr-note"><b>Last reason:</b> {o.statusReason}</p>}
                     <section className="qr-sec qr-sec--act"><h3>Decision</h3><SupplierDecisions id={o.id} status={o.status} /></section>
-                    <Link className="qr-full" href={`/admin/suppliers/${o.id}`}>Open full page →</Link>
+                    <Link className="qr-full" href={`/admin/suppliers/${o.id}`}>See their products →</Link>
                   </QuickReview>
                 </td>
               </tr>

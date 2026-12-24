@@ -53,7 +53,7 @@ export const LEGAL: Record<LegalSlug, LegalDoc> = {
     intro: `This policy explains what personal data ${COMPANY} collects on Gloma Online, why, and your rights under the Personal Data Protection Act No. 9 of 2022.`,
     sections: [
       { h: "1. What we collect", p: [
-        "Customers: name, phone number, delivery address and order details.",
+        "Customers: name, phone number, email address if you give one, delivery address and order details.",
         "Resellers: name, email, mobile number, NIC number, address, where you sell, and bank account details for payouts.",
         "Suppliers: business and owner details, warehouse address, registration documents and bank account details.",
         "Everyone: basic technical data such as sign-in sessions and security logs.",

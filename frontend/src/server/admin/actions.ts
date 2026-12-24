@@ -34,7 +34,7 @@ export async function reviewShopAction(_: FormState, fd: FormData): Promise<Form
     const decision = String(fd.get("decision"));
     if (!["approve", "suspend", "reinstate"].includes(decision)) return { error: "Unknown decision." };
     await svc.reviewShop(await getDb(), await currentActor("sellers.review"), String(fd.get("shopId")), decision as "approve", String(fd.get("reason") ?? ""), await requestCtx());
-    revalidatePath("/admin/sellers");
+    revalidatePath("/admin/sellers", "layout");
   });
 }
 

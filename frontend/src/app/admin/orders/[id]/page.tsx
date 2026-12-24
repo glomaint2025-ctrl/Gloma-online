@@ -86,6 +86,7 @@ export default async function AdminOrder({ params }: { params: Promise<{ id: str
             <dl className="o-dl">
               <dt>Name</dt><dd>{o.customerName}</dd>
               <dt>Phone</dt><dd>{o.customerPhone}{o.customerPhone2 && ` · ${o.customerPhone2}`}</dd>
+              {o.customerEmail && <><dt>Email</dt><dd>{o.customerEmail}</dd></>}
               <dt>Address</dt><dd>{o.address}, {o.city}{o.postalCode ? ` ${o.postalCode}` : ""}, {o.district}</dd>
               <SenderRows o={o} />
               {o.deliveryInstructions && <><dt>Courier note</dt><dd>{o.deliveryInstructions}</dd></>}

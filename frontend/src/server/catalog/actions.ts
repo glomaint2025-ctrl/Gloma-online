@@ -18,7 +18,7 @@ import { importProductsCsv, MAX_IMPORT_BYTES } from "./import";
 
 const variantSchema = z.object({
   id: z.string().uuid().optional(),
-  sku: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/, "SKUs use letters, numbers, dot, dash or underscore."),
+  sku: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/, "SKUs use letters, numbers, dot, dash or underscore.").or(z.literal("")),
   optionLabel: z.string().trim().max(80).default(""),
   cost: z.string(),
   weightGrams: z.string().trim().optional().default(""),
@@ -34,7 +34,7 @@ const productSchema = z.object({
   origin: z.enum(["imported", "local", "branded"]).or(z.literal("")),
   warranty: z.string().trim().max(200),
   returnPolicy: z.string().trim().max(1000),
-  dispatchDays: z.string().trim().regex(/^(|[0-9]|[1-5][0-9]|60)$/, "Dispatch time is 0 to 60 working days."),
+  deliveryCharge: z.string().trim().max(20).optional(),
   variants: z.array(variantSchema).min(1, "Add at least one variant.").max(100),
 });
 
@@ -49,11 +49,22 @@ function refresh(id: string) {
   revalidatePath("/shop");
 }
 
-/** Optional rupee amount: empty = not set. */
-function optionalLkr(raw: string, label: string, i: number) {
+/** Delivery charge typed on a product: empty = Gloma Online's standard charge, 0 = free, not on the form = keep. */
+function deliveryLkr(raw: string | undefined) {
+  if (raw === undefined) return undefined;
   if (!raw) return null;
   const c = parseLkr(raw);
-  if (!c) throw new BusinessError(`Variant ${i + 1}: ${label} must be an amount above zero, or left empty.`, "invalid", "variants");
+  if (c === null || c > 10_000_000) throw new BusinessError("Enter the delivery charge in rupees, e.g. 350, or 0 for free delivery.", "invalid", "deliveryCharge");
+  return c;
+}
+
+const sentence = (at: string, m: string) => (at ? at + m : m[0].toUpperCase() + m.slice(1));
+
+/** Optional rupee amount: empty = not set. */
+function optionalLkr(raw: string, label: string, at: string) {
+  if (!raw) return null;
+  const c = parseLkr(raw);
+  if (!c) throw new BusinessError(sentence(at, `${label} must be an amount above zero, or left empty.`), "invalid", "variants");
   return c;
 }
 
@@ -63,7 +74,7 @@ function parseProduct(fd: FormData): svc.ProductInput {
   const s = (k: string) => String(fd.get(k) ?? "");
   const p = productSchema.safeParse({
     name: fd.get("name"), description: s("description"), brand: s("brand"), categoryId: s("categoryId"),
-    origin: s("origin"), warranty: s("warranty"), returnPolicy: s("returnPolicy"), dispatchDays: s("dispatchDays"), variants,
+    origin: s("origin"), warranty: s("warranty"), returnPolicy: s("returnPolicy"), deliveryCharge: fd.get("deliveryCharge") ?? undefined, variants,
   });
   if (!p.success) {
     const f = fieldErrors(p.error);
@@ -73,28 +84,64 @@ function parseProduct(fd: FormData): svc.ProductInput {
   return {
     name: p.data.name, description: p.data.description, brand: p.data.brand, categoryId: p.data.categoryId || null,
     origin: p.data.origin || null, warranty: p.data.warranty || null, returnPolicy: p.data.returnPolicy || null,
-    dispatchDays: p.data.dispatchDays === "" ? null : Number(p.data.dispatchDays),
+    deliveryChargeCents: deliveryLkr(p.data.deliveryCharge),
     variants: p.data.variants.map((v, i) => {
+      const at = p.data.variants.length > 1 ? `Option ${i + 1}: ` : "";
       const cost = parseLkr(v.cost);
-      if (!cost) throw new BusinessError(`Variant ${i + 1}: enter a price above zero, e.g. 1250 or 1250.50.`, "invalid", "variants");
+      if (!cost) throw new BusinessError(sentence(at, `enter a price above zero, e.g. 1250 or 1250.50.`), "invalid", "variants");
       const w = v.weightGrams ? Number(v.weightGrams) : null;
-      if (w !== null && (!Number.isInteger(w) || w <= 0)) throw new BusinessError(`Variant ${i + 1}: weight is a whole number of grams.`, "invalid", "variants");
+      if (w !== null && (!Number.isInteger(w) || w <= 0)) throw new BusinessError(sentence(at, `weight is a whole number of grams.`), "invalid", "variants");
       return {
         id: v.id, sku: v.sku, optionLabel: v.optionLabel, costCents: cost, weightGrams: w, active: v.active,
-        recommendedCents: optionalLkr(v.recommended, "suggested retail price", i), minPriceCents: optionalLkr(v.minPrice, "lowest allowed price", i),
+        recommendedCents: optionalLkr(v.recommended, "suggested retail price", at), minPriceCents: optionalLkr(v.minPrice, "lowest selling price", at),
       };
     }),
   };
 }
 
+/** Stores the photos, then runs `save` with them. If anything fails, the photos are taken away again. */
+async function withPhotos<T>(files: File[], save: (images: svc.NewImage[]) => Promise<T>): Promise<T> {
+  const images: svc.NewImage[] = [];
+  try {
+    for (const f of files) {
+      let img;
+      try { img = await processProductImage(Buffer.from(await f.arrayBuffer())); }
+      catch (e) { if (e instanceof UploadError) throw new BusinessError(`${f.name}: ${e.message}`, "invalid", "photos"); throw e; }
+      const key = newKey("products", "webp");
+      await storage.put(key, img.data);
+      images.push({ storageKey: key, contentType: img.contentType, width: img.width, height: img.height, bytes: img.data.length, tint: img.tint });
+    }
+    return await save(images);
+  } catch (e) {
+    await Promise.allSettled(images.map((i) => storage.remove(i.storageKey)));
+    throw e;
+  }
+}
+const photosIn = (fd: FormData) => {
+  const files = fd.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
+  if (files.length > svc.MAX_IMAGES) throw new BusinessError(`A product can have up to ${svc.MAX_IMAGES} photos.`, "invalid", "photos");
+  return files;
+};
+
+/** Supplier > Add product: details, photos and prices together, sent to Gloma Online for approval. */
 export async function createProductAction(_: FormState, fd: FormData): Promise<FormState> {
-  let id: string | undefined;
+  let made: { id: string; sent: boolean } | undefined;
   const r = await attempt(async () => {
     const actor = await currentActor("supplier.products.manage");
-    id = await svc.createProduct(await getDb(), actor, String(fd.get("organizationId")), parseProduct(fd), await requestCtx());
+    const files = photosIn(fd);
+    // Checked from the top of the page down, so the first message is about the first thing to fix.
+    if (String(fd.get("name") ?? "").trim().length < 3) throw new BusinessError("Name needs at least 3 characters.", "invalid", "name");
+    if (!fd.get("categoryId")) throw new BusinessError("Choose a category.", "invalid", "categoryId");
+    if (String(fd.get("description") ?? "").trim().length < 20) throw new BusinessError("Write a description of at least 20 characters.", "invalid", "description");
+    if (files.length < svc.MIN_IMAGES) throw new BusinessError(`Add at least ${svc.MIN_IMAGES} photos.`, "invalid", "photos");
+    const input = parseProduct(fd);
+    const db = await getDb(), ctx = await requestCtx();
+    made = await withPhotos(files, (images) => svc.addProduct(db, actor, String(fd.get("organizationId")), input, images, ctx));
   });
-  if (r.error || !id) return r;
-  redirect(`/supplier/products/${id}?created=1`);
+  if (r.error || !made) return r;
+  revalidatePath("/supplier/products");
+  revalidatePath("/admin/products");
+  redirect(`/supplier/products/${made.id}?added=${made.sent ? "sent" : "saved"}`);
 }
 
 export async function updateProductAction(_: FormState, fd: FormData): Promise<FormState> {
@@ -167,7 +214,7 @@ export async function archiveProductAction(fd: FormData) {
 }
 
 const staffVariant = z.object({
-  sku: variantSchema.shape.sku.or(z.literal("")), optionLabel: z.string().trim().max(80).default(""),
+  sku: variantSchema.shape.sku, optionLabel: z.string().trim().max(80).default(""),
   cost: z.string(), company: z.string(), retail: z.string(), original: z.string().optional().default(""),
   weightGrams: z.string().trim().optional().default(""), stock: z.string().trim().optional().default(""),
 });
@@ -184,13 +231,14 @@ export async function staffAddProductAction(_: FormState, fd: FormData): Promise
     if (!vs.success) throw new BusinessError("Check the options: SKUs use letters, numbers, dot, dash or underscore.", "invalid", "variants");
     const base = productSchema.omit({ variants: true }).safeParse({
       name: s("name"), description: s("description"), brand: s("brand"), categoryId: s("categoryId"), origin: s("origin"),
-      warranty: s("warranty"), returnPolicy: s("returnPolicy"), dispatchDays: s("dispatchDays"),
+      warranty: s("warranty"), returnPolicy: s("returnPolicy"), deliveryCharge: s("deliveryCharge"),
     });
     if (!base.success) {
       const [field, message] = Object.entries(fieldErrors(base.error))[0];
       throw new BusinessError(message, "invalid", field);
     }
     const b = base.data;
+    const deliveryChargeCents = deliveryLkr(b.deliveryCharge);
     const variants: StaffVariantInput[] = vs.data.map((v, i) => {
       const at = vs.data.length > 1 ? `Option ${i + 1}: ` : "";
       const bad = (m: string): never => { throw new BusinessError(at + m, "invalid", "variants"); };
@@ -202,32 +250,14 @@ export async function staffAddProductAction(_: FormState, fd: FormData): Promise
         weightGrams: v.weightGrams ? whole(v.weightGrams, "weight (grams)") || null : null, stock: v.stock ? whole(v.stock, "stock") : 0,
       };
     });
-    const files = fd.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
+    const files = photosIn(fd);
     if (!files.length) throw new BusinessError("Add at least one photo.", "invalid", "photos");
-    if (files.length > svc.MAX_IMAGES) throw new BusinessError(`A product can have up to ${svc.MAX_IMAGES} photos.`, "invalid", "photos");
     const db = await getDb(), ctx = await requestCtx();
-    // Photos are stored first; if anything fails, they are taken away again and no product is made.
-    const keys: string[] = [];
-    try {
-      const images = [];
-      for (const f of files) {
-        let img;
-        try { img = await processProductImage(Buffer.from(await f.arrayBuffer())); }
-        catch (e) { if (e instanceof UploadError) throw new BusinessError(`${f.name}: ${e.message}`, "invalid", "photos"); throw e; }
-        const key = newKey("products", "webp");
-        await storage.put(key, img.data);
-        keys.push(key);
-        images.push({ storageKey: key, contentType: img.contentType, width: img.width, height: img.height, bytes: img.data.length, tint: img.tint });
-      }
-      id = await addProductAsStaff(db, actor, {
-        supplier: s("supplier"), stockAt: s("stockAt") === "supplier" ? "supplier" : "gloma", images, variants,
-        name: b.name, description: b.description, brand: b.brand, categoryId: b.categoryId || null, origin: b.origin || null,
-        warranty: b.warranty, returnPolicy: b.returnPolicy, dispatchDays: b.dispatchDays === "" ? null : Number(b.dispatchDays),
-      }, ctx);
-    } catch (e) {
-      await Promise.allSettled(keys.map((k) => storage.remove(k)));
-      throw e;
-    }
+    id = await withPhotos(files, (images) => addProductAsStaff(db, actor, {
+      supplier: s("supplier"), stockAt: s("stockAt") === "supplier" ? "supplier" : "gloma", images, variants,
+      name: b.name, description: b.description, brand: b.brand, categoryId: b.categoryId || null, origin: b.origin || null,
+      warranty: b.warranty, returnPolicy: b.returnPolicy, deliveryChargeCents,
+    }, ctx));
   });
   if (r.error || !id) return r;
   revalidatePath("/admin/products");

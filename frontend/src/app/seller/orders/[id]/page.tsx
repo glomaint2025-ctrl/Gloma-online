@@ -71,6 +71,7 @@ export default async function SellerOrder({ params, searchParams }: { params: Pr
             <dl className="o-dl">
               <dt>Name</dt><dd>{o.customerName}</dd>
               <dt>Mobile</dt><dd><a href={`tel:${o.customerPhone}`}>{o.customerPhone}</a>{o.customerPhone2 && <> · <a href={`tel:${o.customerPhone2}`}>{o.customerPhone2}</a></>}</dd>
+              {o.customerEmail && <><dt>Email</dt><dd>{o.customerEmail}</dd></>}
               <dt>Address</dt><dd>{o.address}, {o.city}{o.postalCode ? ` ${o.postalCode}` : ""}, {o.district}</dd>
               <SenderRows o={o} />
               {o.deliveryInstructions && <><dt>Courier note</dt><dd>{o.deliveryInstructions}</dd></>}

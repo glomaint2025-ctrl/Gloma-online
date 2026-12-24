@@ -16,7 +16,7 @@ import type { GroupAction } from "./machine";
 
 /** A cart line as the browser has it: shop handle (or null), variant, quantity and the price it showed, in rupees. */
 type BrowserLine = { shop: string | null; variantId: string; qty: number; price?: number };
-export type QuoteLine = { shop: string | null; variantId: string; ok: boolean; problem: svc.PricedLine["problem"]; price: number | null; available: number };
+export type QuoteLine = { shop: string | null; variantId: string; ok: boolean; problem: svc.PricedLine["problem"]; price: number | null; available: number; delivery: number | null };
 export type CheckoutState = FormState & { cart?: QuoteLine[]; next?: string };
 
 function readLines(raw: unknown): svc.CartLineInput[] {
@@ -29,7 +29,9 @@ function readLines(raw: unknown): svc.CartLineInput[] {
   }));
 }
 
-const toQuote = (l: svc.PricedLine): QuoteLine => ({ shop: l.shop, variantId: l.variantId, ok: l.ok, problem: l.problem, price: l.priceCents === null ? null : l.priceCents / 100, available: l.available });
+/** `standard`: Gloma Online's delivery charge, used by products without their own. */
+const toQuote = (standard: number | null) => (l: svc.PricedLine): QuoteLine => ({ shop: l.shop, variantId: l.variantId, ok: l.ok, problem: l.problem, price: l.priceCents === null ? null : l.priceCents / 100, available: l.available,
+  delivery: standard === null ? null : (l.product?.deliveryChargeCents ?? standard) / 100 });
 
 /** Current price and stock for the cart's lines, so the checkout shows what the order will really cost. */
 export async function quoteCartAction(lines: BrowserLine[]): Promise<QuoteLine[]> {
@@ -37,7 +39,8 @@ export async function quoteCartAction(lines: BrowserLine[]): Promise<QuoteLine[]
     const db = await getDb();
     const ctx = await requestCtx();
     if (!(await rateLimit(db, `quote:ip:${ctx.ip ?? "?"}`, 120, 3600_000))) return [];
-    return (await svc.priceLines(db, readLines(lines).map(({ shownCents: _, ...l }) => l))).map(toQuote);
+    const [priced, s] = await Promise.all([svc.priceLines(db, readLines(lines).map(({ shownCents: _, ...l }) => l)), svc.deliverySettings(db)]);
+    return priced.map(toQuote(s.chargeCents));
   } catch { return []; }
 }
 
@@ -45,17 +48,17 @@ export async function placeOrderAction(_: CheckoutState, fd: FormData): Promise<
   const db = await getDb();
   const ctx = await requestCtx();
   if (!(await rateLimit(db, `checkout:ip:${ctx.ip ?? "?"}`, 20, 3600_000))) return { error: "Too many orders from this network. Please try again later." };
-  const customer = customerSchema.safeParse(Object.fromEntries(["customerName", "customerPhone", "customerPhone2", "address", "city", "district", "postalCode", "deliveryInstructions"].map((k) => [k, String(fd.get(k) ?? "")])));
+  const customer = customerSchema.safeParse(Object.fromEntries(["customerName", "customerPhone", "customerPhone2", "address", "city", "district", "postalCode", "deliveryInstructions", "customerEmail"].map((k) => [k, String(fd.get(k) ?? "")])));
   if (!customer.success) return { error: "Check the highlighted fields.", fields: fieldErrors(customer.error) };
   const key = idempotencyKey.safeParse(String(fd.get("idempotencyKey") ?? ""));
   if (!key.success) return { error: "Refresh the page and try again." };
   try {
     let lines: svc.CartLineInput[];
     try { lines = readLines(JSON.parse(String(fd.get("lines") ?? "[]"))); } catch (e) { if (e instanceof BusinessError) throw e; throw new BusinessError("Your cart couldn't be read. Refresh the page and try again.", "invalid"); }
-    const r = await svc.placeCheckout(db, { lines, customer: customer.data, idempotencyKey: key.data }, encryptionKey(), ctx);
+    const r = await svc.placeCheckout(db, { lines, customer: customer.data, idempotencyKey: key.data, shownDeliveryCents: parseLkr(String(fd.get("shownDelivery") ?? "")) ?? undefined }, encryptionKey(), ctx);
     return { done: true, next: `/orders/${r.key}` };
   } catch (e) {
-    if (e instanceof svc.CartChanged) return { error: e.message, code: e.code, cart: e.lines.map(toQuote) };
+    if (e instanceof svc.CartChanged) return { error: e.message, code: e.code, cart: e.lines.map(toQuote((await svc.deliverySettings(db)).chargeCents)) };
     if (e instanceof BusinessError) return { error: e.message, code: e.code };
     console.error("[checkout]", e);
     return { error: "Something went wrong and the order was not placed. Please try again." };
@@ -72,7 +75,7 @@ const sellerPaths = (orderId?: string) => {
 export async function manualOrderAction(_: FormState, fd: FormData): Promise<FormState & { next?: string }> {
   return attempt(async () => {
     const actor = await currentActor("seller.orders.manage");
-    const parsed = manualSchema.safeParse(Object.fromEntries(["customerName", "customerPhone", "customerPhone2", "address", "city", "district", "postalCode", "deliveryInstructions", "channel", "senderName", "senderPhone", "senderAddress", "sellerNote", "idempotencyKey"].map((k) => [k, String(fd.get(k) ?? "")])));
+    const parsed = manualSchema.safeParse(Object.fromEntries(["customerName", "customerPhone", "customerPhone2", "address", "city", "district", "postalCode", "deliveryInstructions", "customerEmail", "channel", "senderName", "senderPhone", "senderAddress", "sellerNote", "idempotencyKey"].map((k) => [k, String(fd.get(k) ?? "")])));
     if (!parsed.success) return { error: "Check the highlighted fields.", fields: fieldErrors(parsed.error) };
     let raw: unknown;
     try { raw = JSON.parse(String(fd.get("lines") ?? "[]")); } catch { raw = null; }

@@ -3,6 +3,7 @@
 import SearchSelect from "@/components/ui/SearchSelect";
 import { useState, useTransition } from "react";
 import { ActionForm, FieldError } from "./ActionForm";
+import PhotoPicker from "./PhotoPicker";
 import { createProductAction, suggestCategoryAction, updateProductAction } from "@/server/catalog/actions";
 import { Icon } from "@/components/ui/Icons";
 
@@ -12,14 +13,15 @@ const opt = <span style={{ fontWeight: 400, color: "var(--muted)" }}>(optional)<
 type Cat = { id: string; name: string; parentName?: string | null; pending?: boolean; top?: boolean };
 
 /** Product details and variants (SKU, option, supplier price, weight). Prices are typed in rupees and stored as cents. */
-export default function ProductEditor({ organizationId, product, categories, locked, staff }: {
+export default function ProductEditor({ organizationId, product, categories, locked, staff, standardDelivery }: {
   organizationId: string;
   product?: {
     id: string; name: string; description: string; brand: string | null; categoryId: string | null; variants: V[];
-    origin: string | null; warranty: string | null; returnPolicy: string | null; dispatchDays: number | null;
+    origin: string | null; warranty: string | null; returnPolicy: string | null; deliveryCharge: string;
   };
   categories: Cat[];
   locked?: boolean;
+  standardDelivery?: string | null; // what customers pay when the product has no charge of its own
   staff?: boolean; // Gloma Online staff editing: retail prices are set in the price editor instead
 }) {
   const [vs, setVs] = useState<V[]>(product?.variants.length ? product.variants : [BLANK]);
@@ -51,7 +53,9 @@ export default function ProductEditor({ organizationId, product, categories, loc
               <option value="">Not stated</option><option value="imported">Imported</option><option value="local">Locally made</option><option value="branded">Branded</option>
             </select>
           </div>
-          <div className="s-field"><label htmlFor="pe-dispatch">Dispatch time (working days) {opt}</label><input id="pe-dispatch" name="dispatchDays" inputMode="numeric" defaultValue={product?.dispatchDays ?? ""} placeholder="e.g. 1" /><FieldError name="dispatchDays" /></div>
+          <div className="s-field"><label htmlFor="pe-ship">Delivery charge (Rs) {opt}</label><input id="pe-ship" name="deliveryCharge" inputMode="decimal" defaultValue={product?.deliveryCharge ?? ""} placeholder="e.g. 350" aria-describedby="pe-ship-h" />
+            <span className="s-field__hint" id="pe-ship-h">{standardDelivery ? `What the customer pays for delivery. Empty = the standard charge (${standardDelivery}). 0 = free.` : "What the customer pays for delivery. Empty = the standard charge. 0 = free."}</span>
+            <FieldError name="deliveryCharge" /></div>
         </div>
         <div className="p-row">
           <div className="s-field"><label htmlFor="pe-warranty">Warranty {opt}</label><input id="pe-warranty" name="warranty" defaultValue={product?.warranty ?? ""} maxLength={200} placeholder="e.g. 6 months supplier warranty" /></div>
@@ -63,30 +67,31 @@ export default function ProductEditor({ organizationId, product, categories, loc
           <span className="s-field__hint">What it is, size, material, what is in the box. At least 20 characters before review.</span>
           <FieldError name="description" />
         </div>
+        {!product && <div className="s-field"><p className="s-label">Photos</p><PhotoPicker min={3} /></div>}
         <div>
-          <p className="s-label" style={{ marginBottom: ".5rem" }}>{staff ? "Options · supplier price per unit" : "Variants · your supplier price per unit"}</p>
-          <p className="s-field__hint" style={{ marginBottom: ".6rem" }}>{staff ? "Company and retail prices are set under Prices. A new option goes on sale after you approve it with its prices." : <>Suggested retail price is what Gloma Online&apos;s own shop charges. Lowest allowed price stops resellers going below it. Both are optional.</>}</p>
+          <p className="s-label" style={{ marginBottom: ".5rem" }}>{staff ? "Options · supplier price per unit" : "Price and options"}</p>
+          <p className="s-field__hint" style={{ marginBottom: ".6rem" }}>{staff ? "Company and retail prices are set under Prices. A new option goes on sale after you approve it with its prices." : <>One product can have several options, such as colours or sizes. Give each its own price.</>}</p>
           <div className="p-variants">
             {vs.map((v, i) => (
               <div key={v.id ?? `n${i}`} className="p-variant" data-off={!v.active}>
-                <div className="s-field"><label htmlFor={`v-sku-${i}`}>SKU</label><input id={`v-sku-${i}`} value={v.sku} onChange={(e) => set(i, { sku: e.target.value })} className="mono" spellCheck={false} /></div>
-                <div className="s-field"><label htmlFor={`v-opt-${i}`}>Option</label><input id={`v-opt-${i}`} value={v.optionLabel} placeholder="e.g. Black / Large" onChange={(e) => set(i, { optionLabel: e.target.value })} /></div>
-                <div className="s-field"><label htmlFor={`v-cost-${i}`}>Price (Rs)</label><input id={`v-cost-${i}`} value={v.cost} inputMode="decimal" placeholder="1250.00" onChange={(e) => set(i, { cost: e.target.value })} /></div>
-                <div className="s-field"><label htmlFor={`v-w-${i}`}>Weight (g)</label><input id={`v-w-${i}`} value={v.weightGrams} inputMode="numeric" onChange={(e) => set(i, { weightGrams: e.target.value })} /></div>
-                {!staff && <div className="s-field"><label htmlFor={`v-rrp-${i}`}>Suggested retail (Rs)</label><input id={`v-rrp-${i}`} value={v.recommended} inputMode="decimal" onChange={(e) => set(i, { recommended: e.target.value })} /></div>}
-                <div className="s-field"><label htmlFor={`v-min-${i}`}>Lowest allowed (Rs)</label><input id={`v-min-${i}`} value={v.minPrice} inputMode="decimal" onChange={(e) => set(i, { minPrice: e.target.value })} /></div>
-                <div>
+                <div className="s-field"><label htmlFor={`v-sku-${i}`}>SKU {opt}</label><input id={`v-sku-${i}`} value={v.sku} placeholder="Made for you if empty" onChange={(e) => set(i, { sku: e.target.value })} spellCheck={false} /><span className="s-field__hint">Your own code for this item.</span></div>
+                <div className="s-field"><label htmlFor={`v-opt-${i}`}>Option {vs.length === 1 && opt}</label><input id={`v-opt-${i}`} value={v.optionLabel} placeholder="e.g. Black / Large" onChange={(e) => set(i, { optionLabel: e.target.value })} /><span className="s-field__hint">Colour, size or type.</span></div>
+                <div className="s-field"><label htmlFor={`v-cost-${i}`}>{staff ? "Supplier price (Rs)" : "Your price (Rs)"}</label><input id={`v-cost-${i}`} value={v.cost} inputMode="decimal" placeholder="1250.00" onChange={(e) => set(i, { cost: e.target.value })} /><span className="s-field__hint">{staff ? "What we pay the supplier" : "What Gloma Online pays you for one."}</span></div>
+                <div className="s-field"><label htmlFor={`v-w-${i}`}>Weight (g) {opt}</label><input id={`v-w-${i}`} value={v.weightGrams} inputMode="numeric" onChange={(e) => set(i, { weightGrams: e.target.value })} /><span className="s-field__hint">With the packing.</span></div>
+                {!staff && <div className="s-field"><label htmlFor={`v-rrp-${i}`}>Suggested retail (Rs) {opt}</label><input id={`v-rrp-${i}`} value={v.recommended} inputMode="decimal" onChange={(e) => set(i, { recommended: e.target.value })} /><span className="s-field__hint">What a shopper should pay.</span></div>}
+                <div className="s-field"><label htmlFor={`v-min-${i}`}>Lowest selling price (Rs) {opt}</label><input id={`v-min-${i}`} value={v.minPrice} inputMode="decimal" onChange={(e) => set(i, { minPrice: e.target.value })} /><span className="s-field__hint">Resellers can&apos;t sell below this.</span></div>
+                {(v.id || vs.length > 1) && <div>
                   {v.id
                     ? <button type="button" className="p-btn p-btn--line p-btn--sm" onClick={() => set(i, { active: !v.active })}>{v.active ? "Turn off" : "Turn on"}</button>
-                    : <button type="button" className="p-btn p-btn--line p-btn--sm" onClick={() => setVs((a) => a.filter((_, j) => j !== i))} disabled={vs.length === 1}>Remove</button>}
-                </div>
+                    : <button type="button" className="p-btn p-btn--line p-btn--sm" onClick={() => setVs((a) => a.filter((_, j) => j !== i))}>Remove</button>}
+                </div>}
               </div>
             ))}
           </div>
-          <FieldError name="variants" />
-          <button type="button" className="p-btn p-btn--line p-btn--sm" style={{ marginTop: ".6rem" }} onClick={() => setVs((a) => [...a, BLANK])} disabled={vs.length >= 100}>+ Add variant</button>
+          <div><FieldError name="variants" /></div>
+          <button type="button" className="p-btn p-btn--line p-btn--sm" style={{ marginTop: ".6rem" }} onClick={() => setVs((a) => [...a, BLANK])} disabled={vs.length >= 100}>+ Add another option</button>
         </div>
-        <div><button className="p-btn" type="submit">{product ? "Save changes" : "Create draft"}</button></div>
+        <div className="ap-save"><button className="p-btn" type="submit">{product ? "Save changes" : "Add product"}</button>{!product && <span>Gloma Online checks it and approves it before resellers see it.</span>}</div>
       </fieldset>
     </ActionForm>
   );

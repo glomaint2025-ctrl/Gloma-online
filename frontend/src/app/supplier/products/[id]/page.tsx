@@ -4,6 +4,7 @@ import { supplierContext } from "@/server/auth/current";
 import { getProduct, MIN_IMAGES } from "@/server/catalog/service";
 import { categoryOptions } from "@/server/catalog/views";
 import { archiveProductAction, submitProductAction } from "@/server/catalog/actions";
+import { deliverySettings } from "@/server/orders/service";
 import { centsToInput, formatLkr } from "@/server/lib/money";
 import ProductEditor from "@/components/admin/ProductEditor";
 import ProductPhotos from "@/components/admin/ProductPhotos";
@@ -12,14 +13,15 @@ import { fmtDateTime, PageHead, Status } from "@/components/admin/ui";
 
 export const metadata = { title: "Product" };
 
-export default async function EditProduct({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ created?: string }> }) {
+export default async function EditProduct({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ added?: string }> }) {
   const { id } = await params;
-  const { created } = await searchParams;
+  const { added } = await searchParams;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const { actor, org, db } = await supplierContext();
   const data = await getProduct(db, actor, id).catch(() => null);
   if (!data || data.product.organizationId !== org.id) notFound();
   const { product: p, variants, images, history } = data;
+  const standard = (await deliverySettings(db)).chargeCents;
   const canSubmit = ["draft", "rejected"].includes(p.status);
   // What submitProduct() checks, shown up front so a draft is never left unsent without the supplier knowing why.
   const checks = [
@@ -34,21 +36,26 @@ export default async function EditProduct({ params, searchParams }: { params: Pr
     <>
       <PageHead kicker="Products" title={p.name} lead={<>Status: <Status value={p.status} />{p.submittedAt && p.status === "pending_review" ? <> · submitted {fmtDateTime(p.submittedAt)}</> : null}</>}
         actions={<Link className="p-btn p-btn--line" href="/supplier/products">All products</Link>} />
-      {created && <p className="s-ok" role="status" style={{ marginBottom: "1rem" }}>Draft created. Now add photos, then submit it for review.</p>}
+      {added === "sent" && p.status === "pending_review" && (
+        <div className="s-note" role="status" style={{ marginBottom: "1rem", background: "var(--good-bg)", color: "var(--good)" }}>
+          <span><b>Product added.</b> Gloma Online has to approve it first. After that, resellers can see it and sell it. Meanwhile, <Link href="/supplier/inventory" style={{ textDecoration: "underline" }}>add its stock</Link>.</span>
+        </div>
+      )}
+      {added === "saved" && canSubmit && <p className="s-ok" role="status" style={{ marginBottom: "1rem" }}>Product saved. Once your supplier account is approved, press Submit for review here.</p>}
       {canSubmit && (
         <div className="s-note" style={{ marginBottom: "1rem" }}>
           <span><b>Not sent to Gloma Online yet.</b> {missing.length ? <>Before you can submit: {missing.join(", ")}.</> : <>Ready: press <b>Submit for review</b> so Gloma Online can approve it.</>}</span>
         </div>
       )}
       {p.status === "rejected" && p.reviewNote && <div className="s-note" style={{ marginBottom: "1rem", background: "var(--bad-bg)", color: "var(--bad)" }}><span><b>Changes needed:</b> {p.reviewNote}</span></div>}
-      {p.status === "approved" && <div className="s-note" style={{ marginBottom: "1rem", background: "var(--good-bg)", color: "var(--good)" }}><span>Approved. Gloma Online set the price shoppers and resellers pay. Your price changes apply straight away, unless you raise it above Gloma Online&apos;s price: then the product goes back to review. Changes to the name, description, category, origin, warranty, returns, dispatch time, variants or photos go back to review.</span></div>}
+      {p.status === "approved" && <div className="s-note" style={{ marginBottom: "1rem", background: "var(--good-bg)", color: "var(--good)" }}><span>Approved. Gloma Online set the price shoppers and resellers pay. Your price changes apply straight away, unless you raise it above Gloma Online&apos;s price: then the product goes back to review. Changes to the name, description, category, origin, warranty, returns, delivery charge, options or photos go back to review.</span></div>}
       <div className="p-grid">
         <div>
           <section className="p-card" aria-labelledby="det-h">
             <h2 id="det-h">Details and variants</h2>
-            <ProductEditor organizationId={org.id} categories={await categoryOptions(db, org.id)} product={{
+            <ProductEditor organizationId={org.id} categories={await categoryOptions(db, org.id)} standardDelivery={standard === null ? null : formatLkr(standard)} product={{
               id: p.id, name: p.name, description: p.description, brand: p.brand, categoryId: p.categoryId,
-              origin: p.origin, warranty: p.warranty, returnPolicy: p.returnPolicy, dispatchDays: p.dispatchDays,
+              origin: p.origin, warranty: p.warranty, returnPolicy: p.returnPolicy, deliveryCharge: p.deliveryChargeCents === null ? "" : centsToInput(p.deliveryChargeCents),
               variants: variants.map((v) => ({
                 id: v.id, sku: v.sku, optionLabel: v.optionLabel, cost: centsToInput(v.costCents), weightGrams: v.weightGrams ? String(v.weightGrams) : "",
                 recommended: v.recommendedCents ? centsToInput(v.recommendedCents) : "", minPrice: v.minPriceCents ? centsToInput(v.minPriceCents) : "", active: v.active,

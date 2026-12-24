@@ -63,14 +63,14 @@ const SHOP_TRANSITIONS = {
   reinstate: { from: ["suspended"], to: "approved" },
 } as const;
 
-export async function listShops(db: Db, actor: Actor, status?: string) {
+export async function listShops(db: Db, actor: Actor, status?: string, id?: string) {
   need(actor, "sellers.review");
   return db.select({ id: shops.id, name: shops.name, handle: shops.handle, status: shops.status, createdAt: shops.createdAt, owner: users.fullName, email: users.email, phone: users.phone, nic: sellerProfiles.nic, district: sellerProfiles.district, channels: sellerProfiles.sellChannels,
     address: sellerProfiles.address, businessName: sellerProfiles.businessName, dateOfBirth: sellerProfiles.dateOfBirth, termsAcceptedAt: sellerProfiles.termsAcceptedAt, termsVersion: sellerProfiles.termsVersion,
     bankName: bankAccounts.bankName, branchName: bankAccounts.branchName, accountName: bankAccounts.accountName, emailVerifiedAt: users.emailVerifiedAt })
     .from(shops).innerJoin(users, eq(users.id, shops.ownerUserId)).leftJoin(sellerProfiles, eq(sellerProfiles.userId, shops.ownerUserId))
     .leftJoin(bankAccounts, and(eq(bankAccounts.ownerType, "shop"), eq(bankAccounts.ownerId, shops.id)))
-    .where(status ? eq(shops.status, status as typeof shops.$inferSelect.status) : undefined)
+    .where(and(status ? eq(shops.status, status as typeof shops.$inferSelect.status) : undefined, id ? eq(shops.id, id) : undefined))
     .orderBy(sql`CASE WHEN ${shops.status} = 'pending_approval' THEN 0 ELSE 1 END`, desc(shops.createdAt)).limit(200);
 }
 

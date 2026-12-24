@@ -12,7 +12,6 @@ import Stars from "./Stars";
 import ProductReviews from "./ProductReviews";
 import type { ReviewSummary } from "@/server/reviews/service";
 
-const days = (n: number | null) => (n === null ? null : n === 0 ? "Same day" : `${n} working day${n === 1 ? "" : "s"}`);
 
 /**
  * One product in Gloma Online's catalogue (/shop/[slug]), for resellers and staff: nothing is bought here.
@@ -114,7 +113,7 @@ export default function ProductView({ p, related, back, reseller = null, supplie
           </div>
 
           <ul className="s-facts">
-            <li><Icon id="truck" size={20} /><span>Dispatch<b>{days(p.dispatchDays) ?? "Ask us"}</b></span></li>
+            <li><Icon id="truck" size={20} /><span>Delivery<b>{p.delivery === null ? "Standard charge" : p.delivery === 0 ? "Free" : rs(p.delivery)}</b></span></li>
             <li><Icon id="shield" size={20} /><span>Warranty<b>{p.warranty ?? "No warranty"}</b></span></li>
             <li><Icon id="wallet" size={20} /><span>Payment<b>Cash on delivery</b></span></li>
           </ul>

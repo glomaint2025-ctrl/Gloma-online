@@ -7,6 +7,12 @@
  * Gloma Online's own order: there is no seller; Gloma Online keeps its margin plus the difference between the price
  * and the Smart Price (the retail margin), and carries the delivery cost.
  */
+/**
+ * What the customer pays for delivery on one order: the highest charge among its products, once. A product without its
+ * own charge uses the standard one.
+ */
+export const orderCharge = (own: readonly (number | null | undefined)[], standard: number) => (own.length ? Math.max(...own.map((c) => c ?? standard)) : standard);
+
 export type FigureLine = { qty: number; priceCents: number; costCents: number; smartCents: number };
 export type Figures = {
   salesCents: number; supplierCostCents: number; platformMarginCents: number; retailMarginCents: number;

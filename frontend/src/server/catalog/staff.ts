@@ -3,7 +3,7 @@
  * Staff choose whose product it is: an approved supplier, or Gloma Online itself for goods it bought in. The product is
  * created approved, with its prices, photos and opening stock, all or nothing: there is nobody else to review it.
  */
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { and, asc, eq, ne } from "drizzle-orm";
 import type { Db } from "../db/open";
 import { organizations, platformSettings, priceHistory, productImages, products, productVariants, warehouses } from "../db/schema";
@@ -11,7 +11,7 @@ import { audit, type Ctx } from "../auth/service";
 import { BusinessError, need, type Actor } from "../auth/actor";
 import { applyMovement } from "../inventory/service";
 import { smarttimeWarehouse } from "../warehouse/service";
-import { checkVariants, extras, MAX_IMAGES, productSlug, skuError, type ProductInput } from "./service";
+import { checkVariants, extras, fillSkus, MAX_IMAGES, productSlug, skuError, type ProductInput } from "./service";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
@@ -90,9 +90,7 @@ export async function addProductAsStaff(db: Db, actor: Actor, input: StaffProduc
   const atGloma = own || input.stockAt === "gloma";
   if (hasStock && atGloma) need(actor, "orders.support"); // the same permission as counting stock in the catalogue
   check(input);
-  // An empty SKU gets a made-up one, so staff only type one when they have it.
-  const batch = randomBytes(4).toString("hex").toUpperCase();
-  const variants = input.variants.map((v, i) => ({ ...v, sku: v.sku.trim() || `GL-${batch}${input.variants.length > 1 ? `-${i + 1}` : ""}` }));
+  const variants = fillSkus(input.variants);
   checkVariants(variants.map((v) => ({ sku: v.sku, optionLabel: v.optionLabel, costCents: v.costCents })));
   const now = ctx.now ?? new Date();
   const id = randomUUID();

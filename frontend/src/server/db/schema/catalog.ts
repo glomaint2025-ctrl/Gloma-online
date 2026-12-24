@@ -66,6 +66,7 @@ export const products = pgTable("products", {
   warranty: text("warranty"), // e.g. "1 year supplier warranty"
   returnPolicy: text("return_policy"),
   dispatchDays: integer("dispatch_days"), // working days from order to hand-over to the courier
+  deliveryChargeCents: cents("delivery_charge_cents"), // what the customer pays for delivery; empty = the standard charge set by Gloma Online
   status: productStatus("status").notNull().default("draft"),
   reviewNote: text("review_note"), // reason given by the reviewer on rejection
   submittedAt: ts("submitted_at"),
@@ -80,6 +81,7 @@ export const products = pgTable("products", {
   uniqueIndex("products_slug_uq").on(t.slug),
   check("products_slug_format", sql`${t.slug} ~ '^[a-z0-9](?:[a-z0-9-]{0,78}[a-z0-9])?$'`),
   check("products_dispatch_days_range", sql`${t.dispatchDays} IS NULL OR ${t.dispatchDays} BETWEEN 0 AND 60`),
+  check("products_delivery_charge_range", sql`${t.deliveryChargeCents} IS NULL OR ${t.deliveryChargeCents} BETWEEN 0 AND 10000000`),
 ]);
 
 export const productVariants = pgTable("product_variants", {

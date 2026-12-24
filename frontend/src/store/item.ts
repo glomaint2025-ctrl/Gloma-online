@@ -27,6 +27,7 @@ export type StoreItem = {
   warranty: string | null;
   returnPolicy: string | null;
   dispatchDays: number | null;
+  delivery: number | null; // delivery charge in rupees; null = the standard charge, shown at checkout
   tint: string;
   img: string; // photo base path: `${img}.webp` (1200 px) and `${img}-sm.webp` (600 px)
   ratio: number;

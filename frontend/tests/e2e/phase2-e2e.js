@@ -120,22 +120,20 @@ async function signIn(page, email, password) {
       await sup.getByRole("link", { name: "br-certificate.pdf" }).waitFor({ timeout: 15000 });
     });
 
-    await step("Supplier creates a draft with a variant and a photo; ready to submit", async () => {
+    await step("Supplier adds a product with photos in one go; it waits for approval", async () => {
       await sup.goto(`${BASE}/supplier/products/new`);
       await sup.fill("#pe-name", "E2E Steel Bottle");
       await sup.selectOption("#pe-cat", { label: "Kitchen appliances" });
       await sup.fill("#pe-desc", "Double-wall steel bottle that keeps drinks cold for twelve hours.");
       await sup.fill("#v-sku-0", "E2E-BOTTLE-1"); await sup.fill("#v-opt-0", "Black"); await sup.fill("#v-cost-0", "1,450.50"); await sup.fill("#v-w-0", "420");
-      await sup.getByRole("button", { name: /create draft/i }).click();
-      await sup.waitForURL(/\/supplier\/products\/[0-9a-f-]{36}\?created=1/, { timeout: 20000 });
+      await sup.locator(".ap-drop input").setInputFiles(["front", "side", "in-use"].map((n) => ({ name: `bottle-${n}.png`, mimeType: "image/png", buffer: photo })));
+      await sup.getByRole("button", { name: /^add product$/i }).click();
+      await sup.waitForURL(/\/supplier\/products\/[0-9a-f-]{36}\?added=sent/, { timeout: 30000 });
+      await sup.getByText("Product added.").waitFor();
       productUrl = sup.url().split("?")[0];
       await sup.setInputFiles("#ph-files", { name: "small.png", mimeType: "image/png", buffer: tinyPhoto });
       await sup.getByRole("button", { name: /upload photos/i }).click();
       await sup.getByText("Photos must be at least 400 × 400 pixels.").waitFor({ timeout: 15000 });
-      // Three photos: a product needs at least three before review.
-      await sup.setInputFiles("#ph-files", ["front", "side", "in-use"].map((n) => ({ name: `bottle-${n}.png`, mimeType: "image/png", buffer: photo })));
-      await sup.getByRole("button", { name: /upload photos/i }).click();
-      await sup.getByText("Photos (3 of 10)").waitFor({ timeout: 30000 });
       const first = sup.locator(".p-photo img").first();
       await first.scrollIntoViewIfNeeded();
       const imgOk = await first.evaluate((i) => (i.complete ? Promise.resolve() : new Promise((r, j) => { i.onload = r; i.onerror = j; })).then(() => i.naturalWidth === 900));
@@ -143,10 +141,8 @@ async function signIn(page, email, password) {
       expect(await sup.getByText("Rs 1,450.50").first().isVisible(), "price history shows Rs 1,450.50");
     });
 
-    await step("Supplier submits the product; admin approves it", async () => {
+    await step("Admin approves the product", async () => {
       await sup.goto(productUrl);
-      await sup.getByText("Ready: press Submit for review").waitFor();
-      await sup.getByRole("button", { name: /submit for review/i }).click();
       await sup.getByText(/Waiting for (Smarttime|Gloma Online)'s review\./).waitFor({ timeout: 15000 });
       await adm.goto(`${BASE}/admin/products?status=pending_review`);
       await adm.getByRole("link", { name: "E2E Steel Bottle" }).click();

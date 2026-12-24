@@ -117,5 +117,11 @@ describe("products added by staff", () => {
     expect(counts.approved).toBe(items.length);
     expect((await catalog.adminProducts(db, admin, "pending_review")).items.some((p) => p.id === id)).toBe(false);
     await expect(catalog.adminProducts(db, supA)).rejects.toThrow(AccessDenied);
+    // One supplier's page: only theirs, in every status but archived.
+    const [{ org }] = await db.select({ org: products.organizationId }).from(products).where(eq(products.id, id));
+    const theirs = (await catalog.adminProducts(db, admin, "all", org)).items.map((p) => p.id);
+    const expected = (await db.select().from(products).where(eq(products.organizationId, org))).filter((p) => p.status !== "archived").map((p) => p.id);
+    expect(theirs.sort()).toEqual(expected.sort());
+    expect((await catalog.adminProducts(db, admin, "all", "00000000-0000-4000-8000-0000000000ff")).items).toEqual([]);
   });
 });

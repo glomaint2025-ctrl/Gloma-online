@@ -4,6 +4,8 @@ import { requirePermission } from "@/server/auth/session";
 import { actorOf } from "@/server/auth/guard";
 import { getDb } from "@/server/db/client";
 import { getSupplier } from "@/server/supplier/service";
+import { adminProducts } from "@/server/catalog/service";
+import ProductTiles from "@/components/admin/ProductTiles";
 import { SupplierDecisions } from "@/components/admin/ReviewDecisions";
 import { Empty, fmtBytes, fmtDateTime, PageHead, Status } from "@/components/admin/ui";
 
@@ -14,14 +16,19 @@ export default async function SupplierDetail({ params }: { params: Promise<{ id:
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const auth = await requirePermission("suppliers.review", "/admin/suppliers");
-  const data = await getSupplier(await getDb(), actorOf(auth), id);
+  const db = await getDb();
+  const [data, { items }] = await Promise.all([getSupplier(db, actorOf(auth), id), adminProducts(db, actorOf(auth), "all", id)]);
   if (!data) notFound();
   const { org, docs } = data;
   return (
     <>
       <PageHead kicker="Suppliers" title={org.name} lead={<>Status: <Status value={org.status} />{org.reviewedAt && <> · last decision {fmtDateTime(org.reviewedAt)}</>}</>}
-        actions={<Link className="p-btn p-btn--line" href="/admin/suppliers">All suppliers</Link>} />
-      <div className="p-grid">
+        actions={<><a className="p-btn p-btn--line" href="#details">Details</a><Link className="p-btn p-btn--line" href="/admin/suppliers">All suppliers</Link></>} />
+      <ProductTiles empty="This supplier has not added any products yet." items={items.map((p) => ({
+        id: p.id, name: p.name, meta: p.category, cover: p.cover, tag: <Status value={p.status} />, price: p.retailCents, priceLabel: "Retail price",
+        cells: [["Supplier price", p.costCents], ["Company price", p.companyCents]], stock: p.stock,
+      }))} />
+      <div className="p-grid" id="details" style={{ scrollMarginTop: "7rem" }}>
         <div>
           <section className="p-card"><h2>Business</h2>
             <dl className="p-dl">

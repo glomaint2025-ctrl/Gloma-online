@@ -20,8 +20,11 @@ export const customerSchema = z.object({
   district: z.string().refine((v) => (DISTRICTS as readonly string[]).includes(v), "Choose a district."),
   postalCode: z.string().trim().optional().transform((v) => v || null).refine((v) => v === null || /^\d{5}$/.test(v), "Postal codes have 5 digits."),
   deliveryInstructions: optional(300),
+  customerEmail: z.string().trim().toLowerCase().max(200, "Keep it under 200 characters.").optional().transform((v) => v || null)
+    .refine((v) => v === null || z.email().safeParse(v).success, "Enter a valid email address, or leave it empty."),
 });
-export type CustomerInput = z.output<typeof customerSchema>;
+type Customer = z.output<typeof customerSchema>;
+export type CustomerInput = Omit<Customer, "customerEmail"> & { customerEmail?: string | null };
 
 /** Who is sending the order: optional, printed on the parcel. */
 export type SenderInput = { senderName: string | null; senderPhone: string | null; senderAddress: string | null };

@@ -8,6 +8,7 @@ import { categories } from "@/server/db/schema";
 import { getProduct } from "@/server/catalog/service";
 import { categoryOptions } from "@/server/catalog/views";
 import { archiveProductAction, reviewProductAction, setProductPricesAction } from "@/server/catalog/actions";
+import { deliverySettings } from "@/server/orders/service";
 import { centsToInput, formatLkr } from "@/server/lib/money";
 import { ActionForm, FieldError } from "@/components/admin/ActionForm";
 import PriceEditor from "@/components/admin/PriceEditor";
@@ -28,6 +29,7 @@ export default async function ReviewProduct({ params, searchParams }: { params: 
   if (!data) notFound();
   const { product: p, variants, images, org, history } = data;
   const [cat] = p.categoryId ? await db.select({ name: categories.name }).from(categories).where(eq(categories.id, p.categoryId)) : [];
+  const ship = await deliverySettings(db);
   const active = variants.filter((v) => v.active);
   // Only what the editor needs: this goes to the browser.
   const priced = active.map(({ id, sku, optionLabel, costCents, recommendedCents, minPriceCents, smartCents, originalCents }) => ({ id, sku, optionLabel, costCents, recommendedCents, minPriceCents, smartCents, originalCents }));
@@ -43,6 +45,9 @@ export default async function ReviewProduct({ params, searchParams }: { params: 
       <div className="p-grid">
         <div>
           <section className="p-card"><h2>Decision</h2>
+            {p.deliveryChargeCents !== null && ship.costCents !== null && p.deliveryChargeCents < ship.costCents && (
+              <p className="pe__warn" role="status" style={{ marginBottom: ".8rem" }}>{`The delivery charge (${formatLkr(p.deliveryChargeCents)}) is less than the courier cost (${formatLkr(ship.costCents)}). The reseller's earnings pay the difference on each order.`}</p>
+            )}
             {p.status !== "pending_review" ? <p style={{ fontSize: ".9rem" }}>Not waiting for review.{p.reviewedAt && <> Last decision {fmtDateTime(p.reviewedAt)}.</>}{p.reviewNote && <><br />Note: {p.reviewNote}</>}</p> : (
               <>
                 <ActionForm action={reviewProductAction} success="Approved and listed.">
@@ -80,9 +85,9 @@ export default async function ReviewProduct({ params, searchParams }: { params: 
           {p.status !== "archived" && (
             <>
               <section className="p-card"><details className="ap-more"><summary>Edit details and options</summary>
-                <ProductEditor staff organizationId={org.id} categories={await categoryOptions(db)} product={{
+                <ProductEditor staff standardDelivery={ship.chargeCents === null ? null : formatLkr(ship.chargeCents)} organizationId={org.id} categories={await categoryOptions(db)} product={{
                   id: p.id, name: p.name, description: p.description, brand: p.brand, categoryId: p.categoryId,
-                  origin: p.origin, warranty: p.warranty, returnPolicy: p.returnPolicy, dispatchDays: p.dispatchDays,
+                  origin: p.origin, warranty: p.warranty, returnPolicy: p.returnPolicy, deliveryCharge: p.deliveryChargeCents === null ? "" : centsToInput(p.deliveryChargeCents),
                   variants: variants.map((v) => ({
                     id: v.id, sku: v.sku, optionLabel: v.optionLabel, cost: centsToInput(v.costCents), weightGrams: v.weightGrams ? String(v.weightGrams) : "",
                     recommended: v.recommendedCents ? centsToInput(v.recommendedCents) : "", minPrice: v.minPriceCents ? centsToInput(v.minPriceCents) : "", active: v.active,
@@ -98,6 +103,7 @@ export default async function ReviewProduct({ params, searchParams }: { params: 
             <dl className="p-dl">
               <dt>Category</dt><dd>{cat?.name ?? "—"}</dd>
               <dt>Brand</dt><dd>{p.brand ?? "—"}</dd>
+              <dt>Delivery charge</dt><dd>{p.deliveryChargeCents === null ? <>Standard{ship.chargeCents !== null && <> ({formatLkr(ship.chargeCents)})</>}</> : p.deliveryChargeCents === 0 ? "Free" : formatLkr(p.deliveryChargeCents)}</dd>
               <dt>Description</dt><dd style={{ whiteSpace: "pre-wrap" }}>{p.description || "—"}</dd>
             </dl>
           </section>

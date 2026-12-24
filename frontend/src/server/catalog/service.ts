@@ -5,11 +5,13 @@
  * Editing the content of an approved product sends it back to pending_review; a rejected one returns to draft.
  * Changing a variant's cost price does not need a new review, but is always written to price_history.
  */
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import type { Db } from "../db/open";
-import { categories, inventoryBalances, organizations, priceHistory, productImages, products, productVariants, warehouses } from "../db/schema";
-import { audit, type Ctx } from "../auth/service";
+import { categories, inventoryBalances, organizations, priceHistory, productImages, products, productVariants, userRoles, users, warehouses } from "../db/schema";
+import { appUrl } from "../env";
+import { notifyStaff } from "../lib/notify";
+import { audit, queueEmail, type Ctx } from "../auth/service";
 import { BusinessError, need, needOrg, type Actor } from "../auth/actor";
 import { AccessDenied, canAccessOrg, hasPermission, staffCan } from "../auth/rbac";
 
@@ -133,6 +135,8 @@ export type Origin = "imported" | "local" | "branded";
 export type ProductInput = {
   name: string; description: string; brand?: string | null; categoryId?: string | null; variants: VariantInput[];
   origin?: Origin | null; warranty?: string | null; returnPolicy?: string | null; dispatchDays?: number | null;
+  /** What the customer pays for delivery; null = Gloma Online's standard charge. On an edit, leaving it (or dispatchDays) out keeps what is saved. */
+  deliveryChargeCents?: number | null;
 };
 
 /** Public address part from a product name: lower-case words joined by dashes, plus a short unique suffix. */
@@ -146,6 +150,7 @@ export const extras = (input: ProductInput) => ({
   warranty: input.warranty?.trim() || null,
   returnPolicy: input.returnPolicy?.trim() || null,
   dispatchDays: input.dispatchDays ?? null,
+  deliveryChargeCents: input.deliveryChargeCents ?? null,
 });
 const variantPrices = (v: VariantInput) => ({ recommendedCents: v.recommendedCents ?? null, minPriceCents: v.minPriceCents ?? null });
 
@@ -162,6 +167,12 @@ async function orgOf(db: Db | Tx, productId: string) {
   return p;
 }
 
+/** An empty SKU gets a made-up one, so suppliers only type one when they have their own codes. */
+export function fillSkus<T extends { sku: string }>(vs: T[]): T[] {
+  const batch = randomBytes(4).toString("hex").toUpperCase();
+  return vs.map((v, i) => ({ ...v, sku: v.sku.trim() || `GL-${batch}${vs.length > 1 ? `-${i + 1}` : ""}` }));
+}
+
 export function checkVariants(vs: VariantInput[]) {
   if (vs.length === 0) throw new BusinessError("Add at least one variant (SKU and price).", "no_variants", "variants");
   if (vs.length > 100) throw new BusinessError("A product can have up to 100 variants.", "too_many", "variants");
@@ -170,8 +181,8 @@ export function checkVariants(vs: VariantInput[]) {
   for (const v of vs) {
     const name = v.sku.trim() || "a variant";
     if (v.recommendedCents != null && v.recommendedCents < v.costCents) throw new BusinessError(`The suggested retail price of ${name} is below your price.`, "invalid", "variants");
-    if (v.minPriceCents != null && v.minPriceCents < v.costCents) throw new BusinessError(`The lowest allowed price of ${name} is below your price.`, "invalid", "variants");
-    if (v.minPriceCents != null && v.recommendedCents != null && v.minPriceCents > v.recommendedCents) throw new BusinessError(`The lowest allowed price of ${name} is above its suggested retail price.`, "invalid", "variants");
+    if (v.minPriceCents != null && v.minPriceCents < v.costCents) throw new BusinessError(`The lowest selling price of ${name} is below your price.`, "invalid", "variants");
+    if (v.minPriceCents != null && v.recommendedCents != null && v.minPriceCents > v.recommendedCents) throw new BusinessError(`The lowest selling price of ${name} is above its suggested retail price.`, "invalid", "variants");
   }
 }
 
@@ -182,8 +193,61 @@ export function skuError(e: unknown): never {
   throw e;
 }
 
-export async function createProduct(db: Db, actor: Actor, organizationId: string, input: ProductInput, ctx: Ctx) {
+export type NewImage = { storageKey: string; contentType: string; width: number; height: number; bytes: number; tint?: string | null };
+
+/** Tells Gloma Online's team that a product is waiting for approval. */
+async function productToApprove(db: Db, productId: string, changed = false) {
+  const [p] = await db.select({ name: products.name, supplier: organizations.name }).from(products).innerJoin(organizations, eq(organizations.id, products.organizationId)).where(eq(products.id, productId));
+  await notifyStaff(db, {
+    template: "product_new_staff", subject: `${changed ? "Changed" : "New"} product to approve: ${p.name}`, path: `/admin/products/${productId}`,
+    lines: [changed ? `${p.supplier} changed “${p.name}”. It is off sale until you approve it again.` : `${p.supplier} added “${p.name}”. Check it, set its prices and approve it.`],
+  });
+}
+
+/** Tells the supplier's owners what Gloma Online decided about their product. */
+async function productDecided(db: Db, productId: string, approved: boolean, note: string | null) {
+  const to = await db.select({ email: users.email, name: users.fullName, product: products.name }).from(products)
+    .innerJoin(userRoles, and(eq(userRoles.organizationId, products.organizationId), eq(userRoles.role, "supplier_owner")))
+    .innerJoin(users, eq(users.id, userRoles.userId)).where(eq(products.id, productId));
+  for (const r of to) await queueEmail(db, {
+    to: r.email, template: approved ? "product_approved_supplier" : "product_rejected_supplier", subject: approved ? `Your product is approved: ${r.product}` : `Changes needed: ${r.product}`,
+    body: `Hello ${r.name},\n\n${approved ? `Gloma Online approved “${r.product}”. Resellers can see it and sell it now. Keep its stock up to date so orders can be sent.` : `“${r.product}” needs a change before it can be approved:\n${note}`}\n\nOpen it here:\n${appUrl()}/supplier/products/${productId}\n\nGloma Online`,
+  });
+}
+
+/** What a product needs before Gloma Online can review it. */
+function reviewProblems(p: { categoryId?: string | null; description: string }, images: number) {
+  const problems: string[] = [];
+  if (!p.categoryId) problems.push("choose a category");
+  if (p.description.trim().length < 20) problems.push("write a description of at least 20 characters");
+  if (images < MIN_IMAGES) problems.push(`add at least ${MIN_IMAGES} photos (it has ${images})`);
+  return problems;
+}
+
+/**
+ * The supplier's "Add product" page: details, photos and prices in one go, sent to Gloma Online for approval straight
+ * away. A supplier who isn't approved yet keeps it as a draft, to submit later.
+ */
+export async function addProduct(db: Db, actor: Actor, organizationId: string, input: ProductInput, images: NewImage[], ctx: Ctx): Promise<{ id: string; sent: boolean }> {
   needOrg(actor, organizationId, "supplier.products.manage");
+  if (images.length > MAX_IMAGES) throw new BusinessError(`A product can have up to ${MAX_IMAGES} photos.`, "too_many", "photos");
+  const problems = reviewProblems(input, images.length);
+  if (problems.length) throw new BusinessError(`Before adding: ${problems.join(", ")}.`, "incomplete");
+  const labels = input.variants.map((v) => v.optionLabel.trim().toLowerCase());
+  if (labels.length > 1 && (labels.some((l) => !l) || new Set(labels).size !== labels.length)) throw new BusinessError("Give each option its own name, e.g. Black or Large.", "invalid", "variants");
+  const [org] = await db.select({ status: organizations.status }).from(organizations).where(eq(organizations.id, organizationId));
+  const sent = org?.status === "approved";
+  const id = await createProduct(db, actor, organizationId, input, ctx, { images, submit: sent });
+  if (sent) {
+    await audit(db, ctx, "product.submitted", { actor: actor.userId, targetType: "product", targetId: id });
+    await productToApprove(db, id);
+  }
+  return { id, sent };
+}
+
+export async function createProduct(db: Db, actor: Actor, organizationId: string, raw: ProductInput, ctx: Ctx, opts: { images?: NewImage[]; submit?: boolean } = {}) {
+  needOrg(actor, organizationId, "supplier.products.manage");
+  const input = { ...raw, variants: fillSkus(raw.variants) };
   checkVariants(input.variants);
   await categoryUsable(db, organizationId, input.categoryId);
   try {
@@ -193,7 +257,9 @@ export async function createProduct(db: Db, actor: Actor, organizationId: string
         id: newId, slug: productSlug(input.name, newId),
         organizationId, name: input.name.trim(), description: input.description.trim(), brand: input.brand?.trim() || null,
         categoryId: input.categoryId || null, createdBy: actor.userId, ...extras(input),
+        ...(opts.submit ? { status: "pending_review" as const, submittedAt: ctx.now ?? new Date() } : {}),
       }).returning({ id: products.id });
+      if (opts.images?.length) await tx.insert(productImages).values(opts.images.map((img, i) => ({ productId: p.id, ...img, alt: "", sortOrder: i })));
       for (const v of input.variants) {
         const [row] = await tx.insert(productVariants).values({ productId: p.id, organizationId, sku: v.sku.trim(), optionLabel: v.optionLabel.trim(), costCents: v.costCents, weightGrams: v.weightGrams ?? null, ...variantPrices(v) }).returning({ id: productVariants.id });
         await tx.insert(priceHistory).values({ variantId: row.id, oldCents: null, newCents: v.costCents, changedBy: actor.userId, reason: "created" });
@@ -206,17 +272,22 @@ export async function createProduct(db: Db, actor: Actor, organizationId: string
 }
 
 /** Saves content and variants. Removed variants are deactivated (never deleted, they may have stock and history). */
-export async function updateProduct(db: Db, actor: Actor, productId: string, input: ProductInput, ctx: Ctx) {
+export async function updateProduct(db: Db, actor: Actor, productId: string, raw: ProductInput, ctx: Ctx) {
+  const input = { ...raw, variants: fillSkus(raw.variants) };
   const current = await orgOf(db, productId);
   const asStaff = needProducts(actor, current.organizationId);
   if (current.status === "archived") throw new BusinessError("Archived products can't be edited.", "archived");
   checkVariants(input.variants.filter((v) => v.active !== false));
   if ((current.categoryId ?? null) !== (input.categoryId || null)) await categoryUsable(db, current.organizationId, input.categoryId);
   const now = ctx.now ?? new Date();
-  const x = extras(input);
+  const x = extras({
+    ...input,
+    dispatchDays: input.dispatchDays === undefined ? current.dispatchDays : input.dispatchDays,
+    deliveryChargeCents: input.deliveryChargeCents === undefined ? current.deliveryChargeCents : input.deliveryChargeCents,
+  });
   const contentChanged = current.name !== input.name.trim() || current.description !== input.description.trim()
     || (current.brand ?? "") !== (input.brand?.trim() ?? "") || (current.categoryId ?? null) !== (input.categoryId || null)
-    || current.origin !== x.origin || current.warranty !== x.warranty || current.returnPolicy !== x.returnPolicy || current.dispatchDays !== x.dispatchDays;
+    || current.origin !== x.origin || current.warranty !== x.warranty || current.returnPolicy !== x.returnPolicy || current.dispatchDays !== x.dispatchDays || current.deliveryChargeCents !== x.deliveryChargeCents;
   try {
     const result = await db.transaction(async (tx) => {
       const existing = await tx.select().from(productVariants).where(eq(productVariants.productId, productId));
@@ -259,6 +330,7 @@ export async function updateProduct(db: Db, actor: Actor, productId: string, inp
       return { status, reReview: status !== current.status };
     });
     await audit(db, ctx, "product.updated", { actor: actor.userId, targetType: "product", targetId: productId, metadata: { status: result.status } });
+    if (!asStaff && result.reReview && result.status === "pending_review") await productToApprove(db, productId, true);
     return result;
   } catch (e) { if (e instanceof BusinessError) throw e; skuError(e); }
 }
@@ -268,19 +340,17 @@ export async function submitProduct(db: Db, actor: Actor, productId: string, ctx
   needOrg(actor, p.organizationId, "supplier.products.manage");
   const [org] = await db.select({ status: organizations.status }).from(organizations).where(eq(organizations.id, p.organizationId));
   if (org.status !== "approved") throw new BusinessError("Your supplier account must be approved before products can be submitted.", "supplier_not_approved");
-  const problems: string[] = [];
-  if (!p.categoryId) problems.push("choose a category");
-  if (p.description.trim().length < 20) problems.push("write a description of at least 20 characters");
   const [v] = await db.select({ n: sql<number>`count(*)::int` }).from(productVariants).where(and(eq(productVariants.productId, productId), eq(productVariants.active, true)));
-  if (!v.n) problems.push("add an active variant");
   const [img] = await db.select({ n: sql<number>`count(*)::int` }).from(productImages).where(eq(productImages.productId, productId));
-  if (img.n < MIN_IMAGES) problems.push(`add at least ${MIN_IMAGES} photos (it has ${img.n})`);
+  const problems = reviewProblems(p, img.n);
+  if (!v.n) problems.push("add an active variant");
   if (problems.length) throw new BusinessError(`Before submitting: ${problems.join(", ")}.`, "incomplete");
   const now = ctx.now ?? new Date();
   const [row] = await db.update(products).set({ status: "pending_review", submittedAt: now, reviewNote: null, updatedAt: now })
     .where(and(eq(products.id, productId), inArray(products.status, ["draft", "rejected"]))).returning({ id: products.id });
   if (!row) throw new BusinessError("This product is already submitted or approved.", "state");
   await audit(db, ctx, "product.submitted", { actor: actor.userId, targetType: "product", targetId: productId });
+  await productToApprove(db, productId);
 }
 
 export type VariantPriceInput = { variantId: string; smartCents: number | null; retailCents?: number | null; originalCents?: number | null };
@@ -326,6 +396,7 @@ export async function reviewProduct(db: Db, actor: Actor, productId: string, dec
     return priced.map((x) => ({ sku: x.v.sku, smartCents: x.smartCents, retailCents: x.retailCents, originalCents: x.originalCents }));
   });
   await audit(db, ctx, `product.${decision === "approve" ? "approved" : "rejected"}`, { actor: actor.userId, targetType: "product", targetId: productId, metadata: { note: reason, ...(set.length ? { prices: set } : {}) } });
+  await productDecided(db, productId, decision === "approve", reason);
 }
 
 /** Changes Gloma Online's prices of an approved product. Takes effect at once; placed orders keep their prices. */
@@ -427,14 +498,18 @@ export async function getProduct(db: Db, actor: Actor, productId: string) {
   return { product: p, variants, images, org, history: history.map((r) => ({ ...r.h, sku: r.sku })) };
 }
 
-/** Admin > Products: products in one status with photo, prices and free stock, and how many there are in each status. */
-export async function adminProducts(db: Db, actor: Actor, status: "pending_review" | "approved" | "rejected" = "approved") {
+/**
+ * Admin > Products: products in one status with photo, prices and free stock, and how many there are in each status.
+ * With `organizationId`, only that supplier's; "all" is every status but archived.
+ */
+export async function adminProducts(db: Db, actor: Actor, status: "pending_review" | "approved" | "rejected" | "all" = "approved", organizationId?: string) {
   need(actor, "products.review");
+  const mine = organizationId ? eq(products.organizationId, organizationId) : undefined;
   const [rows, counts] = await Promise.all([
-    db.select({ id: products.id, name: products.name, brand: products.brand, submittedAt: products.submittedAt, updatedAt: products.updatedAt, supplier: organizations.name, category: categories.name })
+    db.select({ id: products.id, name: products.name, brand: products.brand, status: products.status, submittedAt: products.submittedAt, updatedAt: products.updatedAt, supplier: organizations.name, category: categories.name })
       .from(products).innerJoin(organizations, eq(organizations.id, products.organizationId)).leftJoin(categories, eq(categories.id, products.categoryId))
-      .where(eq(products.status, status)).orderBy(status === "pending_review" ? asc(products.submittedAt) : desc(products.updatedAt), asc(products.name)).limit(500),
-    db.select({ status: products.status, n: sql<number>`count(*)::int` }).from(products).groupBy(products.status),
+      .where(and(status === "all" ? ne(products.status, "archived") : eq(products.status, status), mine)).orderBy(status === "pending_review" ? asc(products.submittedAt) : desc(products.updatedAt), asc(products.name)).limit(500),
+    db.select({ status: products.status, n: sql<number>`count(*)::int` }).from(products).where(mine).groupBy(products.status),
   ]);
   const ids = rows.map((r) => r.id);
   const [variants, images] = ids.length ? await Promise.all([

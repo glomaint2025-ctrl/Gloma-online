@@ -166,6 +166,9 @@ describe("seller sourcing and listings", () => {
     await expect(market.updateListing(db, sellerC, listing, { prices: [{ variantId: watchVariant, priceCents: LKR(2500) }] }, ctx)).rejects.toBeInstanceOf(AccessDenied);
     await expect(market.removeListing(db, sellerC, listing, ctx)).rejects.toBeInstanceOf(AccessDenied);
     await expect(market.myListings(db, sellerC, shopB)).rejects.toBeInstanceOf(AccessDenied);
+    // Staff see the same list on the reseller's admin page; another reseller does not.
+    expect(await market.shopListingsForStaff(db, adminA, shopB)).toEqual(await market.myListings(db, sellerB, shopB));
+    await expect(market.shopListingsForStaff(db, sellerC, shopB)).rejects.toBeInstanceOf(AccessDenied);
     await expect(market.addListing(db, sellerC, shopB, mug, [], ctx)).rejects.toBeInstanceOf(AccessDenied);
   });
 

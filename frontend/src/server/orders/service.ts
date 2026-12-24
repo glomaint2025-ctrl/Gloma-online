@@ -21,9 +21,11 @@ import { BusinessError, need, needOrg, type Actor } from "../auth/actor";
 import { AccessDenied, canAccessOrg, canAccessShop, staffCan } from "../auth/rbac";
 import { sha256 } from "../lib/crypto";
 import { formatLkr } from "../lib/money";
+import { notifyStaff } from "../lib/notify";
+import { appUrl, encryptionKey } from "../env";
 import { checkSellingPrice, lowestSellingPrice } from "../pricing/engine";
 import { loadSellable, marketplaceCatalogue, shopCatalogue, type Sellable, type SellableVariant } from "../marketplace/service";
-import { orderFigures } from "./figures";
+import { orderCharge, orderFigures } from "./figures";
 import { aggregate, anyDispatched, canOrder, GROUP_STEP, type Channel, type GroupAction, type GroupStatus, type OrderStatus } from "./machine";
 import type { CustomerInput, SenderInput } from "./validation";
 import { orderShipments } from "../logistics/views";
@@ -174,7 +176,8 @@ async function insertOrder(tx: Tx, o: NewOrder, now: Date): Promise<Order> {
   }
   const orgs = [...new Set(o.lines.map((l) => l.product.organizationId))];
   const figures = orderFigures(o.lines.map((l) => ({ qty: l.qty, priceCents: l.priceCents, costCents: l.variant.costCents, smartCents: l.variant.smartCents! })), {
-    seller: o.shopId !== null, parcels: orgs.length, deliveryCostCents: o.delivery.costCents, deliveryChargeCents: o.delivery.chargeCents,
+    seller: o.shopId !== null, parcels: orgs.length, deliveryCostCents: o.delivery.costCents,
+    deliveryChargeCents: orderCharge(o.lines.map((l) => l.product.deliveryChargeCents), o.delivery.chargeCents),
   });
   const total = figures.salesCents + figures.deliveryChargeCents;
   const [order] = await tx.insert(orders).values({
@@ -207,7 +210,7 @@ async function insertOrder(tx: Tx, o: NewOrder, now: Date): Promise<Order> {
  * A shopper's checkout. One order per shop (and one for Gloma Online's own catalogue), created together.
  * Sending the same idempotency key again returns the orders already created instead of new ones.
  */
-export async function placeCheckout(db: Db, input: { lines: CartLineInput[]; customer: CustomerInput; idempotencyKey: string; direct?: boolean }, secret: Buffer, ctx: Ctx) {
+export async function placeCheckout(db: Db, input: { lines: CartLineInput[]; customer: CustomerInput; idempotencyKey: string; direct?: boolean; shownDeliveryCents?: number }, secret: Buffer, ctx: Ctx) {
   const delivery = await openSettings(db);
   const key = orderAccessKey(secret, input.idempotencyKey);
   const tokenHash = sha256(key);
@@ -220,6 +223,9 @@ export async function placeCheckout(db: Db, input: { lines: CartLineInput[]; cus
   const priced = await priceLines(db, input.lines, { direct: input.direct });
   if (priced.some((l) => !l.ok)) throw new CartChanged(priced);
   const sources = [...new Set(priced.map((l) => l.shopId ?? "smarttime"))];
+  // The delivery charge must be the one the customer saw.
+  const charged = sources.reduce((s, src) => s + orderCharge(priced.filter((l) => (l.shopId ?? "smarttime") === src).map((l) => l.product!.deliveryChargeCents), delivery.chargeCents), 0);
+  if (input.shownDeliveryCents !== undefined && input.shownDeliveryCents !== charged) throw new CartChanged(priced);
   const now = ctx.now ?? new Date();
   let created: Order[];
   try {
@@ -241,8 +247,9 @@ export async function placeCheckout(db: Db, input: { lines: CartLineInput[]; cus
     throw e;
   }
   for (const o of created) {
+    await orderToApprove(db, o);
     await audit(db, ctx, "order.placed", { targetType: "order", targetId: o.id, metadata: { reference: o.reference, channel: o.channel } });
-    if (o.shopId) await notifyShop(db, o.shopId, `New order ${o.reference} to confirm`, `A customer placed order ${o.reference} (${formatLkr(o.totalCents)}, cash on delivery) in your shop.\nSmarttime checks and approves it, then it is packed and sent. Follow it in the Reseller hub: Orders.`, "order_new_seller");
+    if (o.shopId) await notifyShop(db, o.shopId, `New order ${o.reference} to confirm`, `A customer placed order ${o.reference} (${formatLkr(o.totalCents)}, cash on delivery) in your shop.\nGloma Online checks and approves it, then it is packed and sent. Follow it in the Reseller hub: Orders.`, "order_new_seller");
   }
   return { key, references: created.map((o) => o.reference), orderIds: created.map((o) => o.id) };
 }
@@ -305,6 +312,7 @@ export async function createManualOrder(db: Db, actor: Actor, shopId: string, in
     return o;
   }).catch(async (e) => { if (prepaid?.slipKey) await storage.remove(prepaid.slipKey).catch(() => {}); throw e; });
   await audit(db, ctx, "order.created_manual", { actor: actor.userId, targetType: "order", targetId: order.id, metadata: { reference: order.reference, channel: order.channel, payment: pay.method } });
+  await orderToApprove(db, order);
   return order;
 }
 
@@ -378,6 +386,7 @@ export async function createPartnerOrder(db: Db, partner: { connectionId: string
     throw e;
   }
   await audit(db, ctx, "order.placed", { targetType: "order", targetId: order.id, metadata: { reference: order.reference, channel: order.channel, connectionId: partner.connectionId, externalId: input.externalId } });
+  await orderToApprove(db, order);
   await notifyShop(db, shopId, `New order ${order.reference} from ${partner.name}`, `${partner.name} sent order ${order.reference} (${formatLkr(order.totalCents)}, cash on delivery) for your shop.\nGloma Online checks and approves it, then it is packed and sent.`, "order_new_seller");
   return { order, duplicate: false };
 }
@@ -547,7 +556,8 @@ export async function confirmOrder(db: Db, actor: Actor, orderId: string, ctx: C
   }
   await audit(db, ctx, "order.confirmed", { actor: actor.userId, targetType: "order", targetId: o.id, metadata: { sources } });
   await notifySuppliers(db, o.id);
-  if (o.shopId) await notifyShop(db, o.shopId, `Order ${o.reference} is approved`, `Gloma Online approved order ${o.reference}. It is being packed for the courier.`, "order_approved_seller");
+  if (o.shopId) await notifyShop(db, o.shopId, `Order ${o.reference} is approved`, `Gloma Online approved order ${o.reference}. It is being packed for the courier.\n\nOpen it here:\n${appUrl()}/seller/orders/${o.id}`, "order_approved_seller");
+  await orderConfirmedMail(db, o.id);
 }
 
 /** Cancels an order that hasn't left any warehouse, and gives its reserved stock back. */
@@ -689,16 +699,65 @@ export async function advanceGroup(db: Db, actor: Actor, groupId: string, action
     }
     await tx.insert(orderEvents).values({ orderId: o.id, groupId: g.id, type: `parcel_${step.to}`, fromStatus: step.from, toStatus: step.to, actorUserId: actor.userId, metadata: { parcel: g.number, ...(sent ?? {}) } });
     await syncOrder(tx, o, actor.userId, now);
-    return { ref: o.reference, shopId: o.shopId, sent };
+    return { ref: o.reference, shopId: o.shopId, order: o, sent };
   });
   await audit(db, ctx, `fulfilment.${action}`, { actor: actor.userId, targetType: "fulfilment_group", targetId: g.id, metadata: { reference: ref.ref } });
   if (ref.sent && ref.shopId) {
     await notifyShop(db, ref.shopId, `Order ${ref.ref} is on its way`, `Parcel ${g.number} of order ${ref.ref} was handed to ${ref.sent.courier}, waybill ${ref.sent.tracking}.
 The customer's order page shows the tracking.`, "order_dispatched_seller");
   }
+  if (ref.sent && ref.order.customerEmail) {
+    const link = customerLink(ref.order);
+    await queueEmail(db, {
+      to: ref.order.customerEmail, template: "order_dispatched_customer", subject: `Your order ${ref.ref} is on its way`,
+      body: `Hello ${ref.order.customerName},\n\nYour parcel is with the courier.\n\nCourier: ${ref.sent.courier}\nWaybill number: ${ref.sent.tracking}\nDelivery to: ${addressOf(ref.order)}${link ? `\n\nFollow it here:\n${link}` : ""}\n\nGloma Online`,
+    });
+  }
 }
 
 // ---------------------------------------------------------------- notifications (dev outbox until an email provider is configured)
+
+/** The customer's order page. The key isn't stored, so it is worked out again and used only if it is the right one. */
+function customerLink(o: Order) {
+  const key = orderAccessKey(encryptionKey(), o.idempotencyKey);
+  return sha256(key) === o.accessTokenHash ? `${appUrl()}/orders/${key}` : null;
+}
+const addressOf = (o: Order) => [o.address, o.city, o.postalCode, o.district].filter(Boolean).join(", ");
+
+/** Tells Gloma Online's team that a new order is waiting for approval. */
+async function orderToApprove(db: Db, o: Order) {
+  const [items, shop] = await Promise.all([
+    db.select({ name: orderItems.productName, option: orderItems.optionLabel, qty: orderItems.qty }).from(orderItems).where(eq(orderItems.orderId, o.id)),
+    o.shopId ? db.select({ name: shops.name }).from(shops).where(eq(shops.id, o.shopId)).then((r) => r[0]?.name) : null,
+  ]);
+  await notifyStaff(db, {
+    template: "order_new_staff", subject: `New order to approve: ${o.reference}`, path: `/admin/orders/${o.id}`,
+    lines: [
+      `Order ${o.reference} is waiting for your approval.`, shop && `Shop: ${shop}`, ...items.map((i) => `${i.qty} × ${i.name}${i.option ? ` (${i.option})` : ""}`),
+      `Total: ${formatLkr(o.totalCents)} (delivery ${formatLkr(o.deliveryChargeCents)})`, `Customer: ${o.customerName}, ${o.city}`,
+      o.paymentMethod === "bank_transfer" && "Paid by bank transfer: check the slip first.",
+    ],
+  });
+}
+
+/** Once an order is approved, the customer gets its delivery details, if they gave an email address. */
+async function orderConfirmedMail(db: Db, orderId: string) {
+  const [row] = await db.select({ o: orders, shop: shops.name }).from(orders).leftJoin(shops, eq(shops.id, orders.shopId)).where(eq(orders.id, orderId));
+  if (!row?.o.customerEmail) return;
+  const { o, shop } = row, link = customerLink(o), to = row.o.customerEmail;
+  const items = await db.select({ name: orderItems.productName, option: orderItems.optionLabel, qty: orderItems.qty, price: orderItems.unitPriceCents }).from(orderItems).where(eq(orderItems.orderId, o.id));
+  // An order the reseller paid for themselves: its prices are between them and Gloma Online.
+  const paid = o.paymentMethod !== "cod";
+  await queueEmail(db, {
+    to, template: "order_confirmed_customer", subject: `Your order ${o.reference} is confirmed`,
+    body: [
+      `Hello ${o.customerName},`, "", `Your order${shop ? ` from ${shop}` : ""} is confirmed. We are packing it now.`, "",
+      `Order number: ${o.reference}`, ...items.map((i) => `${i.qty} × ${i.name}${i.option ? ` (${i.option})` : ""}${paid ? "" : `: ${formatLkr(i.price * i.qty)}`}`), "",
+      ...(paid ? ["Nothing to pay on delivery."] : [`Delivery charge: ${o.deliveryChargeCents ? formatLkr(o.deliveryChargeCents) : "Free"}`, `To pay the courier in cash: ${formatLkr(o.codAmountCents)}`]), "",
+      `Delivery to: ${addressOf(o)}`, `Phone: ${o.customerPhone}`, ...(link ? ["", "Follow your order here:", link] : []), "", "Gloma Online",
+    ].join("\n"),
+  });
+}
 
 export async function notifyShop(db: Db, shopId: string, subject: string, body: string, template: string) {
   const [s] = await db.select({ email: users.email }).from(shops).innerJoin(users, eq(users.id, shops.ownerUserId)).where(eq(shops.id, shopId));
@@ -712,7 +771,7 @@ async function notifySuppliers(db: Db, orderId: string) {
     .innerJoin(users, eq(users.id, userRoles.userId))
     .where(and(eq(fulfilmentGroups.orderId, orderId), eq(fulfilmentGroups.status, "stock_reserved"), eq(fulfilmentGroups.source, "supplier")));
   for (const r of rows) {
-    await queueEmail(db, { to: r.email, subject: `New order to pack: ${r.ref}`, body: `Order ${r.ref} (parcel ${r.n}) is confirmed and its stock is reserved.\nOpen the supplier portal: Orders, to pick and pack it.`, template: "order_new_supplier" });
+    await queueEmail(db, { to: r.email, subject: `New order to pack: ${r.ref}`, body: `Order ${r.ref} (parcel ${r.n}) is confirmed and its stock is reserved.\nPick and pack it here:\n${appUrl()}/supplier/orders`, template: "order_new_supplier" });
   }
 }
 
@@ -921,7 +980,7 @@ export async function manualOrderOptions(db: Db, actor: Actor, shopId: string) {
     name: e.listing.title || e.product.name, option: v.optionLabel ?? "",
     thumb: e.product.images[0] ? `/media/products/${e.product.images[0].id}-sm.webp` : "",
     priceCents: e.prices.get(v.id)!, smartCents: v.smartCents!, lowestCents: lowestSellingPrice(v.smartCents!, v.minPriceCents), stock: v.stock,
-    parcel: parcelOf.get(e.product.organizationId)!,
+    deliveryCents: e.product.deliveryChargeCents, parcel: parcelOf.get(e.product.organizationId)!,
   })));
 }
 
