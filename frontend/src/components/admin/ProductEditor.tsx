@@ -1,15 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import SearchSelect from "@/components/ui/SearchSelect";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { ActionForm, FieldError } from "./ActionForm";
 import { OptionBuilder, OptionField } from "./OptionPicker";
 import PhotoPicker from "./PhotoPicker";
 import { createProductAction, suggestCategoryAction, updateProductAction } from "@/server/catalog/actions";
 import { Icon } from "@/components/ui/Icons";
 
-type V = { id?: string; sku: string; optionLabel: string; cost: string; weightGrams: string; recommended: string; minPrice: string; active: boolean };
-const BLANK: V = { sku: "", optionLabel: "", cost: "", weightGrams: "", recommended: "", minPrice: "", active: true };
+type V = { id?: string; sku: string; optionLabel: string; cost: string; weightGrams: string; recommended: string; minPrice: string; active: boolean; stock?: string };
+const BLANK: V = { sku: "", optionLabel: "", cost: "", weightGrams: "", recommended: "", minPrice: "", active: true, stock: "" };
 const opt = <span style={{ fontWeight: 400, color: "var(--muted)" }}>(optional)</span>;
 type Cat = { id: string; name: string; parentName?: string | null; pending?: boolean; top?: boolean };
 
@@ -30,6 +31,10 @@ export default function ProductEditor({ organizationId, product, categories, loc
   const [cat, setCat] = useState(product?.categoryId ?? "");
   const [fresh, setFresh] = useState(-1); // the row "Add another option" just made
   const [builder, setBuilder] = useState(false);
+  // Saving gives new options their ids: take them over, or saving again would add the same options twice.
+  const saved = product?.variants.map((v) => v.id).join() ?? "";
+  const known = useRef(saved);
+  useEffect(() => { if (known.current !== saved && product) { known.current = saved; setVs(product.variants); setFresh(-1); } }, [saved, product]);
   /** One row per chosen colour and size, with the prices already typed. Saved options and named ones stay. */
   const make = (labels: string[]) => {
     setVs((a) => {
@@ -84,7 +89,7 @@ export default function ProductEditor({ organizationId, product, categories, loc
         {!product && <div className="s-field"><p className="s-label">Photos</p><PhotoPicker min={3} /></div>}
         <div>
           <p className="s-label" style={{ marginBottom: ".5rem" }}>{staff ? "Options · supplier price per unit" : "Price and options"}</p>
-          <p className="s-field__hint" style={{ marginBottom: ".6rem" }}>{staff ? "Company and retail prices are set under Prices. A new option goes on sale after you approve it with its prices." : <>One product can have several options, such as colours or sizes. Give each its own price.</>}</p>
+          <p className="s-field__hint" style={{ marginBottom: ".6rem" }}>{staff ? "Company and retail prices are set under Prices. A new option goes on sale after you approve it with its prices." : <>One product can have several options, such as colours or sizes. Give each its own price{product ? "" : " and quantity"}.</>}{product && !staff && <> <span>Change how many you have in</span> <Link href="/supplier/inventory" style={{ textDecoration: "underline" }}>Inventory</Link>.</>}</p>
           <div className="p-variants">
             {vs.map((v, i) => (
               <div key={v.id ?? `n${i}`} className="p-variant" data-off={!v.active} data-fresh={i === fresh || undefined}>
@@ -92,6 +97,7 @@ export default function ProductEditor({ organizationId, product, categories, loc
                 <div className="s-field"><label htmlFor={`v-sku-${i}`}>SKU {opt}</label><input id={`v-sku-${i}`} value={v.sku} placeholder="Made for you if empty" onChange={(e) => set(i, { sku: e.target.value })} spellCheck={false} /><span className="s-field__hint">Your own code for this item.</span></div>
                 <div className="s-field"><label htmlFor={`v-opt-${i}`}>Option {vs.length === 1 && opt}</label><OptionField id={`v-opt-${i}`} value={v.optionLabel} onChange={(optionLabel) => set(i, { optionLabel })} fresh={i === fresh} /><span className="s-field__hint">Colour, size or type.</span></div>
                 <div className="s-field"><label htmlFor={`v-cost-${i}`}>{staff ? "Supplier price (Rs)" : "Your price (Rs)"}</label><input id={`v-cost-${i}`} value={v.cost} inputMode="decimal" placeholder="1250.00" onChange={(e) => set(i, { cost: e.target.value })} /><span className="s-field__hint">{staff ? "What we pay the supplier" : "What Gloma Online pays you for one."}</span></div>
+                {!staff && !v.id && <div className="s-field"><label htmlFor={`v-qty-${i}`}>Quantity</label><input id={`v-qty-${i}`} value={v.stock ?? ""} inputMode="numeric" placeholder="e.g. 25" onChange={(e) => set(i, { stock: e.target.value })} /><span className="s-field__hint">How many you have now. 0 if none yet.</span></div>}
                 <div className="s-field"><label htmlFor={`v-w-${i}`}>Weight (g) {opt}</label><input id={`v-w-${i}`} value={v.weightGrams} inputMode="numeric" onChange={(e) => set(i, { weightGrams: e.target.value })} /><span className="s-field__hint">With the packing.</span></div>
                 {!staff && <div className="s-field"><label htmlFor={`v-rrp-${i}`}>Suggested retail (Rs) {opt}</label><input id={`v-rrp-${i}`} value={v.recommended} inputMode="decimal" onChange={(e) => set(i, { recommended: e.target.value })} /><span className="s-field__hint">What a shopper should pay.</span></div>}
                 <div className="s-field"><label htmlFor={`v-min-${i}`}>Lowest selling price (Rs) {opt}</label><input id={`v-min-${i}`} value={v.minPrice} inputMode="decimal" onChange={(e) => set(i, { minPrice: e.target.value })} /><span className="s-field__hint">Resellers can&apos;t sell below this.</span></div>

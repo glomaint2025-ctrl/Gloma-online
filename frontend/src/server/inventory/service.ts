@@ -36,6 +36,14 @@ export async function saveWarehouse(db: Db, actor: Actor, organizationId: string
   }
 }
 
+/** The supplier's first active warehouse, or a new "Main store" when they have none. Null when theirs is turned off. */
+export async function supplierWarehouse(tx: Tx, organizationId: string): Promise<string | null> {
+  const [w] = await tx.select({ id: warehouses.id }).from(warehouses).where(and(eq(warehouses.organizationId, organizationId), eq(warehouses.active, true))).orderBy(asc(warehouses.createdAt)).limit(1);
+  if (w) return w.id;
+  const [made] = await tx.insert(warehouses).values({ organizationId, code: "MAIN", name: "Main store" }).onConflictDoNothing().returning({ id: warehouses.id });
+  return made?.id ?? null;
+}
+
 /** Applies one stock change inside an existing transaction. Returns the new on-hand quantity. */
 export async function applyMovement(tx: Tx, m: { variantId: string; warehouseId: string; delta: number; reason: MovementReason; note?: string | null; actorUserId: string }) {
   if (!Number.isInteger(m.delta) || m.delta === 0) throw new BusinessError("Enter a whole number other than zero.", "invalid", "delta");

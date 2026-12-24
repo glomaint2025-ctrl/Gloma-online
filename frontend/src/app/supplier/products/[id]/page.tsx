@@ -38,7 +38,7 @@ export default async function EditProduct({ params, searchParams }: { params: Pr
         actions={<Link className="p-btn p-btn--line" href="/supplier/products">All products</Link>} />
       {added === "sent" && p.status === "pending_review" && (
         <div className="s-note" role="status" style={{ marginBottom: "1rem", background: "var(--good-bg)", color: "var(--good)" }}>
-          <span><b>Product added.</b> Gloma Online has to approve it first. After that, resellers can see it and sell it. Meanwhile, <Link href="/supplier/inventory" style={{ textDecoration: "underline" }}>add its stock</Link>.</span>
+          <span><b>Product added.</b> Gloma Online has to approve it first. After that, resellers can see it and sell it. <span>If your stock changes, update it in</span> <Link href="/supplier/inventory" style={{ textDecoration: "underline" }}>Inventory</Link>.</span>
         </div>
       )}
       {added === "saved" && canSubmit && <p className="s-ok" role="status" style={{ marginBottom: "1rem" }}>Product saved. Once your supplier account is approved, press Submit for review here.</p>}

@@ -24,6 +24,7 @@ const variantSchema = z.object({
   weightGrams: z.string().trim().optional().default(""),
   recommended: z.string().trim().optional().default(""),
   minPrice: z.string().trim().optional().default(""),
+  stock: z.string().trim().max(12).optional().default(""),
   active: z.boolean().optional().default(true),
 });
 const productSchema = z.object({
@@ -68,7 +69,8 @@ function optionalLkr(raw: string, label: string, at: string) {
   return c;
 }
 
-function parseProduct(fd: FormData): svc.ProductInput {
+/** `quantities`: the supplier's own form, where every new option says how many they have. */
+function parseProduct(fd: FormData, quantities: boolean): svc.ProductInput {
   let variants: unknown;
   try { variants = JSON.parse(String(fd.get("variants") ?? "[]")); } catch { variants = []; }
   const s = (k: string) => String(fd.get(k) ?? "");
@@ -91,8 +93,10 @@ function parseProduct(fd: FormData): svc.ProductInput {
       if (!cost) throw new BusinessError(sentence(at, `enter a price above zero, e.g. 1250 or 1250.50.`), "invalid", "variants");
       const w = v.weightGrams ? Number(v.weightGrams) : null;
       if (w !== null && (!Number.isInteger(w) || w <= 0)) throw new BusinessError(sentence(at, `weight is a whole number of grams.`), "invalid", "variants");
+      const stock = quantities && !v.id ? Number(v.stock || NaN) : null;
+      if (stock !== null && (!Number.isInteger(stock) || stock < 0 || stock > 1_000_000)) throw new BusinessError(sentence(at, `enter how many you have, as a whole number. Enter 0 if you have none yet.`), "invalid", "variants");
       return {
-        id: v.id, sku: v.sku, optionLabel: v.optionLabel, costCents: cost, weightGrams: w, active: v.active,
+        stock, id: v.id, sku: v.sku, optionLabel: v.optionLabel, costCents: cost, weightGrams: w, active: v.active,
         recommendedCents: optionalLkr(v.recommended, "suggested retail price", at), minPriceCents: optionalLkr(v.minPrice, "lowest selling price", at),
       };
     }),
@@ -134,7 +138,7 @@ export async function createProductAction(_: FormState, fd: FormData): Promise<F
     if (!fd.get("categoryId")) throw new BusinessError("Choose a category.", "invalid", "categoryId");
     if (String(fd.get("description") ?? "").trim().length < 20) throw new BusinessError("Write a description of at least 20 characters.", "invalid", "description");
     if (files.length < svc.MIN_IMAGES) throw new BusinessError(`Add at least ${svc.MIN_IMAGES} photos.`, "invalid", "photos");
-    const input = parseProduct(fd);
+    const input = parseProduct(fd, true);
     const db = await getDb(), ctx = await requestCtx();
     made = await withPhotos(files, (images) => svc.addProduct(db, actor, String(fd.get("organizationId")), input, images, ctx));
   });
@@ -148,9 +152,9 @@ export async function updateProductAction(_: FormState, fd: FormData): Promise<F
   return attempt(async () => {
     const actor = await productActor();
     const id = String(fd.get("productId"));
-    const res = await svc.updateProduct(await getDb(), actor, id, parseProduct(fd), await requestCtx());
-    refresh(id);
     const staff = hasPermission(actor.grants, "products.review");
+    const res = await svc.updateProduct(await getDb(), actor, id, parseProduct(fd, !staff), await requestCtx());
+    refresh(id);
     return { done: true, error: undefined, code: !res?.reReview ? "saved" : staff ? "Saved. The product is off sale until you approve it with a company price for every option." : "re_review" };
   });
 }

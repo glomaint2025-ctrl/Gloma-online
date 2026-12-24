@@ -54,6 +54,33 @@ describe("a supplier's Add product page", () => {
     await db.update(organizations).set({ status: "approved" }).where(eq(organizations.id, org));
     await inventory.saveWarehouse(db, owner, org, { code: "MAIN", name: "Main" }, ctx);
   });
+  it("approves when the original price is the same as the retail price: that is no discount", async () => {
+    const { id } = await catalog.addProduct(db, owner, org, input("Same price shirt"), photos, ctx);
+    const v = (await catalog.getProduct(db, admin, id))!.variants[0];
+    const at = (originalCents: number) => catalog.reviewProduct(db, admin, id, "approve", null, ctx, [{ variantId: v.id, smartCents: LKR(1200), retailCents: LKR(1500), originalCents }]);
+    await expect(at(LKR(1400))).rejects.toThrow(/lower than its retail price/);
+    await at(LKR(1500));
+    const p = (await catalog.getProduct(db, admin, id))!;
+    expect(p.product.status).toBe("approved");
+    expect(p.variants[0].originalCents).toBeNull();
+    await db.delete(emailOutbox);
+  });
+  it("puts the quantity of each option into the supplier's warehouse", async () => {
+    const stockOf = async (id: string) => (await catalog.listOrgProducts(db, owner, org)).find((p) => p.id === id)!.stock;
+    const { id } = await catalog.addProduct(db, owner, org, input("Stock shirt", { variants: [
+      { sku: "", optionLabel: "Black", costCents: LKR(900), stock: 12 }, { sku: "", optionLabel: "Red", costCents: LKR(900), stock: 0 }] }), photos, ctx);
+    expect(await stockOf(id)).toBe(12);
+    // Editing: only options that are new bring stock with them.
+    const p = (await catalog.getProduct(db, owner, id))!;
+    const rows = p.variants.map((v) => ({ id: v.id, sku: v.sku, optionLabel: v.optionLabel, costCents: v.costCents, stock: 99 }));
+    await catalog.updateProduct(db, owner, id, input("Stock shirt", { variants: [...rows, { sku: "", optionLabel: "Blue", costCents: LKR(900), stock: 5 }] }), ctx);
+    expect(await stockOf(id)).toBe(17);
+    await db.update(warehouses).set({ active: false }).where(eq(warehouses.organizationId, org));
+    await expect(catalog.addProduct(db, owner, org, input("No store shirt"), photos, ctx)).resolves.toMatchObject({ sent: true });
+    await db.delete(products).where(eq(products.name, "No store shirt"));
+    await db.delete(emailOutbox);
+    await db.update(warehouses).set({ active: true }).where(eq(warehouses.organizationId, org));
+  });
   it("saves photos, makes the SKU and sends it for approval, with an email to the team", async () => {
     const { id, sent } = await catalog.addProduct(db, owner, org, input("Steel bottle", { deliveryChargeCents: LKR(600) }), photos, ctx);
     expect(sent).toBe(true);

@@ -10,7 +10,7 @@ const json = (body: unknown, status = 200) => Response.json(body, { status, head
 /** An open chat window asks here for new messages: ?product=… for the reseller's own shop, ?chat=… for staff. */
 export async function GET(req: Request) {
   const auth = await getAuth();
-  if (!auth || auth.mfaPending) return json({ error: "signin" }, 401);
+  if (!auth || auth.mfaPending || auth.user.mustChangePassword) return json({ error: "signin" }, 401);
   const q = new URL(req.url).searchParams, product = q.get("product") ?? "", chat = q.get("chat") ?? "";
   const db = await getDb(), actor = actorOf(auth);
   try {

@@ -21,7 +21,8 @@ function VariantPrices({ v, single }: { v: Variant; single: boolean }) {
   const theirs = s === null || r === null ? null : r - s;
   const warning = ours !== null && ours < 0 ? "The company price is below the supplier price."
     : theirs !== null && theirs < 0 ? "The retail price is below the company price, so resellers would lose money."
-      : o !== null && r !== null && o <= r ? "The original price should be higher than the retail price." : null;
+      : o !== null && r !== null && o < r ? "The original price is lower than the retail price. Type the old, higher price, or leave it empty."
+        : theirs === 0 ? "Resellers earn nothing at these prices. Make the retail price higher than the company price." : null;
   const pct = (part: number) => `${(part / r!) * 100}%`;
   const field = (key: string, label: string, name: string, value: string, set: (x: string) => void, hint: string, required = false) => (
     <div className="pe__field">
@@ -38,7 +39,7 @@ function VariantPrices({ v, single }: { v: Variant; single: boolean }) {
       <div className="pe__fields">
         {field("sm", "Company price", "smart", smart, setSmart, "What resellers pay", true)}
         {field("rt", "Retail price", "retail", retail, setRetail, "What shoppers pay")}
-        {field("og", "Original price", "original", original, setOriginal, "Optional, shown struck through")}
+        {field("og", "Original price", "original", original, setOriginal, "Old price before a discount. Empty if there is none.")}
       </div>
       {r !== null && r > 0 && ours !== null && theirs !== null && ours >= 0 && theirs >= 0 && (
         <div className="pe__bar" aria-hidden="true"><i style={{ width: pct(v.costCents) }} /><i style={{ width: pct(ours) }} /><i style={{ width: pct(theirs) }} /></div>

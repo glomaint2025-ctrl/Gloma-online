@@ -9,7 +9,7 @@ import type { Db } from "../db/open";
 import { organizations, platformSettings, priceHistory, productImages, products, productVariants, warehouses } from "../db/schema";
 import { audit, type Ctx } from "../auth/service";
 import { BusinessError, need, type Actor } from "../auth/actor";
-import { applyMovement } from "../inventory/service";
+import { applyMovement, supplierWarehouse } from "../inventory/service";
 import { smarttimeWarehouse } from "../warehouse/service";
 import { checkVariants, extras, fillSkus, MAX_IMAGES, productSlug, skuError, type ProductInput } from "./service";
 
@@ -56,13 +56,10 @@ export async function supplierChoices(db: Db, actor: Actor) {
     .where(and(eq(organizations.status, "approved"), own ? ne(organizations.id, own) : undefined)).orderBy(asc(organizations.name));
 }
 
-/** The supplier's first active warehouse, or a new "Main store" when they have none. */
-async function supplierWarehouse(tx: Tx, organizationId: string) {
-  const [w] = await tx.select({ id: warehouses.id }).from(warehouses).where(and(eq(warehouses.organizationId, organizationId), eq(warehouses.active, true))).orderBy(asc(warehouses.createdAt)).limit(1);
-  if (w) return w.id;
-  const [made] = await tx.insert(warehouses).values({ organizationId, code: "MAIN", name: "Main store" }).onConflictDoNothing().returning({ id: warehouses.id });
-  if (!made) throw new BusinessError("This supplier's warehouse is turned off. Put the stock in Gloma Online's warehouse, or leave it empty.", "no_warehouse", "stockAt");
-  return made.id;
+async function theirWarehouse(tx: Tx, organizationId: string) {
+  const id = await supplierWarehouse(tx, organizationId);
+  if (!id) throw new BusinessError("This supplier's warehouse is turned off. Put the stock in Gloma Online's warehouse, or leave it empty.", "no_warehouse", "stockAt");
+  return id;
 }
 
 function check(input: StaffProductInput) {
@@ -78,7 +75,7 @@ function check(input: StaffProductInput) {
     const fail = (m: string): never => { throw new BusinessError(m, "invalid", "variants"); };
     if (v.smartCents < v.costCents) fail(`The company price${of} is below the ${input.supplier === OWN_STOCK ? "buying cost" : "supplier price"}.`);
     if (v.retailCents < v.smartCents) fail(`The retail price${of} is below the company price, so resellers would lose money.`);
-    if (v.originalCents != null && v.originalCents <= v.retailCents) fail(`The original price${of} must be above the retail price (it is shown struck through).`);
+    if (v.originalCents != null && v.originalCents < v.retailCents) fail(`The original price${of} is lower than the retail price. Type the old, higher price, or leave it empty.`);
     if (!Number.isInteger(v.stock) || v.stock < 0) fail(`The stock${of} is a whole number.`);
   }
 }
@@ -109,11 +106,11 @@ export async function addProductAsStaff(db: Db, actor: Actor, input: StaffProduc
         status: "approved", submittedAt: now, reviewedAt: now, reviewedBy: actor.userId,
       });
       await tx.insert(productImages).values(input.images.map((img, i) => ({ productId: id, ...img, alt: "", sortOrder: i })));
-      const warehouseId = !hasStock ? null : atGloma ? (await smarttimeWarehouse(tx)).id : await supplierWarehouse(tx, orgId);
+      const warehouseId = !hasStock ? null : atGloma ? (await smarttimeWarehouse(tx)).id : await theirWarehouse(tx, orgId);
       for (const v of variants) {
         const [row] = await tx.insert(productVariants).values({
           productId: id, organizationId: orgId, sku: v.sku, optionLabel: v.optionLabel.trim(), costCents: v.costCents, weightGrams: v.weightGrams ?? null,
-          smartCents: v.smartCents, recommendedCents: v.retailCents, originalCents: v.originalCents ?? null,
+          smartCents: v.smartCents, recommendedCents: v.retailCents, originalCents: v.originalCents === v.retailCents ? null : v.originalCents ?? null, // the same price twice means no discount
         }).returning({ id: productVariants.id });
         await tx.insert(priceHistory).values({ variantId: row.id, oldCents: null, newCents: v.costCents, changedBy: actor.userId, reason: "created" });
         if (warehouseId && v.stock > 0) await applyMovement(tx, { variantId: row.id, warehouseId, delta: v.stock, reason: "opening", note: "Added with the product by Gloma Online", actorUserId: actor.userId });

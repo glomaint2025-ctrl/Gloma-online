@@ -14,7 +14,8 @@ export type AdminNavItem = {
 const NAV_ITEMS: readonly (AdminNavItem & { permission: Permission; roles?: readonly Role[] })[] = [
   { href: "/admin", label: "Overview", icon: "dash", permission: "admin.access" },
   { href: "/admin/alerts", label: "Alerts", icon: "badge", permission: "orders.support" },
-  { href: "/admin/help", label: "Help messages", icon: "help", permission: "orders.support" },
+  { group: "Messages", href: "/admin/chats", label: "Reseller messages", icon: "chat", permission: "orders.support" },
+  { group: "Messages", href: "/admin/help", label: "Help messages", icon: "help", permission: "orders.support" },
   { group: "Catalogue", href: "/admin/products", label: "Products", icon: "box", permission: "products.review" },
   { group: "Catalogue", href: "/admin/catalogue", label: "Catalogue", icon: "grid", permission: "products.review" },
   { group: "Catalogue", href: "/admin/categories", label: "Categories", icon: "tag", permission: "categories.manage" },
@@ -41,7 +42,7 @@ export function adminDashboardFor(grants: readonly Grant[]): AdminDashboard {
 
 export function adminNavigationFor(
   grants: readonly Grant[],
-  counts: { alerts: number; toApprove: number; help?: number },
+  counts: { alerts: number; toApprove: number; help?: number; chats?: number },
 ): AdminNavItem[] {
   return NAV_ITEMS
     .filter(({ permission, roles }) =>
@@ -49,6 +50,7 @@ export function adminNavigationFor(
     .map(({ permission: _permission, ...item }) => ({
       ...item,
       ...(item.href === "/admin/alerts" ? { count: counts.alerts } : {}),
+      ...(item.href === "/admin/chats" ? { count: counts.chats ?? 0 } : {}),
       ...(item.href === "/admin/help" ? { count: counts.help ?? 0 } : {}),
       ...(item.href === "/admin/orders" ? { count: counts.toApprove } : {}),
     }));

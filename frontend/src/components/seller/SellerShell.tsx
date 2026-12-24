@@ -3,15 +3,16 @@
 import { createContext, useContext } from "react";
 import TopShell from "@/components/ui/TopShell";
 
-export type SellerAccount = { name: string; email: string; shop: { name: string; handle: string; status: string; logo?: string | null; color?: string | null } | null; toConfirm: number };
+export type SellerAccount = { name: string; email: string; shop: { name: string; handle: string; status: string; logo?: string | null; color?: string | null } | null; toConfirm: number; unread: number };
 
-const nav = (toConfirm: number) => [
+const nav = (toConfirm: number, unread: number) => [
   { href: "/seller", label: "Overview", icon: "dash" },
-  { href: "/seller/orders", label: "Orders", icon: "truck", count: toConfirm },
+  { href: "/seller/orders", label: "Orders", icon: "truck", count: toConfirm, countLabel: `${toConfirm} awaiting approval` },
   { href: "/shop", label: "Find products", icon: "search" },
   { href: "/seller/products", label: "My products", icon: "box" },
+  { href: "/seller/messages", label: "Messages", icon: "chat", count: unread, countLabel: `${unread} new` },
   { href: "/seller/payouts", label: "Payouts", icon: "wallet" },
-  { href: "/seller/shop", label: "My shop", icon: "store" },
+  { href: "/seller/shop", label: "My shop", icon: "store", group: "More" },
   { href: "/seller/ai", label: "AI Studio", icon: "sparkle", group: "More" },
   { href: "/seller/details", label: "My details", icon: "user", group: "More" },
 ];
@@ -21,7 +22,7 @@ const AccountCtx = createContext<SellerAccount | null>(null);
 export const useSellerAccount = () => useContext(AccountCtx);
 
 export default function SellerShell({ account, children }: { account: SellerAccount; children: React.ReactNode }) {
-  const NAV = nav(account.toConfirm).map((n) => ({ ...n, countLabel: n.count ? `${n.count} awaiting approval` : undefined }));
+  const NAV = nav(account.toConfirm, account.unread);
   return (
     <AccountCtx.Provider value={account}>
       <div className="rh">

@@ -10,7 +10,7 @@ import { signOutAction } from "@/server/auth/actions";
 
 export type TopNavItem = { href: string; label: string; icon: string; count?: number; countLabel?: string; group?: string };
 
-const GROUP_ICON: Record<string, string> = { Catalogue: "box", People: "user", Orders: "receipt", More: "grid" };
+const GROUP_ICON: Record<string, string> = { Catalogue: "box", People: "user", Orders: "receipt", Messages: "chat", More: "grid" };
 
 /**
  * The reseller hub and supplier portal: a floating bar across the top, like the home page, instead of a side menu.

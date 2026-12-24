@@ -12,6 +12,7 @@ import { categories, inventoryBalances, organizations, priceHistory, productImag
 import { appUrl } from "../env";
 import { notifyStaff } from "../lib/notify";
 import { audit, queueEmail, type Ctx } from "../auth/service";
+import { applyMovement, supplierWarehouse } from "../inventory/service";
 import { BusinessError, need, needOrg, type Actor } from "../auth/actor";
 import { AccessDenied, canAccessOrg, hasPermission, staffCan } from "../auth/rbac";
 
@@ -130,6 +131,8 @@ export async function reviewCategory(db: Db, actor: Actor, id: string, decision:
 export type VariantInput = {
   id?: string; sku: string; optionLabel: string; costCents: number; weightGrams?: number | null; active?: boolean;
   recommendedCents?: number | null; minPriceCents?: number | null;
+  /** How many the supplier has, for a new option. Later changes are made in Inventory. */
+  stock?: number | null;
 };
 export type Origin = "imported" | "local" | "branded";
 export type ProductInput = {
@@ -215,6 +218,16 @@ async function productDecided(db: Db, productId: string, approved: boolean, note
   });
 }
 
+/** Puts the quantities typed for new options into the supplier's warehouse. */
+async function openingStock(tx: Tx, actor: Actor, organizationId: string, items: { variantId: string; stock?: number | null }[]) {
+  const some = items.filter((x) => x.stock);
+  if (!some.length) return;
+  needOrg(actor, organizationId, "supplier.inventory.manage");
+  const warehouseId = await supplierWarehouse(tx, organizationId);
+  if (!warehouseId) throw new BusinessError("Your warehouse is turned off. Turn it on in Inventory, or enter 0 as the quantity.", "no_warehouse", "variants");
+  for (const x of some) await applyMovement(tx, { variantId: x.variantId, warehouseId, delta: x.stock!, reason: "opening", note: "Added with the product", actorUserId: actor.userId });
+}
+
 /** What a product needs before Gloma Online can review it. */
 function reviewProblems(p: { categoryId?: string | null; description: string }, images: number) {
   const problems: string[] = [];
@@ -260,10 +273,13 @@ export async function createProduct(db: Db, actor: Actor, organizationId: string
         ...(opts.submit ? { status: "pending_review" as const, submittedAt: ctx.now ?? new Date() } : {}),
       }).returning({ id: products.id });
       if (opts.images?.length) await tx.insert(productImages).values(opts.images.map((img, i) => ({ productId: p.id, ...img, alt: "", sortOrder: i })));
+      const opening: { variantId: string; stock?: number | null }[] = [];
       for (const v of input.variants) {
         const [row] = await tx.insert(productVariants).values({ productId: p.id, organizationId, sku: v.sku.trim(), optionLabel: v.optionLabel.trim(), costCents: v.costCents, weightGrams: v.weightGrams ?? null, ...variantPrices(v) }).returning({ id: productVariants.id });
         await tx.insert(priceHistory).values({ variantId: row.id, oldCents: null, newCents: v.costCents, changedBy: actor.userId, reason: "created" });
+        opening.push({ variantId: row.id, stock: v.stock });
       }
+      await openingStock(tx, actor, organizationId, opening);
       return p.id;
     });
     await audit(db, ctx, "product.created", { actor: actor.userId, targetType: "product", targetId: id, metadata: { organizationId } });
@@ -303,6 +319,7 @@ export async function updateProduct(db: Db, actor: Actor, productId: string, raw
           if (v.active ?? true) unpriced = true;
           const [row] = await tx.insert(productVariants).values({ productId, organizationId: current.organizationId, sku: v.sku.trim(), optionLabel: v.optionLabel.trim(), costCents: v.costCents, weightGrams: v.weightGrams ?? null, active: v.active ?? true, ...variantPrices(v) }).returning({ id: productVariants.id });
           await tx.insert(priceHistory).values({ variantId: row.id, oldCents: null, newCents: v.costCents, changedBy: actor.userId, reason: "created" });
+          await openingStock(tx, actor, current.organizationId, [{ variantId: row.id, stock: v.stock }]);
           keep.add(row.id);
           continue;
         }
@@ -368,8 +385,9 @@ async function checkPrices(db: Db | Tx, productId: string, prices: VariantPriceI
     if (x.retailCents != null && x.retailCents < x.smartCents) throw new BusinessError(`The retail price for ${name} is below its company price.`, "invalid", "prices");
     if (x.retailCents != null && v.minPriceCents != null && x.retailCents < v.minPriceCents) throw new BusinessError(`The retail price for ${name} is below the supplier's lowest allowed price.`, "invalid", "prices");
     const retailCents = x.retailCents === undefined ? v.recommendedCents : x.retailCents;
-    const originalCents = x.originalCents === undefined ? v.originalCents : x.originalCents;
-    if (originalCents != null && (retailCents == null || originalCents <= retailCents)) throw new BusinessError(`The original price for ${name} must be above its retail price (it is shown struck through).`, "invalid", "prices");
+    const was = x.originalCents === undefined ? v.originalCents : x.originalCents;
+    const originalCents = was === retailCents ? null : was; // the same price twice means no discount
+    if (originalCents != null && (retailCents == null || originalCents <= retailCents)) throw new BusinessError(`The original price for ${name} is lower than its retail price. Type the old, higher price, or leave it empty.`, "invalid", "prices");
     return { v, smartCents: x.smartCents, retailCents, originalCents };
   });
 }

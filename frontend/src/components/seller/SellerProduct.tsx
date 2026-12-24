@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import ListingDialog, { type DialogProduct } from "./ListingDialog";
 import ShareTiles from "./ShareTiles";
+import { AskGloma } from "@/components/chat/AskGloma";
 import { ProductImg } from "@/components/store/ProductCard";
 import ProductReviews from "@/components/store/ProductReviews";
 import { Icon } from "@/components/ui/Icons";
@@ -67,6 +68,7 @@ export default function SellerProduct({ p, related, reviews, reseller, shop, sel
                 {p.variants.map((x) => <button key={x.id} type="button" aria-pressed={x.id === v.id} onClick={() => setVid(x.id)}>{x.label}{x.stock <= 0 && <small>sold out</small>}</button>)}
               </div>
             )}
+            {shop && <AskGloma product={{ id: p.id, name: p.name, photo: p.images[0] ? `${p.images[0].base}-sm.webp` : null }} />}
           </section>
           <section className="rh-pd__earn" aria-label="Your earnings">
             {cost && earn !== null ? (

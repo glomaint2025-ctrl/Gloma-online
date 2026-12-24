@@ -150,7 +150,7 @@ export default function AddProductForm({ suppliers, categories, canStock, canAdd
                   {money(r, "cost", costLabel, own ? "What we paid for one" : "What we pay the supplier")}
                   {money(r, "company", "Company price", "What resellers pay")}
                   {money(r, "retail", "Retail price", "What shoppers pay")}
-                  {money(r, "original", <>Original price {opt}</>, "Shown struck through")}
+                  {money(r, "original", <>Original price {opt}</>, "Old price before a discount. Empty if there is none.")}
                 </div>
                 <dl className="pe__split">
                   <div><dt>{costLabel}</dt><dd className="mono">{c === null ? "—" : lkr(c)}</dd></div>

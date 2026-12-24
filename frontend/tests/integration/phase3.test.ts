@@ -115,7 +115,9 @@ describe("company prices set when approving", () => {
     const set = (retailCents: number | null, originalCents: number | null) =>
       catalog.setProductPrices(db, adminA, mug, [{ variantId: v.id, smartCents: v.smartCents, retailCents, originalCents }], ctx);
     await expect(set(null, LKR(900))).rejects.toMatchObject({ code: "invalid" }); // nothing to strike through against
-    await expect(set(LKR(900), LKR(900))).rejects.toMatchObject({ code: "invalid" });
+    await expect(set(LKR(900), LKR(800))).rejects.toMatchObject({ code: "invalid" });
+    await set(LKR(900), LKR(900)); // the same price twice: no discount, nothing struck through
+    expect((await market.loadSellable(db, { productIds: [mug] }))[0].variants[0].originalCents).toBeNull();
     await set(LKR(900), LKR(1200));
     expect((await market.loadSellable(db, { productIds: [mug] }))[0].variants[0].originalCents).toBe(LKR(1200));
     await set(v.recommendedCents, null);
