@@ -3,6 +3,7 @@ import { IBM_Plex_Mono, Noto_Sans_Sinhala, Noto_Sans_Tamil, Poppins } from "next
 import LangProvider from "@/i18n/LangProvider";
 import { requestLang } from "@/i18n/request";
 import { site } from "@/config/site";
+import KeyboardFit from "@/components/ui/KeyboardFit";
 import "@/styles/globals.css";
 
 const poppins = Poppins({ subsets: ["latin"], weight: ["300", "400", "500", "600", "700"], display: "swap", variable: "--font-sans" });
@@ -49,6 +50,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <a href="#main" className="skip">Skip to content</a>
         <LangProvider lang={lang}>{children}</LangProvider>
+        <KeyboardFit />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(orgLd) }} />
       </body>
     </html>

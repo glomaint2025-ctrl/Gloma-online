@@ -461,3 +461,19 @@ html:not([lang="en"]) .aa__copy h2 { font-size: clamp(1.35rem, 2.5vw, 2.3rem); }
   html[lang="ta"] .nav__lang { margin-left: auto; }
 }
 @media (max-width: 560px) { html[lang="ta"] .mo-price { width: 100%; } }
+
+/* Touch screens: iPhones zoom the whole page in when a box with text under 16px is tapped. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]), select, textarea { font-size: 16px !important; }
+}
+
+/* Phone keyboard (components/ui/KeyboardFit): what is open must fit in the part of the screen still visible. */
+html[data-kb] body { padding-bottom: var(--kb); }
+html[data-kb] :is(.srch__list, .sg__list, .sp ul, .mo-pop ul) { max-height: min(300px, calc(var(--vvh) - 150px)); }
+html[data-kb] :is(.tn, .s-head):not(:focus-within) { position: relative; }
+html[data-kb] :is(.src-bar, .ol-bar) { top: 8px; }
+html[data-kb] .wa { display: none; }
+@media (max-width: 700px) {
+  html[data-kb] .cw { top: var(--vvt); bottom: auto; height: var(--vvh); border-radius: 0; }
+  html[data-kb] .cw .ct { padding-bottom: .7rem; }
+}
