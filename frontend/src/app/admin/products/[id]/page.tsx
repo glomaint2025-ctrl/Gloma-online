@@ -35,22 +35,25 @@ export default async function ReviewProduct({ params, searchParams }: { params: 
   const priced = active.map(({ id, sku, optionLabel, costCents, recommendedCents, minPriceCents, smartCents, originalCents }) => ({ id, sku, optionLabel, costCents, recommendedCents, minPriceCents, smartCents, originalCents }));
   return (
     <>
-      <PageHead kicker="Products" title={p.name} lead={<><Status value={p.status} /> · {org.name} <Status value={org.status} /></>}
+      <PageHead kicker="Products" title={p.name} lead={<><Status value={p.status} /> · {org.name}{org.status !== "approved" && <> · <span>Supplier</span> <Status value={org.status} /></>}</>}
         actions={<><Link className="p-btn p-btn--line" href="/admin/catalogue">Catalogue</Link><Link className="p-btn p-btn--line" href="/admin/products">All products</Link></>} />
       {added && p.status === "approved" && <p className="s-ok" role="status" style={{ marginBottom: "1rem" }}>Product added. It is on sale to resellers now. <Link href="/admin/products/new" style={{ textDecoration: "underline" }}>Add another</Link></p>}
+      {p.status === "pending_review" && (
+        <div className="rv-wait" role="note"><p><b>Not approved yet.</b> <span>Resellers can&apos;t see this product until you check it and press Approve.</span></p><a className="p-btn p-btn--sm" href="#decision">Go to the decision</a></div>
+      )}
       <section className="p-card" aria-labelledby="pv-h" style={{ marginBottom: "1.2rem" }}>
         <h2 id="pv-h">Preview on Gloma Online</h2>
         <ProductPreview p={p} category={cat?.name ?? null} images={images} variants={variants} />
       </section>
       <div className="p-grid">
         <div>
-          <section className="p-card"><h2>Decision</h2>
+          <section className="p-card" id="decision" style={{ scrollMarginTop: "7rem" }}><h2>Decision</h2>
             {p.deliveryChargeCents !== null && ship.costCents !== null && p.deliveryChargeCents < ship.costCents && (
               <p className="pe__warn" role="status" style={{ marginBottom: ".8rem" }}>{`The delivery charge (${formatLkr(p.deliveryChargeCents)}) is less than the courier cost (${formatLkr(ship.costCents)}). The reseller's earnings pay the difference on each order.`}</p>
             )}
             {p.status !== "pending_review" ? <p style={{ fontSize: ".9rem" }}>Not waiting for review.{p.reviewedAt && <> Last decision {fmtDateTime(p.reviewedAt)}.</>}{p.reviewNote && <><br />Note: {p.reviewNote}</>}</p> : (
               <>
-                <ActionForm action={reviewProductAction} success="Approved and listed.">
+                <ActionForm action={reviewProductAction} success="Approved and listed." confirmText="Approve this product with these prices? Resellers can see it and sell it straight away.">
                   <input type="hidden" name="productId" value={p.id} /><input type="hidden" name="decision" value="approve" />
                   <PriceEditor variants={priced} />
                   <FieldError name="prices" />

@@ -200,7 +200,7 @@ async function productToApprove(db: Db, productId: string, changed = false) {
   const [p] = await db.select({ name: products.name, supplier: organizations.name }).from(products).innerJoin(organizations, eq(organizations.id, products.organizationId)).where(eq(products.id, productId));
   await notifyStaff(db, {
     template: "product_new_staff", subject: `${changed ? "Changed" : "New"} product to approve: ${p.name}`, path: `/admin/products/${productId}`,
-    lines: [changed ? `${p.supplier} changed “${p.name}”. It is off sale until you approve it again.` : `${p.supplier} added “${p.name}”. Check it, set its prices and approve it.`],
+    lines: [changed ? `${p.supplier} changed “${p.name}”. It is off sale until you check it and approve it again.` : `${p.supplier} added “${p.name}”. It is not on sale yet. Check it first, then approve it or send it back.`],
   });
 }
 
@@ -480,8 +480,9 @@ export async function listOrgProducts(db: Db, actor: Actor, organizationId: stri
     variants: sql<number>`(select count(*)::int from ${productVariants} v where v.product_id = "products"."id" and v.active)`,
     minCost: sql<number | null>`(select min(v.cost_cents)::bigint from ${productVariants} v where v.product_id = "products"."id" and v.active)`,
     cover: sql<string | null>`(select i.id from ${productImages} i where i.product_id = "products"."id" order by i.sort_order limit 1)`,
+    stock: sql<number>`(select coalesce(sum(b.on_hand - b.reserved), 0)::int from ${inventoryBalances} b join ${warehouses} w on w.id = b.warehouse_id and w.active join ${productVariants} v on v.id = b.variant_id and v.active where v.product_id = "products"."id")`,
   }).from(products).where(and(eq(products.organizationId, organizationId), ne(products.status, "archived"))).orderBy(desc(products.updatedAt));
-  return rows.map((r) => ({ ...r.p, variantCount: r.variants, minCost: r.minCost === null ? null : Number(r.minCost), coverImageId: r.cover }));
+  return rows.map((r) => ({ ...r.p, variantCount: r.variants, minCost: r.minCost === null ? null : Number(r.minCost), coverImageId: r.cover, stock: Math.max(0, r.stock) }));
 }
 
 export async function getProduct(db: Db, actor: Actor, productId: string) {

@@ -7,12 +7,12 @@ type D = { key: string; label: string; tone?: "bad"; reason?: boolean; confirm?:
 
 export const SUPPLIER_DECISIONS: Record<string, D[]> = {
   pending_verification: [{ key: "approve", label: "Approve (no documents yet)", confirm: "Approve this supplier before they upload documents?" }],
-  under_review: [{ key: "approve", label: "Approve supplier" }, { key: "reject", label: "Ask for changes", tone: "bad", reason: true }],
+  under_review: [{ key: "approve", label: "Approve supplier", confirm: "Approve this supplier? They can sign in and add products straight away." }, { key: "reject", label: "Ask for changes", tone: "bad", reason: true }],
   approved: [{ key: "suspend", label: "Suspend", tone: "bad", reason: true }],
   suspended: [{ key: "reinstate", label: "Reinstate" }],
 };
 const SHOP_DECISIONS: Record<string, D[]> = {
-  pending_approval: [{ key: "approve", label: "Approve shop" }, { key: "suspend", label: "Suspend", tone: "bad", reason: true }],
+  pending_approval: [{ key: "approve", label: "Approve shop", confirm: "Approve this shop? The reseller can sign in and sell straight away." }, { key: "suspend", label: "Suspend", tone: "bad", reason: true }],
   approved: [{ key: "suspend", label: "Suspend", tone: "bad", reason: true }],
   suspended: [{ key: "reinstate", label: "Reinstate" }],
 };

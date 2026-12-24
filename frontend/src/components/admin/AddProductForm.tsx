@@ -5,6 +5,7 @@ import { Icon } from "@/components/ui/Icons";
 import { quickAddCategoryAction, staffAddProductAction } from "@/server/catalog/actions";
 import { ActionForm, FieldError } from "./ActionForm";
 import { lkr } from "./money";
+import { OptionBuilder, swatch } from "./OptionPicker";
 import PhotoPicker from "./PhotoPicker";
 import SupplierPicker from "./SupplierPicker";
 import SearchSelect from "@/components/ui/SearchSelect";
@@ -19,72 +20,6 @@ const cents = (s: string) => {
   const t = s.replace(/[,\s]/g, "");
   return /^\d+(\.\d{1,2})?$/.test(t) ? Math.round(Number(t) * 100) : null;
 };
-
-/** Common colours with a swatch; anything else can be typed. */
-const COLOURS: [string, string][] = [["Black", "#111"], ["White", "#fff"], ["Grey", "#9aa0a6"], ["Silver", "#c9ccd1"], ["Red", "#d93025"], ["Maroon", "#7b1e2b"], ["Pink", "#f48fb1"], ["Orange", "#f28c28"],
-  ["Yellow", "#f6c945"], ["Gold", "#d4a53a"], ["Green", "#2e9d5b"], ["Olive", "#7b8a3a"], ["Blue", "#2a6fdb"], ["Navy", "#14285a"], ["Sky blue", "#7cc4f2"], ["Purple", "#7e57c2"], ["Brown", "#7a5230"], ["Beige", "#e4d5b7"]];
-const SIZES = ["XS", "S", "M", "L", "XL", "XXL", "Free size"];
-export const swatch = (label: string) => {
-  const first = label.split("/")[0].trim().toLowerCase();
-  return COLOURS.find(([n]) => n.toLowerCase() === first)?.[1] ?? null;
-};
-
-/** Pick colours and sizes as chips; "Make options" turns them into one price row each (colour × size). */
-function OptionBuilder({ onMake }: { onMake: (labels: string[]) => void }) {
-  const [cols, setCols] = useState<string[]>([]);
-  const [sizes, setSizes] = useState<string[]>([]);
-  const [typed, setTyped] = useState({ c: "", s: "" });
-  const flip = (list: string[], set: (v: string[]) => void, v: string) => set(list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
-  const addTyped = (k: "c" | "s") => {
-    const v = typed[k].trim().replace(/\s+/g, " ").slice(0, 30);
-    if (!v) return;
-    if (k === "c" && !cols.some((x) => x.toLowerCase() === v.toLowerCase())) setCols([...cols, v]);
-    if (k === "s" && !sizes.some((x) => x.toLowerCase() === v.toLowerCase())) setSizes([...sizes, v]);
-    setTyped({ ...typed, [k]: "" });
-  };
-  const labels = cols.length && sizes.length ? cols.flatMap((c) => sizes.map((z) => `${c} / ${z}`)) : [...cols, ...sizes];
-  const custom = (list: string[], preset: string[]) => list.filter((x) => !preset.includes(x));
-  return (
-    <div className="ob">
-      <div className="ob__grp">
-        <p className="ob__t">Colours <span className="ap-opt">(tap to choose)</span></p>
-        <div className="ob__chips">
-          {COLOURS.map(([n, hex]) => (
-            <button key={n} type="button" className="ob__chip" aria-pressed={cols.includes(n)} onClick={() => flip(cols, setCols, n)}>
-              <i style={{ background: hex }} aria-hidden="true" />{n}
-            </button>
-          ))}
-          {custom(cols, COLOURS.map(([n]) => n)).map((n) => (
-            <button key={n} type="button" className="ob__chip" aria-pressed="true" onClick={() => flip(cols, setCols, n)}><i className="ob__any" aria-hidden="true" />{n} ×</button>
-          ))}
-        </div>
-        <div className="ob__add">
-          <input aria-label="Another colour" placeholder="Another colour, e.g. Rose gold" value={typed.c} maxLength={30} onChange={(e) => setTyped({ ...typed, c: e.target.value })}
-            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addTyped("c"); } }} />
-          <button type="button" className="p-btn p-btn--line p-btn--sm" onClick={() => addTyped("c")}>Add</button>
-        </div>
-      </div>
-      <div className="ob__grp">
-        <p className="ob__t">Sizes <span className="ap-opt">(optional)</span></p>
-        <div className="ob__chips">
-          {SIZES.map((n) => <button key={n} type="button" className="ob__chip" aria-pressed={sizes.includes(n)} onClick={() => flip(sizes, setSizes, n)}>{n}</button>)}
-          {custom(sizes, SIZES).map((n) => <button key={n} type="button" className="ob__chip" aria-pressed="true" onClick={() => flip(sizes, setSizes, n)}>{n} ×</button>)}
-        </div>
-        <div className="ob__add">
-          <input aria-label="Another size" placeholder="Another size, e.g. 42 or 500 ml" value={typed.s} maxLength={30} onChange={(e) => setTyped({ ...typed, s: e.target.value })}
-            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addTyped("s"); } }} />
-          <button type="button" className="p-btn p-btn--line p-btn--sm" onClick={() => addTyped("s")}>Add</button>
-        </div>
-      </div>
-      <div className="ob__go">
-        <button type="button" className="p-btn p-btn--sm" disabled={labels.length < 1 || labels.length > 100} onClick={() => onMake(labels)}>
-          Make {labels.length || ""} option{labels.length === 1 ? "" : "s"}
-        </button>
-        <span>{labels.length > 100 ? "Up to 100 options." : labels.length ? labels.slice(0, 4).join(", ") + (labels.length > 4 ? ` and ${labels.length - 4} more` : "") : "Choose colours, sizes or both. The prices you typed are copied to each; change any of them after."}</span>
-      </div>
-    </div>
-  );
-}
 
 /** Staff add a live category without leaving the product form. */
 function NewCategory({ mains, onAdded }: { mains: Category[]; onAdded: (c: Category) => void }) {

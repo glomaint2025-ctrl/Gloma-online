@@ -3,6 +3,7 @@
 import SearchSelect from "@/components/ui/SearchSelect";
 import { useState, useTransition } from "react";
 import { ActionForm, FieldError } from "./ActionForm";
+import { OptionBuilder, OptionField } from "./OptionPicker";
 import PhotoPicker from "./PhotoPicker";
 import { createProductAction, suggestCategoryAction, updateProductAction } from "@/server/catalog/actions";
 import { Icon } from "@/components/ui/Icons";
@@ -27,6 +28,19 @@ export default function ProductEditor({ organizationId, product, categories, loc
   const [vs, setVs] = useState<V[]>(product?.variants.length ? product.variants : [BLANK]);
   const [cats, setCats] = useState(categories);
   const [cat, setCat] = useState(product?.categoryId ?? "");
+  const [fresh, setFresh] = useState(-1); // the row "Add another option" just made
+  const [builder, setBuilder] = useState(false);
+  /** One row per chosen colour and size, with the prices already typed. Saved options and named ones stay. */
+  const make = (labels: string[]) => {
+    setVs((a) => {
+      const kept = a.filter((v) => v.id || v.optionLabel.trim());
+      const has = new Set(kept.map((v) => v.optionLabel.trim().toLowerCase()));
+      const { cost, weightGrams, recommended, minPrice } = a[0];
+      return [...kept, ...labels.filter((l) => !has.has(l.toLowerCase())).map((optionLabel) => ({ ...BLANK, optionLabel, cost, weightGrams, recommended, minPrice }))].slice(0, 100);
+    });
+    setFresh(-1);
+    setBuilder(false);
+  };
   const set = (i: number, patch: Partial<V>) => setVs((a) => a.map((v, j) => (j === i ? { ...v, ...patch } : v)));
   return (
     <ActionForm action={product ? updateProductAction : createProductAction} success="Saved.">
@@ -73,9 +87,10 @@ export default function ProductEditor({ organizationId, product, categories, loc
           <p className="s-field__hint" style={{ marginBottom: ".6rem" }}>{staff ? "Company and retail prices are set under Prices. A new option goes on sale after you approve it with its prices." : <>One product can have several options, such as colours or sizes. Give each its own price.</>}</p>
           <div className="p-variants">
             {vs.map((v, i) => (
-              <div key={v.id ?? `n${i}`} className="p-variant" data-off={!v.active}>
+              <div key={v.id ?? `n${i}`} className="p-variant" data-off={!v.active} data-fresh={i === fresh || undefined}>
+                {vs.length > 1 && <p className="p-variant__t">{v.optionLabel.trim() || `Option ${i + 1}`}</p>}
                 <div className="s-field"><label htmlFor={`v-sku-${i}`}>SKU {opt}</label><input id={`v-sku-${i}`} value={v.sku} placeholder="Made for you if empty" onChange={(e) => set(i, { sku: e.target.value })} spellCheck={false} /><span className="s-field__hint">Your own code for this item.</span></div>
-                <div className="s-field"><label htmlFor={`v-opt-${i}`}>Option {vs.length === 1 && opt}</label><input id={`v-opt-${i}`} value={v.optionLabel} placeholder="e.g. Black / Large" onChange={(e) => set(i, { optionLabel: e.target.value })} /><span className="s-field__hint">Colour, size or type.</span></div>
+                <div className="s-field"><label htmlFor={`v-opt-${i}`}>Option {vs.length === 1 && opt}</label><OptionField id={`v-opt-${i}`} value={v.optionLabel} onChange={(optionLabel) => set(i, { optionLabel })} fresh={i === fresh} /><span className="s-field__hint">Colour, size or type.</span></div>
                 <div className="s-field"><label htmlFor={`v-cost-${i}`}>{staff ? "Supplier price (Rs)" : "Your price (Rs)"}</label><input id={`v-cost-${i}`} value={v.cost} inputMode="decimal" placeholder="1250.00" onChange={(e) => set(i, { cost: e.target.value })} /><span className="s-field__hint">{staff ? "What we pay the supplier" : "What Gloma Online pays you for one."}</span></div>
                 <div className="s-field"><label htmlFor={`v-w-${i}`}>Weight (g) {opt}</label><input id={`v-w-${i}`} value={v.weightGrams} inputMode="numeric" onChange={(e) => set(i, { weightGrams: e.target.value })} /><span className="s-field__hint">With the packing.</span></div>
                 {!staff && <div className="s-field"><label htmlFor={`v-rrp-${i}`}>Suggested retail (Rs) {opt}</label><input id={`v-rrp-${i}`} value={v.recommended} inputMode="decimal" onChange={(e) => set(i, { recommended: e.target.value })} /><span className="s-field__hint">What a shopper should pay.</span></div>}
@@ -83,13 +98,21 @@ export default function ProductEditor({ organizationId, product, categories, loc
                 {(v.id || vs.length > 1) && <div>
                   {v.id
                     ? <button type="button" className="p-btn p-btn--line p-btn--sm" onClick={() => set(i, { active: !v.active })}>{v.active ? "Turn off" : "Turn on"}</button>
-                    : <button type="button" className="p-btn p-btn--line p-btn--sm" onClick={() => setVs((a) => a.filter((_, j) => j !== i))}>Remove</button>}
+                    : <button type="button" className="p-btn p-btn--line p-btn--sm" onClick={() => { setFresh(-1); setVs((a) => a.filter((_, j) => j !== i)); }}>Remove</button>}
                 </div>}
               </div>
             ))}
           </div>
           <div><FieldError name="variants" /></div>
-          <button type="button" className="p-btn p-btn--line p-btn--sm" style={{ marginTop: ".6rem" }} onClick={() => setVs((a) => [...a, BLANK])} disabled={vs.length >= 100}>+ Add another option</button>
+          {builder && <OptionBuilder onMake={make} />}
+          <div className="ap-addrow" style={{ marginTop: ".6rem" }}>
+          {!builder && <button type="button" className="p-btn p-btn--sm" onClick={() => setBuilder(true)}>Add many colours and sizes</button>}
+          <button type="button" className="p-btn p-btn--line p-btn--sm" onClick={() => {
+            const { cost, weightGrams, recommended, minPrice } = vs[vs.length - 1];
+            setFresh(vs.length);
+            setVs([...vs, { ...BLANK, cost, weightGrams, recommended, minPrice }]); // same prices to start with
+          }} disabled={vs.length >= 100}>+ Add another option</button>
+          </div>
         </div>
         <div className="ap-save"><button className="p-btn" type="submit">{product ? "Save changes" : "Add product"}</button>{!product && <span>Gloma Online checks it and approves it before resellers see it.</span>}</div>
       </fieldset>

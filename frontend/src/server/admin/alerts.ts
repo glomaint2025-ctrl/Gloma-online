@@ -4,11 +4,13 @@
  * - price_changed: a reseller sold at a price different from the retail price Gloma Online set.
  * - order_to_approve: an order on Gloma Online's own catalogue waiting for approval.
  * Every new order also waits in Admin > Orders until staff approve it.
+ * New products, suppliers and shops are read live (waitingForReview): they show until someone decides, never "read" away.
  */
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Db } from "../db/open";
-import { adminAlerts, shops } from "../db/schema";
+import { adminAlerts, organizations, products, shops } from "../db/schema";
 import { need, type Actor } from "../auth/actor";
+import { staffCan } from "../auth/rbac";
 import { formatLkr } from "../lib/money";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -56,4 +58,37 @@ export async function unreadAlertCount(db: Db) {
 export async function markAlertsRead(db: Db, actor: Actor, id?: string) {
   need(actor, "orders.read_all");
   await db.update(adminAlerts).set({ readAt: new Date() }).where(and(isNull(adminAlerts.readAt), id ? eq(adminAlerts.id, id) : undefined));
+}
+
+const PRODUCT_WAITS = eq(products.status, "pending_review");
+const SUPPLIER_WAITS = inArray(organizations.status, ["pending_verification", "under_review"]);
+const SHOP_WAITS = eq(shops.status, "pending_approval");
+
+export type Waiting = { kind: "product" | "supplier" | "shop"; id: string; name: string; from: string | null; at: Date; href: string };
+
+/** Products, suppliers and reseller shops nobody has decided on yet, oldest first; only the kinds this person may review. */
+export async function waitingForReview(db: Db, actor: Actor): Promise<Waiting[]> {
+  const can = (p: Parameters<typeof staffCan>[1]) => staffCan(actor.grants, p);
+  const [ps, os, ss] = await Promise.all([
+    can("products.review") ? db.select({ id: products.id, name: products.name, from: organizations.name, at: sql<Date>`coalesce(${products.submittedAt}, ${products.createdAt})`.mapWith(products.createdAt) })
+      .from(products).innerJoin(organizations, eq(organizations.id, products.organizationId)).where(PRODUCT_WAITS).orderBy(asc(products.submittedAt)).limit(100) : [],
+    can("suppliers.review") ? db.select({ id: organizations.id, name: organizations.name, from: organizations.ownerName, at: organizations.createdAt }).from(organizations).where(SUPPLIER_WAITS).orderBy(asc(organizations.createdAt)).limit(100) : [],
+    can("sellers.review") ? db.select({ id: shops.id, name: shops.name, at: shops.createdAt }).from(shops).where(SHOP_WAITS).orderBy(asc(shops.createdAt)).limit(100) : [],
+  ]);
+  return [
+    ...ps.map((r) => ({ kind: "product" as const, ...r, href: `/admin/products/${r.id}` })),
+    ...os.map((r) => ({ kind: "supplier" as const, ...r, href: `/admin/suppliers/${r.id}` })),
+    ...ss.map((r) => ({ kind: "shop" as const, ...r, from: null, href: `/admin/sellers/${r.id}` })),
+  ].sort((a, b) => a.at.getTime() - b.at.getTime());
+}
+
+/** How many of those there are, for the number on the Alerts menu. */
+export async function waitingCount(db: Db, grants: Actor["grants"]) {
+  const n = sql<number>`count(*)::int`;
+  const rows = await Promise.all([
+    staffCan(grants, "products.review") ? db.select({ n }).from(products).where(PRODUCT_WAITS) : [],
+    staffCan(grants, "suppliers.review") ? db.select({ n }).from(organizations).where(SUPPLIER_WAITS) : [],
+    staffCan(grants, "sellers.review") ? db.select({ n }).from(shops).where(SHOP_WAITS) : [],
+  ]);
+  return rows.reduce((t, [r]) => t + (r?.n ?? 0), 0);
 }
