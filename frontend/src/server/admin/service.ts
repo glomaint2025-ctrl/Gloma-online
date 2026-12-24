@@ -8,6 +8,7 @@ import { bankAccounts } from "../db/schema/finance";
 import { audit, invalidateAllSessions, queueEmail, setUserStatus, type Ctx } from "../auth/service";
 import { BusinessError, need, type Actor } from "../auth/actor";
 import { activateUsers } from "./accounts";
+import { appUrl } from "../env";
 
 /** Escapes LIKE wildcards in user input. */
 const like = (s: string) => s.replace(/[%_\\]/g, (c) => "\\" + c);
@@ -83,9 +84,10 @@ export async function reviewShop(db: Db, actor: Actor, shopId: string, decision:
   if (!row) throw new BusinessError("This shop is not in a state where that applies. Reload the page.", "state");
   if (decision === "approve") await activateUsers(db, [row.ownerUserId], ctx.now ?? new Date()); // they can sign in now
   await audit(db, ctx, `shop.${decision}`, { actor: actor.userId, targetType: "shop", targetId: shopId, metadata: { reason: reason?.trim() || null } });
-  const [owner] = await db.select({ email: users.email }).from(users).where(eq(users.id, row.ownerUserId));
-  const body = { approve: `Your shop ${row.name} is approved.`, suspend: `Your shop ${row.name} is suspended:\n${reason?.trim()}`, reinstate: `Your shop ${row.name} is active again.` }[decision];
-  if (owner) await queueEmail(db, { to: owner.email, template: `shop_${decision}`, subject: `Gloma Online shop: ${row.name}`, body });
+  const [owner] = await db.select({ email: users.email, name: users.fullName }).from(users).where(eq(users.id, row.ownerUserId));
+  const signIn = `Sign in here:\n${appUrl()}/signin\n\nUse the email address and password you signed up with. Forgot it? Choose a new one here:\n${appUrl()}/forgot-password`;
+  const body = { approve: `Your shop ${row.name} is approved. You can now pick products and start selling.\n\n${signIn}`, suspend: `Your shop ${row.name} is suspended:\n${reason?.trim()}`, reinstate: `Your shop ${row.name} is active again.\n\n${signIn}` }[decision];
+  if (owner) await queueEmail(db, { to: owner.email, template: `shop_${decision}`, subject: decision === "approve" ? "Your Gloma Online shop is approved" : `Gloma Online shop: ${row.name}`, body: `Hello ${owner.name},\n\n${body}\n\nQuestions? Reply to this email.\n\nGloma Online` });
   return row;
 }
 

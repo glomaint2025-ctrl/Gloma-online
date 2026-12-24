@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { testDb } from "../support/db";
 import type { Db } from "@/server/db/open";
-import { auditLogs, organizations, sellerProfiles, sessions, shops, userRoles, users, warehouses } from "@/server/db/schema";
+import { auditLogs, emailOutbox, organizations, sellerProfiles, sessions, shops, userRoles, users, warehouses } from "@/server/db/schema";
 import { grantsOf, registerSeller, signIn, type Ctx, issueToken, resetPassword } from "@/server/auth/service";
 import type { Role } from "@/server/auth/rbac";
 import type { Actor } from "@/server/auth/actor";
@@ -30,6 +30,9 @@ beforeAll(async () => {
 });
 afterAll(async () => close());
 
+const mail = async (to: string, template: string) =>
+  (await db.select().from(emailOutbox).where(and(eq(emailOutbox.toAddress, to), eq(emailOutbox.template, template))))[0]?.bodyText;
+
 describe("sign-up waits for Smarttime's approval", () => {
   it("a reseller who signed up can sign in only after their shop is approved (approval also confirms the account)", async () => {
     const r = await registerSeller(db, { fullName: "Self Signup", email: "self@acc.test", phone: "0771234567", password: "self pass 123", shopName: "Self Shop", handle: "self-shop", district: "Colombo", acceptTerms: true }, ctx, { autoApprove: false, appUrl: APP });
@@ -37,6 +40,7 @@ describe("sign-up waits for Smarttime's approval", () => {
     expect((await signIn(db, "self@acc.test", "self pass 123", { ...ctx, ip: "10.8.0.2" }))).toMatchObject({ ok: false, code: "pending_approval" });
     await admin.reviewShop(db, adminA, r.value.shopId, "approve", null, ctx);
     expect((await signIn(db, "self@acc.test", "self pass 123", { ...ctx, ip: "10.8.0.3" })).ok).toBe(true);
+    expect(await mail("self@acc.test", "shop_approve")).toMatch(/^Hello Self Signup,[^]*https?:\/\/\S+\/signin\n/);
   });
 
   it("a supplier can be approved before sending documents, and can then sign in", async () => {
@@ -44,6 +48,7 @@ describe("sign-up waits for Smarttime's approval", () => {
     expect(await signIn(db, "supp@acc.test", "supp pass 123", { ...ctx, ip: "10.8.0.4" })).toMatchObject({ ok: false, code: "pending_approval" });
     await supplier.reviewSupplier(db, adminA, r.organizationId, "approve", null, ctx);
     expect((await signIn(db, "supp@acc.test", "supp pass 123", { ...ctx, ip: "10.8.0.5" })).ok).toBe(true);
+    expect(await mail("supp@acc.test", "supplier_approve")).toMatch(/^Hello Supp,[^]*https?:\/\/\S+\/signin\n/);
   });
 });
 

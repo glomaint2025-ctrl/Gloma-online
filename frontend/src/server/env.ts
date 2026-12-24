@@ -74,6 +74,8 @@ export function supportEmail(): string | null {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr) && !addr.endsWith("@resend.dev") ? addr : null;
 }
 
+/** Every email shows "Gloma Online" as the sender; EMAIL_FROM only decides the address, whatever name was typed into it. */
 export function emailFrom() {
-  return process.env.EMAIL_FROM || process.env.SMTP_USER || "Gloma Online <onboarding@resend.dev>";
+  const raw = process.env.EMAIL_FROM || process.env.SMTP_USER || "onboarding@resend.dev";
+  return `Gloma Online <${(raw.match(/<([^>]+)>/)?.[1] ?? raw).trim()}>`;
 }

@@ -239,7 +239,7 @@ export async function registerSeller(db: Db, input: SellerSignup, ctx: Ctx, opts
     const token = await issueToken(db, out.userId, "email_verification", VERIFY_TTL_MS, now);
     await queueEmail(db, {
       to: email, template: "verify_email", subject: "Confirm your email for Gloma Online",
-      body: `Hello ${input.fullName.trim()},\n\nConfirm your email to open your shop:\n${opts.appUrl}/verify-email?token=${token}\n\nThis link works for 48 hours. If you did not sign up, ignore this email.`,
+      body: `Hello ${input.fullName.trim()},\n\nConfirm your email to open your shop:\n${opts.appUrl}/verify-email?token=${token}\n\nThis link works for 48 hours. If you did not sign up, ignore this email.\n\nGloma Online`,
     });
     await audit(db, ctx, "seller.registered", { actor: out.userId, targetType: "shop", targetId: out.shopId, metadata: { handle } });
     return ok(out);
@@ -280,7 +280,7 @@ export async function resendVerification(db: Db, emailRaw: string, ctx: Ctx, app
   const [u] = await db.select().from(users).where(eq(users.email, email));
   if (!u || u.status !== "pending_verification") return; // same response either way
   const token = await issueToken(db, u.id, "email_verification", VERIFY_TTL_MS, now);
-  await queueEmail(db, { to: email, template: "verify_email", subject: "Confirm your email for Gloma Online", body: `Confirm your email:\n${appUrl}/verify-email?token=${token}\n\nThis link works for 48 hours.` });
+  await queueEmail(db, { to: email, template: "verify_email", subject: "Confirm your email for Gloma Online", body: `Hello ${u.fullName},\n\nHere is your new link to confirm your email for Gloma Online:\n${appUrl}/verify-email?token=${token}\n\nThis link works for 48 hours. If you did not ask for it, ignore this email.\n\nGloma Online` });
 }
 
 // ---------------------------------------------------------------- sign in
@@ -365,7 +365,7 @@ export async function requestPasswordReset(db: Db, emailRaw: string, ctx: Ctx, a
   const [u] = await db.select().from(users).where(eq(users.email, email));
   if (!u || u.status === "disabled") return;
   const token = await issueToken(db, u.id, "password_reset", RESET_TTL_MS, now);
-  await queueEmail(db, { to: email, template: "password_reset", subject: "Reset your Gloma Online password", body: `Reset your password:\n${appUrl}/reset-password?token=${token}\n\nThis link works for 1 hour and only once. If you did not ask for this, ignore this email; your password stays the same.` });
+  await queueEmail(db, { to: email, template: "password_reset", subject: "Reset your Gloma Online password", body: `Hello ${u.fullName},\n\nYou asked to choose a new password for Gloma Online. Do it here:\n${appUrl}/reset-password?token=${token}\n\nThis link works for 1 hour and only once. If you did not ask for this, ignore this email; your password stays the same.\n\nGloma Online` });
   await audit(db, ctx, "auth.password_reset_requested", { actor: u.id, targetType: "user", targetId: u.id });
 }
 

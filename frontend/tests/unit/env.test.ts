@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { appUrl } from "@/server/env";
+import { appUrl, emailFrom } from "@/server/env";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -31,5 +31,12 @@ describe("public app URL", () => {
     vi.stubEnv("APP_URL", "http://localhost:3100");
 
     expect(() => appUrl()).toThrow(/HTTPS|public website address/);
+  });
+});
+
+describe("email sender", () => {
+  it.each([["Smarttime <a@b.lk>"], ["a@b.lk"], ["Gloma Online <a@b.lk>"]])("always shows Gloma Online (%s)", (from) => {
+    vi.stubEnv("EMAIL_FROM", from);
+    expect(emailFrom()).toBe("Gloma Online <a@b.lk>");
   });
 });

@@ -9,6 +9,7 @@ import { organizations, supplierDocuments, userRoles, users } from "../db/schema
 import { audit, issueToken, normalizeEmail, normalizePhone, queueEmail, rateLimit, signupBank, type Ctx } from "../auth/service";
 import { bankAccounts } from "../db/schema/finance";
 import type { SupplierDetails } from "../auth/validation";
+import { appUrl } from "../env";
 import { LEGAL } from "@/content/legal";
 import { hashPassword } from "../lib/crypto";
 import { BusinessError, need, needOrg, type Actor } from "../auth/actor";
@@ -55,7 +56,7 @@ export async function registerSupplier(db: Db, input: SupplierSignup, ctx: Ctx, 
   const token = await issueToken(db, out.userId, "email_verification", 48 * 3600_000, now);
   await queueEmail(db, {
     to: email, template: "verify_email", subject: "Confirm your email for Gloma Online suppliers",
-    body: `Hello ${input.fullName.trim()},\n\nConfirm your email to continue your supplier application for ${input.businessName.trim()}:\n${opts.appUrl}/verify-email?token=${token}\n\nThis link works for 48 hours.`,
+    body: `Hello ${input.fullName.trim()},\n\nConfirm your email to continue your supplier application for ${input.businessName.trim()}:\n${opts.appUrl}/verify-email?token=${token}\n\nThis link works for 48 hours. If you did not sign up, ignore this email.\n\nGloma Online`,
   });
   await audit(db, ctx, "supplier.registered", { actor: out.userId, targetType: "organization", targetId: out.organizationId });
   return out;
@@ -140,8 +141,9 @@ export async function reviewSupplier(db: Db, actor: Actor, organizationId: strin
     await activateUsers(db, members.map((m) => m.userId), now); // they can sign in now
   }
   if (row.contactEmail) {
-    const msg = { approve: "Your supplier account is approved. You can now submit products for review.", reject: `Your supplier application needs changes:\n${note}\n\nUpdate your documents and submit again.`, suspend: `Your supplier account is suspended:\n${note}`, reinstate: "Your supplier account is active again." }[decision];
-    await queueEmail(db, { to: row.contactEmail, template: `supplier_${decision}`, subject: `Gloma Online supplier account: ${row.name}`, body: msg });
+    const signIn = `Sign in here:\n${appUrl()}/signin\n\nUse the email address and password you signed up with. Forgot it? Choose a new one here:\n${appUrl()}/forgot-password`;
+    const msg = { approve: `Your supplier account for ${row.name} is approved. You can now add your products.\n\n${signIn}`, reject: `Your supplier application needs changes:\n${note}\n\nUpdate your documents and submit again.`, suspend: `Your supplier account is suspended:\n${note}`, reinstate: `Your supplier account for ${row.name} is active again.\n\n${signIn}` }[decision];
+    await queueEmail(db, { to: row.contactEmail, template: `supplier_${decision}`, subject: decision === "approve" ? "Your Gloma Online supplier account is approved" : `Gloma Online supplier account: ${row.name}`, body: `Hello ${row.ownerName ?? row.name},\n\n${msg}\n\nQuestions? Reply to this email.\n\nGloma Online` });
   }
   return row;
 }

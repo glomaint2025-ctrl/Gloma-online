@@ -2883,7 +2883,7 @@ button.ap-cover, .ap-x { cursor: pointer; }
 @media (max-width: 640px) { .qr__panel { width: 100%; } .qr-sec .p-dl { grid-template-columns: 1fr; gap: .1rem; } .qr-sec .p-dl dd { margin-bottom: .45rem; } }
 @media (prefers-reduced-motion: reduce) { .qr, .qr__panel { animation: none; } }
 .qr-open { min-height: 40px; }
-@media (max-width: 1380px) { .tn__links .tn__drop a svg { display: block; } }
+.tn__links .tn__drop a svg { display: block; } /* menu tiles always show their icon, at every width */
 /* Add product: colours and sizes as chips */
 .ap-addrow { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .9rem; } .ap-addrow .ap-add { margin-top: 0; min-height: 40px; }
 .ob { margin-top: 1rem; padding: 1rem; border-radius: 16px; border: 1.5px dashed #e2c98f; background: #fffaf0; display: grid; gap: 1rem; animation: qrFade .2s ease-out; }
