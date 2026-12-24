@@ -1,7 +1,7 @@
 import { requirePermission } from "@/server/auth/session";
 import { getDb } from "@/server/db/client";
 import { listCategories } from "@/server/catalog/service";
-import { reviewCategoryAction, saveCategoryAction } from "@/server/catalog/actions";
+import { addSubCategoriesAction, reviewCategoryAction, saveCategoryAction } from "@/server/catalog/actions";
 import { count, inArray } from "drizzle-orm";
 import { organizations, products } from "@/server/db/schema";
 import { Icon } from "@/components/ui/Icons";
@@ -14,7 +14,9 @@ export default async function Categories() {
   await requirePermission("categories.manage", "/admin/categories");
   const db = await getDb();
   const all = await listCategories(db);
-  const cats = all.filter((c) => !c.pending);
+  const live = all.filter((c) => !c.pending);
+  // Each main category, then what is inside it.
+  const cats = live.filter((c) => !c.parentId).flatMap((m) => [m, ...live.filter((c) => c.parentId === m.id)]);
   const waiting = all.filter((c) => c.pending);
   const names = new Map(all.map((c) => [c.id, c.name]));
   const ids = waiting.map((c) => c.id), orgIds = [...new Set(waiting.map((c) => c.suggestedBy).filter((x): x is string => !!x))];
@@ -25,11 +27,11 @@ export default async function Categories() {
   const used = new Map(uses.map((u) => [u.id, u.n])), orgName = new Map(orgs.map((o) => [o.id, o.name]));
   return (
     <>
-      <PageHead kicker="Admin" title="Categories" lead="Suppliers choose one of these for each product. The web address is used in CSV imports and later in the shop." />
+      <PageHead kicker="Admin" title="Categories" lead="Suppliers choose a main category and a sub category for each product. Only Gloma Online can add them." />
       {waiting.length > 0 && (
         <section className="p-card cg-wait" aria-labelledby="cg-wait">
           <h2 id="cg-wait"><Icon id="clock" size={18} /> Suggested by suppliers <span className="cg-wait__n">{waiting.length}</span></h2>
-          <p className="o-sub">Suppliers can use their own suggestion straight away. Shops show it once you approve it. Products in it can&apos;t be approved until then. Turning one down moves its products to the main category above it.</p>
+          <p className="o-sub">Sent before only Gloma Online could add categories. Shops show it once you approve it. Products in it can&apos;t be approved until then. Turning one down moves its products to the main category above it.</p>
           <ul>
             {waiting.map((c) => (
               <li key={c.id}>
@@ -55,7 +57,15 @@ export default async function Categories() {
             <div style={{ display: "grid", gap: ".8rem" }}>
               {cats.map((c) => (
                 <details key={c.id} className="p-card" style={{ margin: 0 }}>
-                  <summary style={{ cursor: "pointer", fontWeight: 600 }}>{c.parentId ? `${names.get(c.parentId)} › ` : ""}{c.name} <span className="mono" style={{ color: "var(--muted)", fontWeight: 400 }}>/{c.slug}</span>{!c.active && " (hidden)"}</summary>
+                  <summary style={{ cursor: "pointer", fontWeight: 600 }}>{c.parentId ? `${names.get(c.parentId)} › ` : ""}{c.name} {!c.parentId && <span className="cg-n">{`${cats.filter((x) => x.parentId === c.id).length} sub categories`}</span>} <span className="mono" style={{ color: "var(--muted)", fontWeight: 400 }}>/{c.slug}</span>{!c.active && " (hidden)"}</summary>
+                  {!c.parentId && (
+                    <ActionForm action={addSubCategoriesAction} className="cg-sub" success="Added." reset>
+                      <input type="hidden" name="parentId" value={c.id} />
+                      <div className="s-field"><label htmlFor={`sub-${c.id}`}>Add sub categories</label><input id={`sub-${c.id}`} name="names" placeholder="e.g. Shirts, Trousers, Shoes" autoComplete="off" />
+                        <span className="s-field__hint">Put a comma between them to add several at once.</span><FieldError name="names" /></div>
+                      <button className="p-btn" type="submit">Add</button>
+                    </ActionForm>
+                  )}
                   <div style={{ marginTop: ".8rem" }}><CategoryForm cats={cats} c={c} /></div>
                 </details>
               ))}
@@ -78,8 +88,8 @@ function CategoryForm({ cats, c }: { cats: Awaited<ReturnType<typeof listCategor
         <div className="s-field"><label htmlFor={`s-${p}`}>Web address</label><input id={`s-${p}`} name="slug" defaultValue={c?.slug} className="mono" /><FieldError name="slug" /></div>
       </div>
       <div className="p-row">
-        <div className="s-field"><label htmlFor={`p-${p}`}>Parent</label>
-          <select id={`p-${p}`} name="parentId" defaultValue={c?.parentId ?? ""}><option value="">None (top level)</option>{cats.filter((x) => x.id !== c?.id && !x.parentId).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select><FieldError name="parentId" /></div>
+        <div className="s-field"><label htmlFor={`p-${p}`}>Inside which main category</label>
+          <select id={`p-${p}`} name="parentId" defaultValue={c?.parentId ?? ""}><option value="">None (main category)</option>{cats.filter((x) => x.id !== c?.id && !x.parentId).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select><FieldError name="parentId" /></div>
         <div className="s-field"><label htmlFor={`o-${p}`}>Sort order</label><input id={`o-${p}`} name="sortOrder" inputMode="numeric" defaultValue={c?.sortOrder ?? 0} /></div>
         <div className="s-field"><label htmlFor={`a-${p}`}>Visible</label><select id={`a-${p}`} name="active" defaultValue={c && !c.active ? "off" : "on"}><option value="on">Yes</option><option value="off">No (hidden)</option></select></div>
       </div>

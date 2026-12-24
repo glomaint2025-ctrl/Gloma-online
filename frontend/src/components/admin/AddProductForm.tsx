@@ -4,14 +4,13 @@ import { useRef, useState, useTransition } from "react";
 import { Icon } from "@/components/ui/Icons";
 import { quickAddCategoryAction, staffAddProductAction } from "@/server/catalog/actions";
 import { ActionForm, FieldError } from "./ActionForm";
+import CategoryPicker, { type Cat } from "./CategoryPicker";
 import { lkr } from "./money";
 import { OptionBuilder, swatch } from "./OptionPicker";
 import PhotoPicker from "./PhotoPicker";
 import SupplierPicker from "./SupplierPicker";
-import SearchSelect from "@/components/ui/SearchSelect";
 
 type Row = { key: number; sku: string; optionLabel: string; cost: string; company: string; retail: string; original: string; weightGrams: string; stock: string };
-type Category = { id: string; name: string; parentName: string | null; top?: boolean };
 const row = (key: number): Row => ({ key, sku: "", optionLabel: "", cost: "", company: "", retail: "", original: "", weightGrams: "", stock: "" });
 const opt = <span className="ap-opt">(optional)</span>;
 
@@ -22,7 +21,7 @@ const cents = (s: string) => {
 };
 
 /** Staff add a live category without leaving the product form. */
-function NewCategory({ mains, onAdded }: { mains: Category[]; onAdded: (c: Category) => void }) {
+function NewCategory({ mains, inside, onAdded }: { mains: Cat[]; inside: string; onAdded: (c: Cat) => void }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [parent, setParent] = useState("");
@@ -32,14 +31,14 @@ function NewCategory({ mains, onAdded }: { mains: Category[]; onAdded: (c: Categ
     setMsg(null);
     const r = await quickAddCategoryAction(name, parent);
     if (r.error || !r.id) { setMsg({ ok: false, text: r.error ?? "That didn't work. Try again." }); return; }
-    onAdded({ id: r.id, name: r.name!, parentName: mains.find((m) => m.id === parent)?.name ?? null, top: !parent });
+    onAdded({ id: r.id, name: r.name!, parentId: parent || null });
     setMsg({ ok: true, text: r.existing ? `“${r.name}” was already there: chosen for you.` : `“${r.name}” added and chosen.` });
     setName(""); setParent(""); setOpen(false);
   });
   return (
     <div className="pe-sug">
       {!open ? (
-        <button type="button" className="pe-sug__open" onClick={() => { setOpen(true); setMsg(null); }}><Icon id="plus" size={15} /> New category</button>
+        <button type="button" className="pe-sug__open" onClick={() => { setOpen(true); setParent(inside); setMsg(null); }}><Icon id="plus" size={15} /> New category or sub category</button>
       ) : (
         <div className="pe-sug__box" role="group" aria-label="New category">
           <div className="pe-sug__row">
@@ -62,9 +61,10 @@ function NewCategory({ mains, onAdded }: { mains: Category[]; onAdded: (c: Categ
 }
 
 /** One page for the whole product: whose it is, details, photos, prices and stock. It goes on sale when saved. */
-export default function AddProductForm({ suppliers, categories, canStock, canAddCategory = false }: { suppliers: { id: string; name: string }[]; categories: Category[]; canStock: boolean; canAddCategory?: boolean }) {
+export default function AddProductForm({ suppliers, categories, canStock, canAddCategory = false }: { suppliers: { id: string; name: string }[]; categories: Cat[]; canStock: boolean; canAddCategory?: boolean }) {
   const [cats, setCats] = useState(categories);
   const [cat, setCat] = useState("");
+  const main = cats.find((c) => c.id === cat)?.parentId ?? cat;
   const [builder, setBuilder] = useState(false);
   const [supplier, setSupplier] = useState("own");
   const [stockAt, setStockAt] = useState<"supplier" | "gloma">("supplier");
@@ -104,11 +104,9 @@ export default function AddProductForm({ suppliers, categories, canStock, canAdd
       <section className="p-card" aria-labelledby="ap-det"><h2 id="ap-det">Details</h2>
         <div className="ap-stack">
           <div className="s-field"><label htmlFor="ap-name">Product name</label><input id="ap-name" name="name" maxLength={160} autoComplete="off" /><FieldError name="name" /></div>
-          <div className="s-field"><label htmlFor="ap-cat">Category</label>
-            <SearchSelect id="ap-cat" name="categoryId" value={cat} onChange={setCat} placeholder="Type to find a category"
-              options={cats.map((c) => ({ value: c.id, label: c.name, sub: c.parentName ? `in ${c.parentName}` : "Main category" }))} />
-            <FieldError name="categoryId" />
-            {canAddCategory && <NewCategory mains={cats.filter((c) => c.top ?? !c.parentName)} onAdded={(c) => { setCats((a) => (a.some((x) => x.id === c.id) ? a : [...a, c])); setCat(c.id); }} />}
+          <div>
+            <CategoryPicker id="ap-cat" cats={cats} value={cat} onChange={setCat} />
+            {canAddCategory && <NewCategory mains={cats.filter((c) => !c.parentId)} inside={main} onAdded={(c) => { setCats((a) => (a.some((x) => x.id === c.id) ? a : [...a, c])); setCat(c.id); }} />}
           </div>
           <div className="s-field"><label htmlFor="ap-desc">Description</label><textarea id="ap-desc" name="description" rows={5} maxLength={5000} />
             <span className="s-field__hint">What it is, size, material, what is in the box. At least 20 characters.</span><FieldError name="description" /></div>

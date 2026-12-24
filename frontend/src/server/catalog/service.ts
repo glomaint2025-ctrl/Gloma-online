@@ -45,44 +45,19 @@ export async function saveCategory(db: Db, actor: Actor, input: { id?: string; n
   }
 }
 
-/** A product may use a live category, or a category its own supplier suggested that is still waiting. */
-async function categoryUsable(db: Db, organizationId: string, categoryId: string | null | undefined) {
+/**
+ * A product may use a live category (or one its supplier suggested earlier that is still waiting), and has to say which
+ * sub category when the main one has any.
+ */
+export async function categoryUsable(db: Db, organizationId: string | null, categoryId: string | null | undefined) {
   if (!categoryId) return;
   const [c] = /^[0-9a-f-]{36}$/.test(categoryId) ? await db.select().from(categories).where(eq(categories.id, categoryId)) : [];
   if (!c || (c.pending ? c.suggestedBy !== organizationId : !c.active)) throw new BusinessError("Choose a category from the list.", "invalid", "categoryId");
+  const [inside] = await db.select({ id: categories.id }).from(categories).where(and(eq(categories.parentId, c.id), eq(categories.active, true), eq(categories.pending, false))).limit(1);
+  if (inside) throw new BusinessError(`Choose a sub category of ${c.name} too.`, "invalid", "categoryId");
 }
 
-const PENDING_LIMIT = 10;
 const catSlug = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 50).replace(/-+$/, "");
-
-/**
- * A supplier suggests a category that isn't in the list. It waits for Gloma Online: only that supplier can use it
- * meanwhile, and shops don't show it. If the same name already exists, that category is given back instead.
- */
-export async function suggestCategory(db: Db, actor: Actor, organizationId: string, input: { name: string; parentId?: string | null }, ctx: Ctx) {
-  needOrg(actor, organizationId, "supplier.products.manage");
-  const name = input.name.trim().replace(/\s+/g, " ");
-  if (name.length < 2 || name.length > 60) throw new BusinessError("Category names need 2–60 characters.", "invalid", "name");
-  if (!/[\p{L}\p{N}]/u.test(name)) throw new BusinessError("Enter a category name.", "invalid", "name");
-  let parentId: string | null = null;
-  if (input.parentId) {
-    const [p] = /^[0-9a-f-]{36}$/.test(input.parentId) ? await db.select().from(categories).where(eq(categories.id, input.parentId)) : [];
-    if (!p || !p.active || p.pending || p.parentId) throw new BusinessError("Choose a main category from the list.", "invalid", "parentId");
-    parentId = p.id;
-  }
-  const all = await db.select().from(categories);
-  const same = all.find((c) => c.name.toLowerCase() === name.toLowerCase() && (c.parentId ?? null) === parentId && (c.active || (c.pending && c.suggestedBy === organizationId)));
-  if (same) return { id: same.id, name: same.name, pending: same.pending, existing: true };
-  if (all.filter((c) => c.pending && c.suggestedBy === organizationId).length >= PENDING_LIMIT) {
-    throw new BusinessError(`You have ${PENDING_LIMIT} categories waiting for approval. Wait for Gloma Online to look at them first.`, "too_many", "name");
-  }
-  const base = catSlug(name) || "category", taken = new Set(all.map((c) => c.slug));
-  let slug = base;
-  for (let k = 2; taken.has(slug); k++) slug = `${base.slice(0, 50)}-${k}`;
-  const [row] = await db.insert(categories).values({ name, slug, parentId, active: false, pending: true, suggestedBy: organizationId, sortOrder: 100 }).returning();
-  await audit(db, ctx, "category.suggested", { actor: actor.userId, targetType: "category", targetId: row.id, metadata: { name, organizationId } });
-  return { id: row.id, name: row.name, pending: true, existing: false };
-}
 
 /** Staff add a category straight from a product form: live at once, web address made from the name. */
 export async function quickAddCategory(db: Db, actor: Actor, input: { name: string; parentId?: string | null }, ctx: Ctx) {

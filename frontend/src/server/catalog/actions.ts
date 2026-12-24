@@ -352,17 +352,18 @@ export async function quickAddCategoryAction(name: string, parentId: string): Pr
   }
 }
 
-/** A supplier suggests a new category from the product form; it can use it straight away, shops show it once approved. */
-export async function suggestCategoryAction(organizationId: string, name: string, parentId: string): Promise<{ id?: string; name?: string; existing?: boolean; pending?: boolean; error?: string }> {
-  try {
-    const actor = await currentActor("supplier.products.manage");
-    const r = await svc.suggestCategory(await getDb(), actor, String(organizationId), { name: String(name ?? "").slice(0, 80), parentId: String(parentId ?? "") || null }, await requestCtx());
+/** Categories page: several sub categories at once, typed with commas between them. */
+export async function addSubCategoriesAction(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const actor = await currentActor("categories.manage"), db = await getDb(), ctx = await requestCtx();
+    const parentId = String(fd.get("parentId") ?? "");
+    const names = [...new Set(String(fd.get("names") ?? "").split(/[,\n]/).map((x) => x.trim()).filter(Boolean))];
+    if (!parentId || !names.length) throw new BusinessError("Type at least one sub category.", "invalid", "names");
+    if (names.length > 30) throw new BusinessError("Add up to 30 at a time.", "invalid", "names");
+    if (names.some((x) => x.length < 2 || x.length > 60)) throw new BusinessError("Category names need 2–60 characters.", "invalid", "names");
+    for (const name of names) await svc.quickAddCategory(db, actor, { name, parentId }, ctx);
     revalidatePath("/admin/categories");
-    return r;
-  } catch (e) {
-    if (e instanceof BusinessError) return { error: e.message };
-    return { error: "That didn't work. Try again." };
-  }
+  });
 }
 
 export async function reviewCategoryAction(_: FormState, fd: FormData): Promise<FormState> {

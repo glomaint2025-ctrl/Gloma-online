@@ -2086,6 +2086,8 @@ button.ap-cover, .ap-x { cursor: pointer; }
 .ph-need { display: flex; align-items: center; gap: .5rem; margin: .2rem 0 .9rem; padding: .6rem .85rem; border-radius: 12px; font-size: .86rem; background: #fff5e0; color: #8a5a12; }
 .ph-need[data-ok="true"] { background: var(--good-bg); color: var(--good); }
 /* Supplier: suggest a category from the product form */
+.cg-sub { display: flex; flex-wrap: wrap; gap: .6rem; align-items: start; margin-top: .9rem; padding: .9rem; border-radius: 14px; border: 1px dashed #d9a243; background: #fffaf0; } .cg-sub .s-field { flex: 1 1 220px; } .cg-sub .p-btn { margin-top: 1.55rem; }
+.cg-n { display: inline-block; padding: .1rem .55rem; border-radius: 99px; background: #fff1cf; color: #7a5200; font-size: .74rem; font-weight: 500; }
 .pe-sug { margin-top: .45rem; display: grid; gap: .45rem; }
 .pe-sug__open { justify-self: start; display: inline-flex; align-items: center; gap: .35rem; min-height: 36px; padding: 0 .2rem; border: 0; background: none; font: inherit; font-size: .84rem; font-weight: 600; color: #8a6a26; cursor: pointer; }
 .pe-sug__open:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -2916,7 +2918,7 @@ button.ap-cover, .ap-x { cursor: pointer; }
 .srch__box:hover { border-color: #d9a243; }
 .srch[data-open] .srch__box { border-color: #0f2950; box-shadow: 0 0 0 3px rgba(15, 41, 80, .12); }
 .srch[data-invalid] .srch__box { border-color: var(--bad); }
-.srch__box input, .srch__box input:focus { flex: 1; min-width: 0; min-height: 44px; padding: 0; border: 0 !important; border-radius: 0; background: none !important; box-shadow: none !important; outline: none; font: inherit; font-size: .95rem; color: var(--ink); text-overflow: ellipsis; }
+.srch__box input, .srch__box input:focus { flex: 1; min-width: 0; min-height: 44px; padding: 0 !important; border: 0 !important; border-radius: 0; background: none !important; box-shadow: none !important; outline: none; font: inherit; font-size: .95rem; color: var(--ink); text-overflow: ellipsis; }
 .srch__box input::placeholder { color: var(--muted); }
 .srch__chev { display: grid; transition: transform .2s; }
 .srch[data-open] .srch__chev { transform: rotate(180deg); }

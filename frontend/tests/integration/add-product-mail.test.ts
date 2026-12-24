@@ -65,6 +65,18 @@ describe("a supplier's Add product page", () => {
     expect(p.variants[0].originalCents).toBeNull();
     await db.delete(emailOutbox);
   });
+  it("asks for the sub category when the main one has any, and only staff can add categories", async () => {
+    const main = (await catalog.saveCategory(db, admin, { name: "Clothes", slug: "clothes" }, ctx)).id;
+    const inMain = await catalog.addProduct(db, owner, org, input("Main only shirt", { categoryId: main }), photos, ctx); // nothing inside yet
+    const sub = await catalog.quickAddCategory(db, admin, { name: "Shirts", parentId: main }, ctx);
+    await expect(catalog.addProduct(db, owner, org, input("No sub shirt", { categoryId: main }), photos, ctx)).rejects.toMatchObject({ field: "categoryId" });
+    await expect(catalog.addProduct(db, owner, org, input("Sub shirt", { categoryId: sub.id }), photos, ctx)).resolves.toMatchObject({ sent: true });
+    // A product already in the main category can still be edited without moving it.
+    const v = (await catalog.getProduct(db, owner, inMain.id))!.variants[0];
+    await catalog.updateProduct(db, owner, inMain.id, input("Main only shirt", { categoryId: main, variants: [{ id: v.id, sku: v.sku, optionLabel: "", costCents: v.costCents }] }), ctx);
+    await expect(catalog.quickAddCategory(db, owner, { name: "Trousers", parentId: main }, ctx)).rejects.toThrow();
+    await db.delete(emailOutbox);
+  });
   it("puts the quantity of each option into the supplier's warehouse", async () => {
     const stockOf = async (id: string) => (await catalog.listOrgProducts(db, owner, org)).find((p) => p.id === id)!.stock;
     const { id } = await catalog.addProduct(db, owner, org, input("Stock shirt", { variants: [

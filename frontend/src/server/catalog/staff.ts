@@ -11,7 +11,7 @@ import { audit, type Ctx } from "../auth/service";
 import { BusinessError, need, type Actor } from "../auth/actor";
 import { applyMovement, supplierWarehouse } from "../inventory/service";
 import { smarttimeWarehouse } from "../warehouse/service";
-import { checkVariants, extras, fillSkus, MAX_IMAGES, productSlug, skuError, type ProductInput } from "./service";
+import { categoryUsable, checkVariants, extras, fillSkus, MAX_IMAGES, productSlug, skuError, type ProductInput } from "./service";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
@@ -87,6 +87,7 @@ export async function addProductAsStaff(db: Db, actor: Actor, input: StaffProduc
   const atGloma = own || input.stockAt === "gloma";
   if (hasStock && atGloma) need(actor, "orders.support"); // the same permission as counting stock in the catalogue
   check(input);
+  await categoryUsable(db, null, input.categoryId);
   const variants = fillSkus(input.variants);
   checkVariants(variants.map((v) => ({ sku: v.sku, optionLabel: v.optionLabel, costCents: v.costCents })));
   const now = ctx.now ?? new Date();

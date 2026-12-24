@@ -1,18 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import SearchSelect from "@/components/ui/SearchSelect";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActionForm, FieldError } from "./ActionForm";
+import CategoryPicker, { type Cat } from "./CategoryPicker";
 import { OptionBuilder, OptionField } from "./OptionPicker";
 import PhotoPicker from "./PhotoPicker";
-import { createProductAction, suggestCategoryAction, updateProductAction } from "@/server/catalog/actions";
-import { Icon } from "@/components/ui/Icons";
+import { createProductAction, updateProductAction } from "@/server/catalog/actions";
 
 type V = { id?: string; sku: string; optionLabel: string; cost: string; weightGrams: string; recommended: string; minPrice: string; active: boolean; stock?: string };
 const BLANK: V = { sku: "", optionLabel: "", cost: "", weightGrams: "", recommended: "", minPrice: "", active: true, stock: "" };
 const opt = <span style={{ fontWeight: 400, color: "var(--muted)" }}>(optional)</span>;
-type Cat = { id: string; name: string; parentName?: string | null; pending?: boolean; top?: boolean };
 
 /** Product details and variants (SKU, option, supplier price, weight). Prices are typed in rupees and stored as cents. */
 export default function ProductEditor({ organizationId, product, categories, locked, staff, standardDelivery }: {
@@ -27,7 +25,6 @@ export default function ProductEditor({ organizationId, product, categories, loc
   staff?: boolean; // Gloma Online staff editing: retail prices are set in the price editor instead
 }) {
   const [vs, setVs] = useState<V[]>(product?.variants.length ? product.variants : [BLANK]);
-  const [cats, setCats] = useState(categories);
   const [cat, setCat] = useState(product?.categoryId ?? "");
   const [fresh, setFresh] = useState(-1); // the row "Add another option" just made
   const [builder, setBuilder] = useState(false);
@@ -54,15 +51,11 @@ export default function ProductEditor({ organizationId, product, categories, loc
       <input type="hidden" name="variants" value={JSON.stringify(vs.map((v) => ({ ...v, id: v.id || undefined })))} />
       <fieldset disabled={locked} style={{ display: "contents" }}>
         <div className="s-field"><label htmlFor="pe-name">Product name</label><input id="pe-name" name="name" defaultValue={product?.name} maxLength={160} /><FieldError name="name" /></div>
+        <div>
+          <CategoryPicker id="pe-cat" cats={categories} value={cat} onChange={setCat} />
+          {!staff && !locked && <p className="s-field__hint" style={{ marginTop: ".4rem" }}><span>Can&apos;t find your category?</span> <Link href="/supplier/help" style={{ textDecoration: "underline" }}>Ask Gloma Online to add it</Link></p>}
+        </div>
         <div className="p-row">
-          <div className="s-field">
-            <label htmlFor="pe-cat">Category</label>
-            <SearchSelect id="pe-cat" name="categoryId" value={cat} onChange={setCat} placeholder="Type to find a category"
-              options={cats.map((c) => ({ value: c.id, label: c.name, sub: [c.parentName ? `in ${c.parentName}` : "Main category", c.pending ? "waiting for approval" : ""].filter(Boolean).join(" · ") }))} />
-            <FieldError name="categoryId" />
-            {!staff && !locked && <SuggestCategory organizationId={organizationId} mains={cats.filter((c) => c.top && !c.pending)}
-              onAdded={(c) => { setCats((a) => (a.some((x) => x.id === c.id) ? a : [...a, c])); setCat(c.id); }} />}
-          </div>
           <div className="s-field"><label htmlFor="pe-brand">Brand {opt}</label><input id="pe-brand" name="brand" defaultValue={product?.brand ?? ""} maxLength={80} /></div>
         </div>
         <div className="p-row">
@@ -123,46 +116,5 @@ export default function ProductEditor({ organizationId, product, categories, loc
         <div className="ap-save"><button className="p-btn" type="submit">{product ? "Save changes" : "Add product"}</button>{!product && <span>Gloma Online checks it and approves it before resellers see it.</span>}</div>
       </fieldset>
     </ActionForm>
-  );
-}
-
-/** "Can't find your category?": a supplier suggests one. It can be used straight away; shops show it after approval. */
-function SuggestCategory({ organizationId, mains, onAdded }: { organizationId: string; mains: Cat[]; onAdded: (c: Cat) => void }) {
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState("");
-  const [parent, setParent] = useState("");
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [busy, start] = useTransition();
-  const send = () => start(async () => {
-    setMsg(null);
-    const r = await suggestCategoryAction(organizationId, name, parent);
-    if (r.error || !r.id) { setMsg({ ok: false, text: r.error ?? "That didn't work. Try again." }); return; }
-    const parentName = mains.find((m) => m.id === parent)?.name ?? null;
-    onAdded({ id: r.id, name: r.name!, parentName, pending: !!r.pending, top: !parent });
-    setMsg({ ok: true, text: r.existing ? `“${r.name}” is already in the list: chosen for you.` : `“${r.name}” added and chosen. Gloma Online will check it before shops show it.` });
-    setName(""); setOpen(false);
-  });
-  return (
-    <div className="pe-sug">
-      {!open ? (
-        <button type="button" className="pe-sug__open" onClick={() => { setOpen(true); setMsg(null); }}><Icon id="plus" size={15} /> Can&apos;t find it? Suggest a category</button>
-      ) : (
-        <div className="pe-sug__box" role="group" aria-label="Suggest a category">
-          <div className="pe-sug__row">
-            <input aria-label="New category name" placeholder="e.g. Baby care" value={name} maxLength={60} onChange={(e) => setName(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (name.trim().length >= 2) send(); } }} autoFocus />
-            <select aria-label="Inside which main category" value={parent} onChange={(e) => setParent(e.target.value)}>
-              <option value="">As a main category</option>
-              {mains.map((m) => <option key={m.id} value={m.id}>Inside {m.name}</option>)}
-            </select>
-          </div>
-          <div className="pe-sug__acts">
-            <button type="button" className="p-btn p-btn--sm" disabled={busy || name.trim().length < 2} onClick={send}>{busy ? "Adding…" : "Add category"}</button>
-            <button type="button" className="p-btn p-btn--sm p-btn--line" onClick={() => setOpen(false)}>Cancel</button>
-          </div>
-        </div>
-      )}
-      {msg && <p className={msg.ok ? "s-ok" : "s-field__err"} role={msg.ok ? "status" : "alert"}>{msg.text}</p>}
-    </div>
   );
 }
