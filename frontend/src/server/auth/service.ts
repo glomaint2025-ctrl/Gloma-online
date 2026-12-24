@@ -42,20 +42,22 @@ export async function audit(db: Db, ctx: Ctx, action: string, e: { actor?: strin
   });
 }
 
-/** Records every outgoing email in email_outbox and sends it when Resend or SMTP is configured. */
-export async function queueEmail(db: Db, m: { to: string; subject: string; body: string; template: string; replyTo?: string }) {
+/** Records every outgoing email in email_outbox and sends it when Resend or SMTP is configured. False when the mail service refused it. */
+export async function queueEmail(db: Db, m: { to: string; subject: string; body: string; template: string; replyTo?: string }): Promise<boolean> {
   const provider = emailProvider() ?? "dev-outbox";
   const [row] = await db.insert(emailOutbox)
     .values({ toAddress: m.to, subject: m.subject, bodyText: m.body, template: m.template, provider })
     .returning({ id: emailOutbox.id });
-  if (provider === "dev-outbox") return;
+  if (provider === "dev-outbox") return true;
   try {
     await sendEmail({ to: m.to, subject: m.subject, body: m.body, replyTo: m.replyTo });
     await db.update(emailOutbox).set({ sentAt: new Date(), error: null }).where(eq(emailOutbox.id, row.id));
+    return true;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.error(`[email:${provider}] failed to send ${m.template} to ${m.to}:`, message);
     await db.update(emailOutbox).set({ error: message.slice(0, 1000) }).where(eq(emailOutbox.id, row.id));
+    return false;
   }
 }
 

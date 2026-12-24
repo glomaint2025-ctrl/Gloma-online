@@ -24,7 +24,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   ]) : [0, [{ n: 0 }], 0];
   return (
     <TopShell area="Gloma Online admin" root="/admin" place={{ name: "Admin", sub: roles.join(" · ") || undefined }}
-      user={{ name: auth.user.fullName, email: auth.user.email }} nav={adminNavigationFor(auth.grants, { alerts, toApprove: pending.n, help })}>
+      user={{ name: auth.user.fullName, email: auth.user.email }} tools={hasPermission(auth.grants, "users.manage") ? [{ href: "/admin/message", label: "Message people", icon: "mail" }] : undefined}
+      nav={adminNavigationFor(auth.grants, { alerts, toApprove: pending.n, help })}>
       {children}
     </TopShell>
   );

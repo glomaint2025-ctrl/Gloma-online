@@ -10,6 +10,8 @@ import { markAlertsRead } from "./alerts";
 import { adjustSmarttimeStock } from "../warehouse/service";
 import { changeUserRole, createAccount, issueTemporaryPassword } from "./accounts";
 import { isRole, type Role } from "../auth/rbac";
+import { BusinessError } from "../auth/actor";
+import { emailPeople } from "./messages";
 
 export async function userStatusAction(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
@@ -113,4 +115,17 @@ export async function changeUserRoleAction(_: FormState, fd: FormData): Promise<
         : "Role updated. The user has been signed out and must sign in again.",
     };
   });
+}
+
+export type EmailPeopleResult = { sent: string[]; failed: string[]; full: boolean; error?: string };
+
+/** Emails one batch of suppliers and resellers. The page calls it again for the next batch, so it can show how far it is. */
+export async function emailPeopleAction(input: { ids: string[]; subject: string; message: string; link: boolean }): Promise<EmailPeopleResult> {
+  const actor = await currentActor("users.manage");
+  try {
+    return await emailPeople(await getDb(), actor, { ids: Array.isArray(input?.ids) ? input.ids.map(String) : [], subject: String(input?.subject ?? ""), message: String(input?.message ?? ""), link: input?.link === true }, await requestCtx());
+  } catch (e) {
+    if (!(e instanceof BusinessError)) console.error("[emailPeople]", e);
+    return { sent: [], failed: [], full: false, error: e instanceof BusinessError ? e.message : "Something went wrong. Please try again." };
+  }
 }

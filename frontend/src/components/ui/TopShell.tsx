@@ -16,11 +16,13 @@ const GROUP_ICON: Record<string, string> = { Catalogue: "box", People: "user", O
  * The reseller hub and supplier portal: a floating bar across the top, like the home page, instead of a side menu.
  * Wide screens show every section in the bar; smaller ones put them under a menu button.
  */
-export default function TopShell({ area, place, user, nav, root, banner, help, cta, children }: {
+export default function TopShell({ area, place, user, nav, root, banner, help, tools, cta, children }: {
   area: string; place: { name: string; sub?: string }; user: { name: string; email: string; logo?: string | null };
   nav: TopNavItem[]; root: string; banner?: React.ReactNode; children: React.ReactNode;
   /** "Get help" page, shown in the account menu and the phone menu (not in the bar). */
   help?: string;
+  /** More pages for the account menu, in the top right corner. */
+  tools?: { href: string; label: string; icon: string }[];
   /** Small screens: the one gold button in the menu. */
   cta?: { href: string; label: string };
 }) {
@@ -104,6 +106,7 @@ export default function TopShell({ area, place, user, nav, root, banner, help, c
               <div className="tn__pop" role="menu">
                 <div className="tn__who"><span data-logo={user.logo ? true : undefined}>{user.logo ? <img src={user.logo} alt="" width={36} height={36} /> : initial}</span><div><b>{user.name}</b><small>{user.email}</small></div></div>
                 <p className="tn__area">{area}{place.sub ? ` · ${place.sub}` : ""}</p>
+                {tools?.map((t) => <Link key={t.href} href={t.href} role="menuitem" aria-current={path === t.href ? "page" : undefined} onClick={() => setAcct(false)}><Icon id={t.icon} size={17} /> {t.label}</Link>)}
                 {help && <Link href={help} role="menuitem" aria-current={path === help ? "page" : undefined} onClick={() => setAcct(false)}><Icon id="help" size={17} /> Help and support</Link>}
                 <Link href="/" role="menuitem"><Icon id="home" size={17} /> Gloma Online home</Link>
                 <form action={signOutAction}><button type="submit" role="menuitem"><Icon id="logout" size={17} /> Sign out</button></form>
@@ -127,6 +130,7 @@ export default function TopShell({ area, place, user, nav, root, banner, help, c
               );
               return part.kind === "item" ? link(part.n) : <div key={part.name} className="tn-menu__grp"><p>{part.name}</p>{part.items.map(link)}</div>;
             })}
+            {tools?.map((t) => <Link key={t.href} href={t.href} onClick={shut} aria-current={path === t.href ? "page" : undefined}><span>{t.label}</span><ArrowRight size={18} /></Link>)}
           </nav>
           <div className="nav__panel-ctas">
             {cta && <Link className="nav__cta" href={cta.href} onClick={shut}><Icon id="plus" size={18} /> <span>{cta.label}</span></Link>}
