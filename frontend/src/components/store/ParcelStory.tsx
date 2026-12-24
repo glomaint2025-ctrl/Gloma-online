@@ -4,14 +4,12 @@ import { useEffect, useRef, useState } from "react";
 
 /**
  * The moving picture on the order tracking page: an item is packed, labelled, driven and delivered, one step at a time.
- * The bar of the current step fills in 3 seconds and its end starts the next step, so pausing the CSS animation pauses it all.
- * It rests while off screen, and shows the last step standing still for people who ask for less motion.
+ * It runs by itself, rests while off screen, and shows the last step standing still for people who ask for less motion.
  */
 export default function ParcelStory({ label, steps }: { label: string; steps: readonly (readonly [title: string, text: string])[] }) {
   const ref = useRef<HTMLDivElement>(null);
   const [step, setStep] = useState(0);
-  const [seen, setSeen] = useState(false); // still until the page is ready: a bar that ended before that would never start the next step
-  const [paused, setPaused] = useState(false);
+  const [seen, setSeen] = useState(false);
 
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setStep(steps.length - 1); return; }
@@ -19,9 +17,14 @@ export default function ParcelStory({ label, steps }: { label: string; steps: re
     if (ref.current) io.observe(ref.current);
     return () => io.disconnect();
   }, [steps.length]);
+  useEffect(() => {
+    if (!seen) return;
+    const t = setTimeout(() => setStep((s) => (s + 1) % steps.length), 3000);
+    return () => clearTimeout(t);
+  }, [seen, step, steps.length]);
 
   return (
-    <div className="pk" ref={ref} data-step={step + 1} data-still={paused || !seen || undefined}>
+    <div className="pk" ref={ref} data-step={step + 1} data-still={!seen || undefined}>
       <div className="pk__stage" aria-hidden="true">
         <div className="pk__road" />
         <div className="pk__scene">
@@ -39,17 +42,9 @@ export default function ParcelStory({ label, steps }: { label: string; steps: re
           <div className="pk__ok"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg></div>
         </div>
       </div>
-      <div className="pk__foot">
-        <ol className="pk__caps" aria-label={label}>
-          {steps.map(([title, text], i) => <li key={title} data-on={i === step || undefined}><b>{title}</b><p>{text}</p></li>)}
-        </ol>
-        <button type="button" className="pk__pause" onClick={() => setPaused((p) => !p)} aria-label={paused ? "Play animation" : "Pause animation"}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={paused ? "M7 4.5v15l12.5-7.5z" : "M6.5 5h4v14h-4zM13.5 5h4v14h-4z"} /></svg>
-        </button>
-        <div className="pk__bars" aria-hidden="true">
-          {steps.map(([title], i) => <i key={title} data-at={i < step ? "done" : i === step ? "now" : undefined} onAnimationEnd={() => setStep((s) => (s + 1) % steps.length)} />)}
-        </div>
-      </div>
+      <ol className="pk__caps" aria-label={label}>
+        {steps.map(([title, text], i) => <li key={title} data-on={i === step || undefined}><b>{title}</b><p>{text}</p></li>)}
+      </ol>
     </div>
   );
 }
