@@ -64,7 +64,11 @@ const database: Driver = {
   },
 };
 
-const driver = (): Driver => (process.env.STORAGE_DRIVER === "database" ? database : disk);
+const useDatabaseByDefault = () =>
+  process.env.STORAGE_DRIVER === "database" ||
+  (process.env.STORAGE_DRIVER !== "disk" && Boolean(process.env.DATABASE_URL?.startsWith("postgres") || process.env.VERCEL));
+
+const driver = (): Driver => (useDatabaseByDefault() ? database : disk);
 
 export const storage: Driver = {
   put: (key, data) => driver().put(key, data),
