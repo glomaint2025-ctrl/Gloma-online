@@ -64,21 +64,21 @@ const PRODUCT_WAITS = eq(products.status, "pending_review");
 const SUPPLIER_WAITS = inArray(organizations.status, ["pending_verification", "under_review"]);
 const SHOP_WAITS = eq(shops.status, "pending_approval");
 
-export type Waiting = { kind: "product" | "supplier" | "shop"; id: string; name: string; from: string | null; at: Date; href: string };
+export type Waiting = { kind: "product" | "supplier" | "shop"; id: string; name: string; from: string | null; at: Date; href: string; /** Cover photo of a product. */ cover: string | null };
 
 /** Products, suppliers and reseller shops nobody has decided on yet, oldest first; only the kinds this person may review. */
 export async function waitingForReview(db: Db, actor: Actor): Promise<Waiting[]> {
   const can = (p: Parameters<typeof staffCan>[1]) => staffCan(actor.grants, p);
   const [ps, os, ss] = await Promise.all([
-    can("products.review") ? db.select({ id: products.id, name: products.name, from: organizations.name, at: sql<Date>`coalesce(${products.submittedAt}, ${products.createdAt})`.mapWith(products.createdAt) })
+    can("products.review") ? db.select({ id: products.id, name: products.name, from: organizations.name, cover: sql<string | null>`(select i.id from product_images i where i.product_id = "products"."id" order by i.sort_order limit 1)`, at: sql<Date>`coalesce(${products.submittedAt}, ${products.createdAt})`.mapWith(products.createdAt) })
       .from(products).innerJoin(organizations, eq(organizations.id, products.organizationId)).where(PRODUCT_WAITS).orderBy(asc(products.submittedAt)).limit(100) : [],
     can("suppliers.review") ? db.select({ id: organizations.id, name: organizations.name, from: organizations.ownerName, at: organizations.createdAt }).from(organizations).where(SUPPLIER_WAITS).orderBy(asc(organizations.createdAt)).limit(100) : [],
     can("sellers.review") ? db.select({ id: shops.id, name: shops.name, at: shops.createdAt }).from(shops).where(SHOP_WAITS).orderBy(asc(shops.createdAt)).limit(100) : [],
   ]);
   return [
     ...ps.map((r) => ({ kind: "product" as const, ...r, href: `/admin/products/${r.id}` })),
-    ...os.map((r) => ({ kind: "supplier" as const, ...r, href: `/admin/suppliers/${r.id}` })),
-    ...ss.map((r) => ({ kind: "shop" as const, ...r, from: null, href: `/admin/sellers/${r.id}` })),
+    ...os.map((r) => ({ kind: "supplier" as const, ...r, cover: null, href: `/admin/suppliers/${r.id}` })),
+    ...ss.map((r) => ({ kind: "shop" as const, ...r, cover: null, from: null, href: `/admin/sellers/${r.id}` })),
   ].sort((a, b) => a.at.getTime() - b.at.getTime());
 }
 

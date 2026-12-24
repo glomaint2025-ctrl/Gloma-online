@@ -36,7 +36,7 @@ it("shows new shops, suppliers and products to staff until someone decides, what
   const photos = [1, 2, 3].map((k) => ({ storageKey: `products/w-${k}.webp`, contentType: "image/webp", width: 800, height: 800, bytes: 1000 }));
   const { id } = await catalog.addProduct(db, { userId: sup.userId, grants: await grantsOf(db, sup.userId) }, sup.organizationId, { name: "Wait shirt", description: "A shirt with a long enough description.", categoryId: cat, variants: [{ sku: "", optionLabel: "", costCents: 100000 }] }, photos, ctx);
   const list = await waitingForReview(db, admin);
-  expect(list.find((w) => w.kind === "product")).toMatchObject({ id, name: "Wait shirt", from: "Wait Traders", href: `/admin/products/${id}` });
+  expect(list.find((w) => w.kind === "product")).toMatchObject({ id, name: "Wait shirt", from: "Wait Traders", href: `/admin/products/${id}`, cover: expect.any(String) });
   expect(list.every((w) => w.at instanceof Date)).toBe(true);
   expect(await waitingCount(db, admin.grants)).toBe(2);
   expect((await db.select().from(products).where(eq(products.id, id)))[0].status).toBe("pending_review");
