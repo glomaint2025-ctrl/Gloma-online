@@ -326,16 +326,22 @@ export async function importCsvAction(_: FormState, fd: FormData): Promise<FormS
   return { done: true, summary: `Imported ${result.products} product${result.products === 1 ? "" : "s"} with ${result.variants} variant${result.variants === 1 ? "" : "s"} as drafts${result.stockRows ? `, and opening stock for ${result.stockRows}` : ""}. Add photos, then submit each product for review.` };
 }
 
+/** Categories page. A new category gets its web address from its name; editing one keeps the address, so shared links go on working. */
 export async function saveCategoryAction(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
-    const slug = String(fd.get("slug") ?? "").trim().toLowerCase();
-    const name = String(fd.get("name") ?? "").trim();
-    if (name.length < 2) throw new BusinessError("Enter a name.", "invalid", "name");
-    if (!/^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$/.test(slug)) throw new BusinessError("Use lower-case letters, numbers and hyphens.", "invalid", "slug");
-    await svc.saveCategory(await getDb(), await currentActor("categories.manage"), {
-      id: String(fd.get("id") ?? "") || undefined, name, slug, parentId: String(fd.get("parentId") ?? "") || null,
-      active: fd.get("active") !== "off", sortOrder: Number(fd.get("sortOrder") ?? 0) || 0,
-    }, await requestCtx());
+    const actor = await currentActor("categories.manage"), db = await getDb(), ctx = await requestCtx();
+    const id = String(fd.get("id") ?? ""), name = String(fd.get("name") ?? "").trim(), parentId = String(fd.get("parentId") ?? "") || null;
+    if (name.length < 2 || name.length > 60) throw new BusinessError("Category names need 2–60 characters.", "invalid", "name");
+    if (!id) {
+      const r = await svc.quickAddCategory(db, actor, { name, parentId }, ctx);
+      if (r.existing) throw new BusinessError(`“${r.name}” is already there.`, "exists", "name");
+    } else {
+      const all = await svc.listCategories(db), now = all.find((c) => c.id === id);
+      if (!now) throw new BusinessError("Category not found.", "not_found");
+      if (parentId && !all.some((c) => c.id === parentId && !c.parentId && !c.pending)) throw new BusinessError("Choose a main category from the list.", "invalid", "parentId");
+      if (parentId && all.some((c) => c.parentId === id)) throw new BusinessError("This one has sub categories, so it has to stay a main category.", "invalid", "parentId");
+      await svc.saveCategory(db, actor, { id, name, slug: now.slug, sortOrder: now.sortOrder, parentId, active: fd.get("shown") === "on" }, ctx);
+    }
     revalidatePath("/admin/categories");
   });
 }

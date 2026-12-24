@@ -54,21 +54,41 @@ export default async function Categories() {
       <div className="p-grid">
         <section className="p-card"><h2>All categories</h2>
           {cats.length === 0 ? <Empty>No categories yet.</Empty> : (
-            <div style={{ display: "grid", gap: ".8rem" }}>
-              {cats.map((c) => (
-                <details key={c.id} className="p-card" style={{ margin: 0 }}>
-                  <summary style={{ cursor: "pointer", fontWeight: 600 }}>{c.parentId ? `${names.get(c.parentId)} › ` : ""}{c.name} {!c.parentId && <span className="cg-n">{`${cats.filter((x) => x.parentId === c.id).length} sub categories`}</span>} <span className="mono" style={{ color: "var(--muted)", fontWeight: 400 }}>/{c.slug}</span>{!c.active && " (hidden)"}</summary>
-                  {!c.parentId && (
-                    <ActionForm action={addSubCategoriesAction} className="cg-sub" success="Added." reset>
-                      <input type="hidden" name="parentId" value={c.id} />
-                      <div className="s-field"><label htmlFor={`sub-${c.id}`}>Add sub categories</label><input id={`sub-${c.id}`} name="names" placeholder="e.g. Shirts, Trousers, Shoes" autoComplete="off" />
-                        <span className="s-field__hint">Put a comma between them to add several at once.</span><FieldError name="names" /></div>
-                      <button className="p-btn" type="submit">Add</button>
-                    </ActionForm>
-                  )}
-                  <div style={{ marginTop: ".8rem" }}><CategoryForm cats={cats} c={c} /></div>
-                </details>
-              ))}
+            <div className="cg-list">
+              {cats.filter((c) => !c.parentId).map((c) => {
+                const subs = cats.filter((x) => x.parentId === c.id);
+                return (
+                  <details key={c.id} className="cg-main">
+                    <summary>
+                      <span className="cg-main__t"><b>{c.name}</b>{!c.active && <em>Hidden</em>}<span className="cg-n">{`${subs.length} sub categories`}</span></span>
+                      {subs.length > 0 && <small>{subs.map((x) => x.name).join(" · ")}</small>}
+                      <Icon id="chevron" size={18} />
+                    </summary>
+                    <div className="cg-main__in">
+                      {subs.length > 0 && (
+                        <div className="cg-subs">
+                          {subs.map((x) => (
+                            <details key={x.id} name={`sub-${c.id}`}>
+                              <summary><span>{x.name}</span>{!x.active && <em>Hidden</em>}<span className="cg-edit">Edit</span></summary>
+                              <div className="cg-form"><CategoryForm cats={cats} c={x} /></div>
+                            </details>
+                          ))}
+                        </div>
+                      )}
+                      <ActionForm action={addSubCategoriesAction} className="cg-sub" success="Added." reset>
+                        <input type="hidden" name="parentId" value={c.id} />
+                        <div className="s-field"><label htmlFor={`sub-${c.id}`}>Add sub categories</label><input id={`sub-${c.id}`} name="names" placeholder="e.g. Shirts, Trousers, Shoes" autoComplete="off" />
+                          <span className="s-field__hint">Put a comma between them to add several at once.</span><FieldError name="names" /></div>
+                        <button className="p-btn" type="submit">Add</button>
+                      </ActionForm>
+                      <details className="cg-self">
+                        <summary>Edit this main category</summary>
+                        <div className="cg-form"><CategoryForm cats={cats} c={c} /></div>
+                      </details>
+                    </div>
+                  </details>
+                );
+              })}
             </div>
           )}
         </section>
@@ -83,17 +103,14 @@ function CategoryForm({ cats, c }: { cats: Awaited<ReturnType<typeof listCategor
   return (
     <ActionForm action={saveCategoryAction} success="Saved." reset={!c}>
       {c && <input type="hidden" name="id" value={c.id} />}
-      <div className="p-row">
-        <div className="s-field"><label htmlFor={`n-${p}`}>Name</label><input id={`n-${p}`} name="name" defaultValue={c?.name} /><FieldError name="name" /></div>
-        <div className="s-field"><label htmlFor={`s-${p}`}>Web address</label><input id={`s-${p}`} name="slug" defaultValue={c?.slug} className="mono" /><FieldError name="slug" /></div>
-      </div>
-      <div className="p-row">
+      <div className="s-field"><label htmlFor={`n-${p}`}>Name</label><input id={`n-${p}`} name="name" defaultValue={c?.name} maxLength={60} placeholder="e.g. Baby care" autoComplete="off" /><FieldError name="name" /></div>
+      {/* One with sub categories stays a main category. */}
+      {!(c && cats.some((x) => x.parentId === c.id)) && (
         <div className="s-field"><label htmlFor={`p-${p}`}>Inside which main category</label>
           <select id={`p-${p}`} name="parentId" defaultValue={c?.parentId ?? ""}><option value="">None (main category)</option>{cats.filter((x) => x.id !== c?.id && !x.parentId).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select><FieldError name="parentId" /></div>
-        <div className="s-field"><label htmlFor={`o-${p}`}>Sort order</label><input id={`o-${p}`} name="sortOrder" inputMode="numeric" defaultValue={c?.sortOrder ?? 0} /></div>
-        <div className="s-field"><label htmlFor={`a-${p}`}>Visible</label><select id={`a-${p}`} name="active" defaultValue={c && !c.active ? "off" : "on"}><option value="on">Yes</option><option value="off">No (hidden)</option></select></div>
-      </div>
-      <div><button className="p-btn p-btn--line" type="submit">{c ? "Save" : "Add category"}</button></div>
+      )}
+      {c && <label className="s-check"><input type="checkbox" name="shown" defaultChecked={c.active} /><span>Show in shops</span></label>}
+      <div><button className={c ? "p-btn p-btn--line" : "p-btn"} type="submit">{c ? "Save" : "Add category"}</button></div>
     </ActionForm>
   );
 }
