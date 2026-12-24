@@ -54,7 +54,7 @@ function ImageBox({ shop, kind }: { shop: Shop; kind: "logo" | "cover" }) {
         </label>
         <FieldError name="file" />
       </ActionForm>
-      {src && !shop.locked && <ActionForm action={removeShopImageAction} className="" confirmText={`Remove your ${kind}?`}>{hidden}<button className="d-link-btn" type="submit">Remove {kind}</button></ActionForm>}
+      {src && !shop.locked && <ActionForm action={removeShopImageAction} className="" confirmText={`Remove your ${kind}?`} confirmYes="Yes, remove" confirmTone="bad">{hidden}<button className="d-link-btn" type="submit">Remove {kind}</button></ActionForm>}
     </div>
   );
 }

@@ -1,9 +1,8 @@
 "use client";
 
-import { use, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Icon } from "@/components/ui/Icons";
-import { DictContext } from "@/i18n/context";
-import { tr } from "@/i18n/translate";
+import { useConfirm } from "@/components/ui/Confirm";
 import { emailPeopleAction } from "@/server/admin/actions";
 import { intlPhone, MESSAGE_BATCH, MESSAGE_MAX, messageBody, SIGN_IN_SUBJECT, SIGN_IN_TEXT, SUBJECT_MAX, type Person } from "@/lib/people-message";
 
@@ -14,7 +13,7 @@ const SHOW = ["All", "Suppliers", "Resellers"] as const;
  * because WhatsApp and SMS open in the staff member's own app with the text already written.
  */
 export default function MessagePeople({ people, site }: { people: Person[]; site: string }) {
-  const dict = use(DictContext);
+  const { ask, dialog } = useConfirm();
   const [show, setShow] = useState<(typeof SHOW)[number]>("All");
   const [q, setQ] = useState("");
   const [picked, setPicked] = useState<Set<string>>(() => new Set(people.filter((p) => p.approved).map((p) => p.id)));
@@ -40,7 +39,7 @@ export default function MessagePeople({ people, site }: { people: Person[]; site
 
   const send = async () => {
     const todo = chosen.filter((p) => state[p.id] !== "sent").map((p) => p.id);
-    if (!todo.length || !window.confirm(tr(dict, `Send this email to ${todo.length} people now?`))) return;
+    if (!todo.length || !(await ask({ text: `Send this email to ${todo.length} people now?`, yes: "Yes, send" }))) return;
     setNote(null); setBusy({ done: 0, of: todo.length });
     let sent = 0, failed = 0, stop: string | null = null;
     for (let i = 0; i < todo.length && !stop; i += MESSAGE_BATCH) {
@@ -59,6 +58,7 @@ export default function MessagePeople({ people, site }: { people: Person[]; site
 
   return (
     <div className="mp">
+      {dialog}
       <section className="p-card mp-who" aria-label="Who gets it">
         <h2>Who gets it</h2>
         <div className="mp-seg" role="group" aria-label="Show">

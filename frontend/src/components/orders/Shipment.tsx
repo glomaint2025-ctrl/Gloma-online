@@ -77,7 +77,7 @@ export default function ShipmentPanel({ groupId, groupStatus, shipment: s, couri
       {s.status === "booked" && (
         <details>
           <summary>Wrong courier or number? Cancel the booking</summary>
-          <ActionForm action={cancelBookingAction} className="" confirmText="Cancel this booking? Remove the waybill from the parcel.">
+          <ActionForm action={cancelBookingAction} className="" confirmText="Cancel this booking? Remove the waybill from the parcel." confirmYes="Yes, cancel it" confirmTone="bad">
             <input type="hidden" name="shipmentId" value={s.id} />
             <label className="sr-only" htmlFor={`cb-${s.id}`}>Why</label>
             <input id={`cb-${s.id}`} name="reason" maxLength={300} placeholder="e.g. courier can't collect today" />

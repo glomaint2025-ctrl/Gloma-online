@@ -53,7 +53,7 @@ export default async function ReviewProduct({ params, searchParams }: { params: 
             )}
             {p.status !== "pending_review" ? <p style={{ fontSize: ".9rem" }}>Not waiting for review.{p.reviewedAt && <> Last decision {fmtDateTime(p.reviewedAt)}.</>}{p.reviewNote && <><br />Note: {p.reviewNote}</>}</p> : (
               <>
-                <ActionForm action={reviewProductAction} success="Approved and listed." confirmText="Approve this product with these prices? Resellers can see it and sell it straight away.">
+                <ActionForm action={reviewProductAction} success="Approved and listed." confirmText="Approve this product with these prices? Resellers can see it and sell it straight away." confirmYes="Yes, approve">
                   <input type="hidden" name="productId" value={p.id} /><input type="hidden" name="decision" value="approve" />
                   <PriceEditor variants={priced} />
                   <FieldError name="prices" />

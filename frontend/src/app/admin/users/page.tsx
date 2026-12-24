@@ -64,13 +64,13 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
                     </ActionForm>
                   )}
                   {!u.roles.some((r) => ["super_admin", "platform_admin", "finance_officer", "support_officer"].includes(r)) && (
-                    <ActionForm action={temporaryPasswordAction} className="p-inline" confirmText={`Give ${u.email} a new temporary password? Their current password stops working and they are signed out.`}>
+                    <ActionForm action={temporaryPasswordAction} className="p-inline" confirmText={`Give ${u.email} a new temporary password? Their current password stops working and they are signed out.`} confirmYes="Yes, reset" confirmTone="bad">
                       <input type="hidden" name="userId" value={u.id} /><button className="p-btn p-btn--line p-btn--sm" type="submit">Temporary password</button>
                       <SecretResult />
                     </ActionForm>
                   )}
                   {u.mfa && (
-                    <ActionForm action={resetMfaAction} success="Two-step reset. They set it up again at next sign-in." confirmText={`Reset two-step verification for ${u.email}? They will be signed out everywhere.`} className="p-inline">
+                    <ActionForm action={resetMfaAction} success="Two-step reset. They set it up again at next sign-in." confirmText={`Reset two-step verification for ${u.email}? They will be signed out everywhere.`} confirmYes="Yes, reset" confirmTone="bad" className="p-inline">
                       <input type="hidden" name="userId" value={u.id} /><button className="p-btn p-btn--line p-btn--sm" type="submit">Reset two-step</button>
                     </ActionForm>
                   )}

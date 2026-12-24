@@ -27,7 +27,7 @@ function Forms({ list, kind, id, who }: { list: D[]; kind: "supplier" | "shop"; 
   return (
     <div className="qr-decide">
       {plain.map((d) => (
-        <ActionForm key={d.key} action={action} success={ok} className="qr-form" confirmText={d.confirm}>
+        <ActionForm key={d.key} action={action} success={ok} className="qr-form" confirmText={d.confirm} confirmYes="Yes, approve">
           {hidden}<input type="hidden" name="decision" value={d.key} />
           <button className="p-btn qr-go" type="submit"><span aria-hidden="true">✓</span> {d.label}</button>
         </ActionForm>

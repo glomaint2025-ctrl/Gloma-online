@@ -104,7 +104,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                       {m.listing.stockLimit !== null && <p className="lp-limit"><Icon id="box" size={14} /> Your shop shows at most {m.listing.stockLimit} of each option</p>}
                     </details>
                     {!readOnly && (
-                      <ActionForm action={removeListingAction} className="lp-item__rm" confirmText={`Remove ${m.productName} from your shop?`}>
+                      <ActionForm action={removeListingAction} className="lp-item__rm" confirmText={`Remove ${m.productName} from your shop?`} confirmYes="Yes, remove" confirmTone="bad">
                         <input type="hidden" name="listingId" value={m.listing.id} />
                         <input type="hidden" name="handle" value={shop.handle} />
                         <button type="submit" aria-label={`Remove ${m.productName} from your shop`}><Icon id="trash" size={17} /> Remove</button>

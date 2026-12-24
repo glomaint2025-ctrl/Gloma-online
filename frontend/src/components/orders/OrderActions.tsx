@@ -51,7 +51,7 @@ export default function OrderActions({ orderId, status, groups, btn = "s-btn s-b
       {canCancel && (
         <details>
           <summary>Cancel order</summary>
-          <ActionForm action={orderAction} className="" confirmText="Cancel this order? Reserved stock goes back to the supplier.">
+          <ActionForm action={orderAction} className="" confirmText="Cancel this order? Reserved stock goes back to the supplier." confirmYes="Yes, cancel it" confirmTone="bad">
             {id}<input type="hidden" name="op" value="cancel" />
             <label className="sr-only" htmlFor={`cancel-${orderId}`}>Reason</label>
             <input id={`cancel-${orderId}`} type="text" name="reason" maxLength={300} placeholder="Why, e.g. customer changed their mind" />
