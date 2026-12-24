@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { AuthShell, SignIn } from "@/components/store/AuthForms";
 import { getAuth } from "@/server/auth/session";
 import { homeFor } from "@/server/auth/rbac";
+import { robotSiteKey } from "@/server/auth/robot";
 
 export const metadata: Metadata = { title: "Sign in", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -35,7 +36,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   const next = sp.next?.startsWith("/") && !sp.next.startsWith("//") ? sp.next : undefined;
   return (
     <AuthShell title="Your shop, your customers, zero stock." points={["Profit shown on every product", "Orders tracked to the doorstep", "Profits paid out to you"]}>
-      <SignIn next={next} notice={notice ? NOTICES[notice] : undefined} initialError={errorMsg} googleEnabled />
+      <SignIn next={next} notice={notice ? NOTICES[notice] : undefined} initialError={errorMsg} googleEnabled robotKey={robotSiteKey()} />
     </AuthShell>
   );
 }

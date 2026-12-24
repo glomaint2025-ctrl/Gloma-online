@@ -31,6 +31,9 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
+      // No other site may show our pages inside its own (clickjacking). Payment slips set their own, stricter policy.
+      { source: "/:path*", headers: [{ key: "X-Frame-Options", value: "DENY" }] },
+      { source: "/((?!media/slips/).*)", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'none'" }] },
       {
         source: "/videos/:path*",
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],

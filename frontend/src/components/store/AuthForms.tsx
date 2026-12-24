@@ -12,6 +12,7 @@ import { bankSchema, DISTRICTS, emailSchema, nicSchema, passwordSchema, phoneSch
 import type { AuthScene } from "@/config/site";
 import AuthArt from "./AuthArt";
 import PasswordInput from "./PasswordInput";
+import RobotCheck from "./RobotCheck";
 import AgreementLink from "@/components/legal/AgreementLink";
 import AgreementReader from "@/components/legal/AgreementReader";
 
@@ -56,11 +57,12 @@ const GOOGLE = (
   </svg>
 );
 
-export function SignIn({ next, notice, initialError, googleEnabled }: { next?: string; notice?: string; initialError?: string; googleEnabled?: boolean }) {
+export function SignIn({ next, notice, initialError, googleEnabled, robotKey }: { next?: string; notice?: string; initialError?: string; googleEnabled?: boolean; robotKey?: string | null }) {
   const [state, action, pending] = useActionState(signInAction, empty);
   const [show, setShow] = useState(false);
   const [caps, setCaps] = useState(false);
   const [google, setGoogle] = useState(false);
+  const [person, setPerson] = useState(!robotKey); // the robot check is done, or off
   const f = state.fields ?? {};
   const err = state.error ?? initialError;
   const onKey = (e: React.KeyboardEvent<HTMLInputElement>) => setCaps(e.getModifierState?.("CapsLock") ?? false);
@@ -101,9 +103,10 @@ export function SignIn({ next, notice, initialError, googleEnabled }: { next?: s
             </div>
             {f.password ? <span id="si-pw-err" className="s-field__err" role="alert">{f.password}</span> : caps && <span id="si-caps" className="si-caps">Caps Lock is on</span>}
           </div>
+          {robotKey && <RobotCheck siteKey={robotKey} attempt={state} onReady={setPerson} />}
           {err && <Alert>{err}</Alert>}
           {state.code === "unverified" && <p style={{ fontSize: ".88rem" }}><Link href={`/verify-email?email=${encodeURIComponent(state.values?.email ?? "")}`}>Send the confirmation link again</Link></p>}
-          <button className="si-submit" type="submit" disabled={pending} aria-busy={pending}>
+          <button className="si-submit" type="submit" disabled={pending || !person} aria-busy={pending}>
             {pending ? <><span className="si-spin" aria-hidden="true" /> Signing in…</> : <>Sign in <ArrowRight size={18} /></>}
           </button>
           <p className="si-safe"><Icon id="shield" size={14} /> Secure sign-in. We never share your details.</p>

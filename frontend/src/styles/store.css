@@ -3157,3 +3157,4 @@ a, button, [role="button"], label { -webkit-tap-highlight-color: transparent; }
 @media (prefers-reduced-motion: no-preference) { .ck-box { animation: sfUp .7s var(--ease) both; } .ck-cod strong { animation: coPop .4s var(--ease); } }
 @media (prefers-reduced-motion: reduce) { .ck-label, .ck-go, .ck summary svg { transition: none; } }
 html:is([lang="si"], [lang="ta"]) .ck-form h1 { font-size: clamp(1.8rem, 3.4vw, 3.1rem); }
+.si-submit:not([aria-busy="true"]):disabled { opacity: .5; cursor: not-allowed; } .si-robot { min-height: 65px; } .si-robot p { margin: .4rem 0 0; }

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { getDb } from "../db/client";
 import { appUrl, encryptionKey, sellerAutoApprove } from "../env";
 import { homeFor } from "./rbac";
+import { passedRobotCheck, ROBOT_FIELD } from "./robot";
 import * as auth from "./service";
 import { clearSessionCookie, getAuth, requestCtx, sessionToken, setSessionCookie } from "./session";
 import { emailSchema, fieldErrors, handleSchema, passwordSchema, sellerDetailsSchema, sellerSignupSchema, signInSchema } from "./validation";
@@ -24,6 +25,7 @@ export async function signInAction(_: FormState, fd: FormData): Promise<FormStat
   const values = { email: String(fd.get("email") ?? "") };
   const parsed = signInSchema.safeParse({ email: fd.get("email"), password: fd.get("password") });
   if (!parsed.success) return { fields: fieldErrors(parsed.error), values };
+  if (!(await passedRobotCheck(fd.get(ROBOT_FIELD)))) return { error: "Please tick the \"not a robot\" box, then sign in again.", code: "robot", values };
   const db = await getDb();
   const r = await auth.signIn(db, parsed.data.email, parsed.data.password, await requestCtx());
   if (!r.ok) return { error: r.error, code: r.code, values };
