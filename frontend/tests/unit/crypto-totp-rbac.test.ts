@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { decrypt, encrypt, hashPassword, needsRehash, sha256, verifyPassword } from "@/server/lib/crypto";
 import { base32Decode, base32Encode, totpAt, verifyTotp } from "@/server/auth/totp";
 import { canAccessOrg, canAccessShop, assertShopAccess, AccessDenied, hasPermission, homeFor, requiresMfa, ROLES, ROLE_PERMISSIONS, type Grant } from "@/server/auth/rbac";
-import { sellerSignupSchema, passwordSchema, phoneSchema, handleSchema } from "@/server/auth/validation";
+import { sellerSignupSchema, passwordSchema, staffPasswordSchema, phoneSchema, handleSchema } from "@/server/auth/validation";
 
 describe("password hashing", () => {
   it("verifies the right password and rejects others", async () => {
@@ -100,9 +100,11 @@ describe("RBAC", () => {
 
 describe("validation", () => {
   it("enforces password rules", () => {
-    expect(passwordSchema.safeParse("short1").success).toBe(false);
-    expect(passwordSchema.safeParse("onlyletterslong").success).toBe(false);
-    expect(passwordSchema.safeParse("letters and 123").success).toBe(true);
+    for (const p of ["1234", "nadee", "letters and 123"]) expect(passwordSchema.safeParse(p).success).toBe(true); // people choose their own
+    expect(passwordSchema.safeParse("").success).toBe(false);
+    expect(staffPasswordSchema.safeParse("short1").success).toBe(false);
+    expect(staffPasswordSchema.safeParse("onlyletterslong").success).toBe(false);
+    expect(staffPasswordSchema.safeParse("letters and 123").success).toBe(true);
   });
   it("accepts Sri Lankan mobiles only", () => {
     expect(phoneSchema.safeParse("077 123 4567").success).toBe(true);

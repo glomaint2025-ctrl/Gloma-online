@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { testDb } from "../support/db";
 import type { Db } from "@/server/db/open";
 import { auditLogs, organizations, sellerProfiles, sessions, shops, userRoles, users, warehouses } from "@/server/db/schema";
-import { grantsOf, registerSeller, signIn, type Ctx } from "@/server/auth/service";
+import { grantsOf, registerSeller, signIn, type Ctx, issueToken, resetPassword } from "@/server/auth/service";
 import type { Role } from "@/server/auth/rbac";
 import type { Actor } from "@/server/auth/actor";
 import * as accounts from "@/server/admin/accounts";
@@ -109,7 +109,13 @@ describe("accounts made by Smarttime", () => {
     await expect(accounts.issueTemporaryPassword(db, adminA, adminA.userId, ctx)).rejects.toThrow(/own password/);
     const logs = await db.select().from(auditLogs).where(eq(auditLogs.action, "admin.temporary_password"));
     expect(JSON.stringify(logs)).not.toContain(t.password);
-    await expect(accounts.changeOwnPassword(db, r.userId, "x", "short", ctx)).rejects.toThrow(/10 characters/);
+    await accounts.changeOwnPassword(db, r.userId, "x", "1234", ctx); // resellers choose any password
+    expect((await signIn(db, "temp@acc.test", "1234", { ...ctx, ip: "10.8.2.4" })).ok).toBe(true);
+    await expect(accounts.changeOwnPassword(db, r.userId, "x", "", ctx)).rejects.toThrow(/Enter a password/);
+    await expect(accounts.changeOwnPassword(db, adminA.userId, "x", "1234", ctx)).rejects.toThrow(/10 characters/); // staff do not
+    const link = await issueToken(db, adminA.userId, "password_reset", 3600_000, new Date());
+    expect(await resetPassword(db, link, "1234", ctx)).toMatchObject({ ok: false, field: "password" }); // and the link still works afterwards
+    expect((await resetPassword(db, link, "staff pass 123", ctx)).ok).toBe(true);
   });
 });
 

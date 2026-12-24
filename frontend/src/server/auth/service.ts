@@ -14,7 +14,7 @@ import { decrypt, dummyHash, encrypt, hashPassword, needsRehash, randomToken, sh
 import { sendEmail } from "../lib/email";
 import { isRole, isStaff, needsCode, requiresMfa, type Grant } from "./rbac";
 import { newTotpSecret, otpauthUrl, verifyTotp } from "./totp";
-import { slugifyHandle } from "./validation";
+import { slugifyHandle, staffPasswordSchema } from "./validation";
 
 export type Ctx = { ip?: string | null; userAgent?: string | null; now?: Date };
 export type Result<T = void> = { ok: true; value: T } | { ok: false; error: string; code: string; field?: string };
@@ -371,6 +371,12 @@ export async function requestPasswordReset(db: Db, emailRaw: string, ctx: Ctx, a
 
 export async function resetPassword(db: Db, token: string, newPassword: string, ctx: Ctx): Promise<Result<{ userId: string }>> {
   const now = ctx.now ?? new Date();
+  // Checked before the link is used up, so staff can try again with a longer password.
+  const [owner] = await db.select({ userId: authTokens.userId }).from(authTokens).where(eq(authTokens.tokenHash, sha256(token)));
+  if (owner && isStaff(await grantsOf(db, owner.userId))) {
+    const p = staffPasswordSchema.safeParse(newPassword);
+    if (!p.success) return fail("weak", p.error.issues[0].message, "password");
+  }
   const userId = await consumeToken(db, token, "password_reset", now);
   if (!userId) return fail("invalid_token", "This reset link is invalid or has expired. Ask for a new one.");
   const passwordHash = await hashPassword(newPassword);

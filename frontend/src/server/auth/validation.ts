@@ -2,7 +2,11 @@ import { z } from "zod";
 
 export const emailSchema = z.string().trim().toLowerCase().max(254, "That email is too long.").pipe(z.email("Enter a valid email address."));
 
-export const passwordSchema = z.string()
+/** Resellers, suppliers and customers may choose any password (the owner's decision); sign-in still stops after 5 wrong tries. */
+export const passwordSchema = z.string().min(1, "Enter a password.").max(128, "Use 128 characters or fewer.");
+
+/** Gloma Online staff can see every shop, order and bank account, so their passwords stay long. */
+export const staffPasswordSchema = z.string()
   .min(10, "Use at least 10 characters.")
   .max(128, "Use 128 characters or fewer.")
   .refine((p) => /[a-zA-Z]/.test(p) && /[0-9\W_]/.test(p), "Mix letters with numbers or symbols.");

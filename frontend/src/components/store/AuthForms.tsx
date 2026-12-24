@@ -12,6 +12,7 @@ import { bankSchema, DISTRICTS, emailSchema, nicSchema, passwordSchema, phoneSch
 import type { AuthScene } from "@/config/site";
 import AuthArt from "./AuthArt";
 import PasswordInput from "./PasswordInput";
+import { keepValues } from "./keepValues";
 import RobotCheck from "./RobotCheck";
 import AgreementLink from "@/components/legal/AgreementLink";
 import AgreementReader from "@/components/legal/AgreementReader";
@@ -84,7 +85,7 @@ export function SignIn({ next, notice, initialError, googleEnabled, robotKey }: 
             <div className="si-or"><span>or use your email</span></div>
           </>
         )}
-        <form className="si-form" action={action} noValidate>
+        <form className="si-form" action={action} onSubmit={keepValues(action)} noValidate>
           <input type="hidden" name="next" value={next ?? ""} />
           <div className="s-field">
             <label htmlFor="si-email">Email</label>
@@ -209,7 +210,7 @@ export function CreateShop() {
           </li>
         ))}
       </ol>
-      <form className="s-form" action={action} noValidate onSubmit={(e) => { if (step < 3) { e.preventDefault(); check(step); } }}>
+      <form className="s-form" action={action} noValidate onSubmit={(e) => { if (step < 3) { e.preventDefault(); check(step); } else keepValues(action)(e); }}>
         <div className="au-step" hidden={step !== 0}>
           <span className="au-ic" aria-hidden="true"><Icon id="user" size={22} /></span>
           <h1>Create your own shop</h1>
@@ -220,7 +221,7 @@ export function CreateShop() {
             <Field id="cs-nic" label="NIC number" error={errs.nic}><input id="cs-nic" name="nic" autoComplete="off" placeholder="200012345678" value={v.nic} onChange={set("nic")} aria-invalid={!!errs.nic} /></Field>
           </div>
           <Field id="cs-email" label="Email" error={errs.email} hint="We send a link to confirm it."><input id="cs-email" name="email" type="email" autoComplete="email" placeholder="you@example.com" value={v.email} onChange={set("email")} aria-invalid={!!errs.email} /></Field>
-          <div className="s-field"><label htmlFor="cs-pw">Password</label><PasswordInput meter id="cs-pw" name="password" autoComplete="new-password" value={v.password} onChange={set("password")} aria-invalid={!!errs.password} />{errs.password ? <span className="s-field__err" role="alert">{errs.password}</span> : <span className="s-field__hint">At least 10 characters, with a number or symbol.</span>}</div>
+          <div className="s-field"><label htmlFor="cs-pw">Password</label><PasswordInput meter id="cs-pw" name="password" autoComplete="new-password" value={v.password} onChange={set("password")} aria-invalid={!!errs.password} />{errs.password ? <span className="s-field__err" role="alert">{errs.password}</span> : <span className="s-field__hint">Any password you like. A longer one is harder to guess.</span>}</div>
           {nav(0)}
         </div>
 
@@ -327,9 +328,9 @@ export function ResetPassword({ token }: { token: string }) {
     <div className="s-auth__box">
       <span className="au-ic" aria-hidden="true"><Icon id="shield" size={22} /></span>
       <h1>Choose a new password</h1>
-      <form className="s-form" action={action} noValidate>
+      <form className="s-form" action={action} onSubmit={keepValues(action)} noValidate>
         <input type="hidden" name="token" value={token} />
-        <div className="s-field"><label htmlFor="rp-pw">New password</label><PasswordInput meter id="rp-pw" name="password" autoComplete="new-password" />{f.password ? <span className="s-field__err" role="alert">{f.password}</span> : <span className="s-field__hint">At least 10 characters, with a number or symbol.</span>}</div>
+        <div className="s-field"><label htmlFor="rp-pw">New password</label><PasswordInput meter id="rp-pw" name="password" autoComplete="new-password" />{f.password ? <span className="s-field__err" role="alert">{f.password}</span> : <span className="s-field__hint">Any password you like. A longer one is harder to guess.</span>}</div>
         <div className="s-field"><label htmlFor="rp-confirm">Type it again</label><PasswordInput id="rp-confirm" name="confirm" autoComplete="new-password" />{f.confirm && <span className="s-field__err" role="alert">{f.confirm}</span>}</div>
         {state.error && <Alert>{state.error} <Link href="/forgot-password">Get a new link</Link></Alert>}
         <Submit pending={pending}>Save password</Submit>
@@ -340,7 +341,7 @@ export function ResetPassword({ token }: { token: string }) {
 }
 
 /** Signed-in person choosing their own password, e.g. after a temporary one from Gloma Online. */
-export function ChangePassword({ forced }: { forced: boolean }) {
+export function ChangePassword({ forced, staff }: { forced: boolean; staff: boolean }) {
   const [state, action, pending] = useActionState(changePasswordAction, empty);
   const f = state.fields ?? {};
   return (
@@ -348,8 +349,8 @@ export function ChangePassword({ forced }: { forced: boolean }) {
       <p className="s-label">Your account</p>
       <h1 style={{ marginTop: ".4rem" }}>{forced ? "Choose your own password" : "Change your password"}</h1>
       {forced && <p>You signed in with a temporary password from Gloma Online. Choose a password only you know to continue.</p>}
-      <form className="s-form" action={action} noValidate>
-        <div className="s-field"><label htmlFor="cp-pw">New password</label><PasswordInput meter id="cp-pw" name="password" autoComplete="new-password" />{f.password ? <span className="s-field__err" role="alert">{f.password}</span> : <span className="s-field__hint">At least 10 characters, with a number or symbol.</span>}</div>
+      <form className="s-form" action={action} onSubmit={keepValues(action)} noValidate>
+        <div className="s-field"><label htmlFor="cp-pw">New password</label><PasswordInput meter id="cp-pw" name="password" autoComplete="new-password" />{f.password ? <span className="s-field__err" role="alert">{f.password}</span> : <span className="s-field__hint">{staff ? "At least 10 characters, with a number or symbol." : "Any password you like. A longer one is harder to guess."}</span>}</div>
         <div className="s-field"><label htmlFor="cp-confirm">Type it again</label><PasswordInput id="cp-confirm" name="confirm" autoComplete="new-password" />{f.confirm && <span className="s-field__err" role="alert">{f.confirm}</span>}</div>
         {state.error && <Alert>{state.error}</Alert>}
         <Submit pending={pending}>Save password</Submit>

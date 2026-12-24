@@ -16,7 +16,7 @@ import { eq } from "drizzle-orm";
 import { openDatabase } from "../src/server/db/open";
 import { auditLogs, userRoles, users } from "../src/server/db/schema";
 import { hashPassword } from "../src/server/lib/crypto";
-import { emailSchema, passwordSchema } from "../src/server/auth/validation";
+import { emailSchema, staffPasswordSchema } from "../src/server/auth/validation";
 
 const OUT = path.resolve(__dirname, "..", ".admin-password.local");
 
@@ -39,7 +39,7 @@ async function main() {
   if (fs.existsSync(OUT)) throw new Error(`${path.basename(OUT)} already exists. Use or delete it first; this script never overwrites it.`);
 
   const password = strongPassword();
-  passwordSchema.parse(password);
+  staffPasswordSchema.parse(password);
   const { db, close } = await openDatabase(url, { migrate: true });
   try {
     const [found] = await db.select({ id: users.id }).from(users).where(eq(users.email, email.data));

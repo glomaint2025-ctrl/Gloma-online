@@ -96,7 +96,7 @@ export async function resetPasswordAction(_: FormState, fd: FormData): Promise<F
   if (!pw.success) return { fields: { password: pw.error.issues[0].message } };
   if (fd.get("password") !== fd.get("confirm")) return { fields: { confirm: "The two passwords are different." } };
   const r = await auth.resetPassword(await getDb(), String(fd.get("token") ?? ""), pw.data, await requestCtx());
-  if (!r.ok) return { error: r.error };
+  if (!r.ok) return r.field ? { fields: { [r.field]: r.error } } : { error: r.error };
   await clearSessionCookie();
   redirect("/signin?reset=1");
 }

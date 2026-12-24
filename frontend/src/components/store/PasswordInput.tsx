@@ -9,7 +9,7 @@ function strength(p: string) {
   if (p.length >= 14) s++;
   if (/\d/.test(p) && /[A-Za-z]/.test(p)) s++;
   if (/[^A-Za-z0-9]/.test(p) || (/[a-z]/.test(p) && /[A-Z]/.test(p))) s++;
-  return Math.min(4, Math.max(p.length >= 6 ? 1 : 0, s));
+  return Math.min(4, Math.max(1, s));
 }
 const WORD = ["", "Weak", "Okay", "Good", "Strong"];
 

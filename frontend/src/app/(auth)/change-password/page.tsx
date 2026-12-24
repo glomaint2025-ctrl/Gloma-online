@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { isStaff } from "@/server/auth/rbac";
 import { getAuth } from "@/server/auth/session";
 import { AuthShell, ChangePassword } from "@/components/store/AuthForms";
 
@@ -11,7 +12,7 @@ export default async function ChangePasswordPage() {
   if (auth.mfaPending) redirect("/signin/mfa");
   return (
     <AuthShell scene="deals" title="One more step." points={["Only you know your password", "Gloma Online can never see it", "Signs out other devices"]}>
-      <ChangePassword forced={auth.user.mustChangePassword} />
+      <ChangePassword forced={auth.user.mustChangePassword} staff={isStaff(auth.grants)} />
     </AuthShell>
   );
 }

@@ -7,6 +7,7 @@ import { bankSchema, DISTRICTS } from "@/server/auth/validation";
 import type { FormState } from "@/server/auth/actions";
 import { ArrowRight, Icon } from "@/components/ui/Icons";
 import PasswordInput from "./PasswordInput";
+import { keepValues } from "./keepValues";
 import { BankFields } from "./AuthForms";
 import AgreementLink from "@/components/legal/AgreementLink";
 import AgreementReader from "@/components/legal/AgreementReader";
@@ -22,6 +23,7 @@ const Opt = ({ children }: { children: React.ReactNode }) => <span style={{ font
 
 const STEPS = ["Business", "Bank", "You"] as const;
 const STEP_OF: Record<string, number> = { businessName: 0, legalName: 0, registrationNo: 0, district: 0, address: 0, bankName: 1, branchName: 1, accountName: 1, accountNumber: 1, accountNumberAgain: 1 };
+const SHOWN = new Set([...Object.keys(STEP_OF), "fullName", "phone", "email", "password", "acceptTerms"]);
 
 export default function SupplierSignup() {
   const [s, action, pending] = useActionState(registerSupplierAction, {} as FormState);
@@ -30,6 +32,7 @@ export default function SupplierSignup() {
   const [agreed, setAgreed] = useState(false);
   const [local, setLocal] = useState<Record<string, string>>({});
   const f = { ...(s.fields ?? {}), ...local };
+  const unseen = Object.keys(s.fields ?? {}).some((k) => !SHOWN.has(k)); // an error on something this form has no field for: never fail silently
   const form = useRef<HTMLFormElement>(null);
   const top = useRef<HTMLDivElement>(null);
 
@@ -72,7 +75,7 @@ export default function SupplierSignup() {
         ))}
       </ol>
       <form ref={form} className="s-form" action={action} noValidate onChange={(e) => clear((e.target as unknown as HTMLInputElement).name)()}
-        onSubmit={(e) => { if (step < 2) { e.preventDefault(); check(step); } }}>
+        onSubmit={(e) => { if (step < 2) { e.preventDefault(); check(step); } else keepValues(action)(e); }}>
         <div className="au-step" hidden={step !== 0}>
           <span className="au-ic" aria-hidden="true"><Icon id="box" size={22} /></span>
           <h1>Become a supplier</h1>
@@ -111,14 +114,14 @@ export default function SupplierSignup() {
             <F id="sp-phone" name="phone" label="Mobile number" inputMode="tel" autoComplete="tel" placeholder="07X XXX XXXX" defaultValue={v.phone} err={f.phone} />
             <F id="sp-email" name="email" type="email" label="Email" autoComplete="email" placeholder="you@business.lk" defaultValue={v.email} err={f.email} />
           </div>
-          <div className="s-field"><label htmlFor="sp-pw">Password</label><PasswordInput meter id="sp-pw" name="password" autoComplete="new-password" aria-invalid={!!f.password} />{f.password ? <span className="s-field__err" role="alert">{f.password}</span> : <span className="s-field__hint">At least 10 characters, with a number or symbol.</span>}</div>
+          <div className="s-field"><label htmlFor="sp-pw">Password</label><PasswordInput meter id="sp-pw" name="password" autoComplete="new-password" aria-invalid={!!f.password} />{f.password ? <span className="s-field__err" role="alert">{f.password}</span> : <span className="s-field__hint">Any password you like. A longer one is harder to guess.</span>}</div>
           <AgreementReader slugs={["supplier-agreement", "terms", "privacy"]} />
           <div className="au-agree" data-on={agreed}>
             <input id="sp-agree" type="checkbox" name="acceptTerms" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} aria-invalid={!!f.acceptTerms} />
             <span><label htmlFor="sp-agree">I confirm these details are correct, and I have read and agree to the</label> <AgreementLink slug="supplier-agreement" onAgree={() => setAgreed(true)} />, <AgreementLink slug="terms" onAgree={() => setAgreed(true)} /> and <AgreementLink slug="privacy" onAgree={() => setAgreed(true)} />.</span>
           </div>
           {f.acceptTerms && <p className="s-field__err" role="alert">{f.acceptTerms}</p>}
-          {s.error && <p className="s-field__err" role="alert">{s.error}</p>}
+          {(s.error || unseen) && <p className="s-field__err" role="alert">{s.error ?? "Something went wrong. Please try again."}</p>}
           <div className="au-nav">
             <button className="s-btn s-btn--line" type="button" onClick={() => go(1)}>Back</button>
             <button className="s-btn s-btn--ink" type="submit" disabled={pending} aria-busy={pending}>{pending ? <><span className="si-spin" aria-hidden="true" /> Creating…</> : <>Apply as a supplier <ArrowRight size={16} /></>}</button>

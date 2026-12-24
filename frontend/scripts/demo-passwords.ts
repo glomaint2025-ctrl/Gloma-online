@@ -16,7 +16,7 @@ import { eq } from "drizzle-orm";
 import { openDatabase } from "../src/server/db/open";
 import { auditLogs, sessions, users } from "../src/server/db/schema";
 import { hashPassword } from "../src/server/lib/crypto";
-import { passwordSchema } from "../src/server/auth/validation";
+import { staffPasswordSchema } from "../src/server/auth/validation";
 
 const OUT = path.resolve(__dirname, "..", ".demo-passwords.local");
 const ACCOUNTS = [
@@ -46,7 +46,7 @@ async function main() {
       const [u] = await db.select({ id: users.id }).from(users).where(eq(users.email, a.email));
       if (!u) throw new Error(`${a.email} not found. Run scripts/seed-demo.ts first.`);
       const password = strongPassword();
-      passwordSchema.parse(password);
+      staffPasswordSchema.parse(password);
       await db.transaction(async (tx) => {
         await tx.update(users).set({ passwordHash: await hashPassword(password), fullName: a.name, updatedAt: now }).where(eq(users.id, u.id));
         await tx.delete(sessions).where(eq(sessions.userId, u.id)); // any earlier sign-ins end

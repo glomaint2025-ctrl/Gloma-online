@@ -15,7 +15,7 @@ import { audit, handleAvailable, invalidateAllSessions, makeHandle, TERMS_VERSIO
 import { BusinessError, need, type Actor } from "../auth/actor";
 import { hashPassword } from "../lib/crypto";
 import { isRole, STAFF_ROLES, type Role } from "../auth/rbac";
-import { DISTRICTS, emailSchema, handleSchema, passwordSchema, phoneSchema } from "../auth/validation";
+import { DISTRICTS, emailSchema, handleSchema, passwordSchema, phoneSchema, staffPasswordSchema } from "../auth/validation";
 
 /** 16 characters from letters, digits and a few symbols, with at least one of each kind; easy to read out (no 0/O, 1/l/I). */
 export function temporaryPassword() {
@@ -25,7 +25,7 @@ export function temporaryPassword() {
   while (chars.length < 16) chars.push(all[randomBytes(1)[0] % all.length]);
   for (let i = chars.length - 1; i > 0; i--) { const j = randomInt(i + 1); [chars[i], chars[j]] = [chars[j], chars[i]]; }
   const p = chars.join("");
-  passwordSchema.parse(p);
+  staffPasswordSchema.parse(p);
   return p;
 }
 
@@ -170,6 +170,10 @@ export async function changeUserRole(db: Db, actor: Actor, input: UserRoleChange
       await tx.insert(userRoles).values({
         userId: target.id, role: input.role, organizationId, shopId, grantedBy: actor.userId,
       });
+      // A new staff member may have a short password from before: they choose a staff one at their next sign-in.
+      if (STAFF_ROLES.includes(input.role) && !oldRoles.some((r) => STAFF_ROLES.includes(r as Role))) {
+        await tx.update(users).set({ mustChangePassword: true, updatedAt: ctx.now ?? new Date() }).where(eq(users.id, target.id));
+      }
       await tx.delete(sessions).where(eq(sessions.userId, target.id));
     });
   } catch (e) {
@@ -277,7 +281,8 @@ export async function issueTemporaryPassword(db: Db, actor: Actor, userId: strin
 
 /** The signed-in person chooses their own password (after a temporary one, or any time). Other sessions end. */
 export async function changeOwnPassword(db: Db, userId: string, sessionId: string, newPassword: string, ctx: Ctx) {
-  const p = passwordSchema.safeParse(newPassword);
+  const roles = await db.select({ role: userRoles.role }).from(userRoles).where(eq(userRoles.userId, userId));
+  const p = (roles.some((r) => STAFF_ROLES.includes(r.role as Role)) ? staffPasswordSchema : passwordSchema).safeParse(newPassword);
   if (!p.success) throw new BusinessError(p.error.issues[0]?.message ?? "Choose a stronger password.", "weak", "password");
   const now = ctx.now ?? new Date();
   await db.update(users).set({ passwordHash: await hashPassword(p.data), mustChangePassword: false, updatedAt: now }).where(eq(users.id, userId));
